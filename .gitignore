@@ -1,0 +1,53 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Data — scraped content, vector DB, OCR output
+data/chroma/
+data/raw/
+data/bm25_cache/
+
+# YouTube metadata and curation files
+*_metadata.json
+*_curated.txt
+*_all_titles.txt
+
+# Temp files from scrapers
+*.vtt
+*.info.json
+
+# Environment / secrets
+.env
+.env.*
+*.pfx
+*.pem
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Keep data dir structure but not contents
+!data/.gitkeep
+!data/raw/.gitkeep
+!data/chroma/.gitkeep
+
+# Misc junk
+*.deb
+config/settings*.py.bak
+config/settings\ *.py

@@ -1,0 +1,633 @@
+# MASAMUNE Local RAG Platform
+
+A production-grade, fully local Retrieval-Augmented Generation (RAG) pipeline
+running on MASAMUNE — a custom-built audio/AI/streaming workstation. Exposes
+an OpenAI-compatible API at `localhost:8765` that any frontend (Open WebUI,
+SillyTavern, RisuAI, or anything else) can point at as if it were a standard
+chat model.
+
+Built iteratively with Claude Sonnet 4.6. No cloud dependencies. No data
+leaves the machine. No output truncation.
+
+---
+
+## Table of Contents
+
+1. [What This Does](#what-this-does)
+2. [Hardware Environment](#hardware-environment)
+3. [Full Stack Architecture](#full-stack-architecture)
+4. [Services Reference](#services-reference)
+5. [Script Reference](#script-reference)
+6. [Current Corpus Inventory](#current-corpus-inventory)
+7. [Adding New Corpora](#adding-new-corpora)
+8. [Frontend Connections](#frontend-connections)
+9. [Configuration Reference](#configuration-reference)
+10. [Windows Side Setup](#windows-side-setup)
+11. [Troubleshooting](#troubleshooting)
+12. [Roadmap](#roadmap)
+
+---
+
+## What This Does
+
+You ask a question. The pipeline:
+
+1. Embeds your query with `qwen3-embedding:0.6b` via Ollama
+2. Runs hybrid retrieval — dense (ChromaDB cosine similarity) + sparse (BM25)
+3. Fuses results via Reciprocal Rank Fusion
+4. Re-ranks top candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` on GPU
+5. Sends the top 5 chunks + your question to Mistral Small 24B via TabbyAPI
+6. Streams the answer back via OpenAI-compatible SSE
+
+Answers are complete — no output truncation. The model sees the actual
+documentation from whatever corpus you're querying and cites it.
+
+---
+
+## Hardware Environment
+
+**Machine:** MASAMUNE (custom build, Nova Scotia, Canada)
+
+| Component | Spec |
+|---|---|
+| CPU | Intel Core i7-6850K (Broadwell-E, R0) @ 4283 MHz |
+| Motherboard | ASUS RAMPAGE V EDITION 10 (modded BIOS) |
+| RAM | 96GB DDR4 @ 3060 MHz (mixed Samsung E-die + Micron D-die) |
+| GPU 0 | NVIDIA GeForce GTX 1070 8GB (Ollama embeddings + reranker) |
+| GPU 1 | NVIDIA GeForce RTX 3090 24GB (TabbyAPI / Mistral generation) |
+| Storage (primary) | 953GB Samsung 970 PRO NVMe |
+| OS | Windows 10 IoT Enterprise LTSC 21H2 |
+| WSL2 | Ubuntu 24.04, custom XANMOD Broadwell-E kernel |
+| Ollama models | Stored on F:\.ollama\models (separate drive) |
+
+**CUDA in WSL2:**
+- Only the RTX 3090 is visible to CUDA in WSL2 (`cuda:0` = 3090)
+- GTX 1070 runs Ollama (embeddings) via Ollama's own CUDA path
+- cuDNN resolved via LD_LIBRARY_PATH pointing to `/home/jackson/venv/lib/python3.12/site-packages/nvidia/cudnn/lib`
+
+---
+
+## Full Stack Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                        FRONTENDS (Windows)                      │
+│          Open WebUI :3000  │  SillyTavern  │  RisuAI           │
+└────────────────────────────┬────────────────────────────────────┘
+                             │ OpenAI-compatible API
+                             │ POST /v1/chat/completions
+                             ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                  FastAPI RAG Service (WSL2 :8765)               │
+│                        app/api.py                               │
+│                                                                 │
+│  /v1/chat/completions   /v1/models   /v1/collections            │
+│  /v1/ingest             /health                                 │
+└──────────────┬────────────────────────────┬─────────────────────┘
+               │                            │
+               ▼                            ▼
+┌──────────────────────────┐   ┌────────────────────────────────┐
+│   LlamaIndex Query       │   │         ChromaDB               │
+│   Engine (app/query.py)  │   │   data/chroma/ (persistent)    │
+│                          │   │                                │
+│ HybridRetriever          │   │   Collections:                 │
+│  - qwen3-embedding:0.6b  │   │   - risuai_docs (1050)         │
+│    via Ollama :11434      │   │   - risuai_github (TBD)        │
+│  - BM25Okapi (cached)    │   │   - obs_studio (796)           │
+│  - RRF fusion            │   │   - obs_docs (677)             │
+│  - CrossEncoder reranker │   │   - streamerbot_docs (9418)    │
+│    cuda:0 (RTX 3090)     │   │   - sammi_docs (1239)          │
+└──────────────┬───────────┘   │   - audacity_manual (3960)     │
+               │               │   - jack_docs (1317)           │
+               ▼               └────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│               TabbyAPI (Windows :5000)                          │
+│   Mistral Small 3 24B v3.1 Instruct EXL3 5bpw                  │
+│   max_seq_len: 20480  cache: Q8,Q8  VRAM: ~22.7GB / 24GB       │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Networking (Windows ↔ WSL2):**
+```
+Windows localhost:8765 ──portproxy──► WSL2 172.23.x.x:8765 (RAG service)
+Windows localhost:3000 ──portproxy──► WSL2 172.23.x.x:3000 (Open WebUI)
+WSL2 localhost:5000    ──portproxy──► Windows 172.23.64.1:5000 (TabbyAPI)
+WSL2 localhost:11434   ──────────────► Ollama (systemd service, WSL2)
+```
+
+Portproxies are managed by a Windows Task Scheduler task at logon
+(`C:\Scripts\update-wsl2-portproxy.ps1`) that reads the current WSL2 IP
+dynamically, since it changes on every restart.
+
+---
+
+## Services Reference
+
+All services run under systemd in WSL2. They start automatically on WSL2 boot.
+
+### `ollama.service`
+Ollama model server. Serves embeddings and any Ollama-native models.
+
+```bash
+sudo systemctl status ollama.service
+sudo systemctl restart ollama.service
+journalctl -u ollama.service -f
+```
+
+**Key environment (override.conf):**
+```ini
+OLLAMA_HOST=0.0.0.0:11434
+OLLAMA_FLASH_ATTENTION=1
+OLLAMA_KV_CACHE_TYPE=q8_0
+OLLAMA_NUM_PARALLEL=2
+OLLAMA_MAX_LOADED_MODELS=2
+OLLAMA_KEEP_ALIVE=10m
+CUDA_VISIBLE_DEVICES=0        # locks Ollama to GTX 1070
+```
+
+**Models in use:**
+- `qwen3-embedding:0.6b` — query and document embedding (1024 dims)
+
+### `rag.service`
+The main RAG FastAPI service.
+
+```bash
+sudo systemctl status rag.service
+sudo systemctl restart rag.service
+sudo systemctl stop rag.service
+journalctl -u rag.service -f
+journalctl -u rag.service -n 50 --no-pager
+```
+
+**Key environment (override.conf):**
+```ini
+PYTHONUNBUFFERED=1
+HF_TOKEN=<your_token>
+LD_LIBRARY_PATH=/home/jackson/venv/lib/python3.12/site-packages/nvidia/cudnn/lib:...
+CUDA_VISIBLE_DEVICES=0
+CUDA_DEVICE_ORDER=PCI_BUS_ID
+```
+
+**Endpoints:**
+- `GET  /health` — liveness check
+- `GET  /v1/models` — list available collections as models
+- `POST /v1/chat/completions` — main RAG query (OpenAI-compatible)
+- `GET  /v1/collections` — list collections with vector counts
+- `POST /v1/ingest` — trigger ingest via API
+
+### `open-webui` (Podman Quadlet)
+Open WebUI frontend container. Managed as a user-level systemd service.
+
+```bash
+systemctl --user status open-webui.service
+systemctl --user restart open-webui.service
+systemctl --user stop open-webui.service
+```
+
+**Config:** `~/.config/containers/systemd/open-webui.container`
+**Data:** `~/.local/share/open-webui/` (persistent volume)
+**Port:** 3000
+
+---
+
+## Script Reference
+
+All scripts run from the project root: `cd ~/projects/rag`
+
+### `scraper.py` — Web Scraper
+Crawls a website and saves pages as clean markdown.
+
+```bash
+# scrape default (RisuAI DeepWiki)
+uv run python scraper.py
+
+# scrape any URL
+uv run python scraper.py --url https://deepwiki.com/some/repo --out corpus_name
+
+# dry run — discover URLs without saving
+uv run python scraper.py --url https://example.com --dry-run
+
+# limit pages (useful for large forums)
+uv run python scraper.py --url https://forum.example.com --out corpus --max-pages 200
+```
+
+**Output:** `data/raw/<corpus_name>/` — markdown files + `.meta.json` sidecars
+
+---
+
+### `github_scraper.py` — GitHub Issues/Discussions/Releases
+Fetches GitHub issues, discussions, and release notes via the GitHub API.
+Requires `GITHUB_TOKEN` env var for 5000 req/hour (vs 60 without).
+
+```bash
+# scrape everything
+uv run python github_scraper.py --repo kwaroran/RisuAI
+
+# scrape specific content types
+uv run python github_scraper.py --repo kwaroran/RisuAI --what issues releases
+
+# dry run first (always recommended)
+uv run python github_scraper.py --repo kwaroran/RisuAI --dry-run
+
+# limit items
+uv run python github_scraper.py --repo kwaroran/RisuAI --max-issues 500
+
+# custom output name
+uv run python github_scraper.py --repo kwaroran/RisuAI --out risuai_github
+```
+
+**Output:** `data/raw/<owner>_<repo>_github/`
+**Metadata per chunk:** `source_type`, `issue_number`/`discussion_number`, `state`, `labels`
+
+---
+
+### `batch_scraper.py` — OBS Plugin Batch Scraper
+Scrapes OBS forum resources, auto-generates sub-pages (/updates /reviews
+/history), finds and follows discussion thread links, handles pagination.
+
+```bash
+# dry run
+uv run python batch_scraper.py --input obs_plugins.txt --dry-run
+
+# full run
+uv run python batch_scraper.py --input obs_plugins.txt --out data/raw/obs_plugins
+
+# resume after interruption
+uv run python batch_scraper.py --input obs_plugins.txt --out data/raw/obs_plugins --resume
+```
+
+**Input file format:**
+```
+# Plugin Name
+https://obsproject.com/forum/resources/plugin-name.1234/
+https://github.com/author/obs-plugin-name
+https://external-docs-site.com/plugin/usage/
+```
+
+One base resource URL per plugin. Sub-pages and discussion threads are found
+automatically. GitHub URLs get README scraped. YouTube URLs are skipped.
+
+---
+
+### `preprocess.py` — OCR Pre-processor
+Extracts text from image-heavy PDFs and PNG screenshots using surya OCR.
+Smart about PDFs — pages with text layers are extracted directly without OCR.
+
+```bash
+# process a folder of PDFs/PNGs
+uv run python preprocess.py --input /mnt/f/manuals/roland --out data/raw/roland_manuals
+
+# PDFs only
+uv run python preprocess.py --input /mnt/f/manuals --out data/raw/manuals --pdf-only
+
+# PNGs only
+uv run python preprocess.py --input /mnt/f/benchmarks --out data/raw/benchmarks --png-only
+
+# higher DPI for dense text (default 200)
+uv run python preprocess.py --input /path/to/pdfs --out data/raw/corpus --dpi 300
+```
+
+**Note:** Surya downloads ~500MB of models on first run. Subsequent runs load
+from `~/.cache/huggingface/`.
+
+---
+
+### `app/ingest.py` — Corpus Ingestion
+Chunks markdown files, embeds with qwen3-embedding:0.6b, stores in ChromaDB.
+
+```bash
+# ingest a specific corpus
+uv run python -m app.ingest --corpus kwaroran_RisuAI
+
+# ingest all corpora in data/raw/
+uv run python -m app.ingest
+
+# ingest with explicit collection name
+uv run python -m app.ingest --corpus kwaroran_RisuAI_github --collection risuai_github
+
+# drop and rebuild a collection from scratch
+uv run python -m app.ingest --corpus kwaroran_RisuAI --reset
+```
+
+**What it does:**
+1. Loads markdown files from `data/raw/<corpus>/`
+2. Splits on heading boundaries (MarkdownNodeParser)
+3. Falls back to SentenceSplitter for oversized chunks (>600 tokens via tiktoken)
+4. Embeds all chunks via Ollama qwen3-embedding:0.6b
+5. Stores in ChromaDB with full metadata
+
+---
+
+### `yt_fetch_metadata.py` — YouTube Channel Metadata
+Downloads metadata (title, ID, description, date) for all videos on a channel.
+
+```bash
+# save metadata to JSON
+uv run python yt_fetch_metadata.py --channel "https://www.youtube.com/@Ableton/videos" --out ableton_metadata.json
+
+# print all titles (for piping to a curation file)
+uv run python yt_fetch_metadata.py --channel "https://www.youtube.com/@Ableton/videos" --print-titles > ableton_all_titles.txt
+```
+
+**Output:** JSON file with title, video_id, url, description, upload_date, channel
+
+---
+
+### `yt_fetch_transcripts.py` — YouTube Transcript Downloader
+Matches a curated title list against metadata JSON, downloads transcripts,
+cleans VTT deduplication, outputs markdown with metadata.
+
+```bash
+# dry run — show matches without downloading
+uv run python yt_fetch_transcripts.py --metadata ableton_metadata.json --titles ableton_curated.txt --out data/raw/ableton_yt --dry-run
+
+# full run
+uv run python yt_fetch_transcripts.py --metadata ableton_metadata.json --titles ableton_curated.txt --out data/raw/ableton_yt
+
+# resume after interruption
+uv run python yt_fetch_transcripts.py --metadata ableton_metadata.json --titles ableton_curated.txt --out data/raw/ableton_yt --resume
+
+# adjust fuzzy match threshold (default 90%)
+uv run python yt_fetch_transcripts.py --metadata ableton_metadata.json --titles ableton_curated.txt --out data/raw/ableton_yt --threshold 85
+
+# manual captions only, skip auto-generated
+uv run python yt_fetch_transcripts.py --metadata ableton_metadata.json --titles ableton_curated.txt --out data/raw/ableton_yt --no-auto-subs
+```
+
+**VTT cleaning:** Automatically deduplicates overlapping auto-generated captions
+(YouTube progressively updates each caption line, creating heavy repetition).
+
+**Standard flow for any YouTube channel:**
+```bash
+# 1. get all titles
+uv run python yt_fetch_metadata.py --channel "URL" --out channel_metadata.json
+
+# 2. export titles for manual curation
+uv run python yt_fetch_metadata.py --channel "URL" --print-titles > channel_titles.txt
+# edit channel_titles.txt — delete titles you don't want
+
+# 3. fetch transcripts for curated list
+uv run python yt_fetch_transcripts.py --metadata channel_metadata.json --titles channel_titles.txt --out data/raw/channel_name
+
+# 4. ingest
+uv run python -m app.ingest --corpus channel_name
+```
+
+---
+
+## Current Corpus Inventory
+
+Check live vector counts:
+```bash
+cd ~/projects/rag
+uv run python -c "
+import chromadb
+from config.settings import CHROMA_DIR
+client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+for col in sorted(client.list_collections(), key=lambda c: c.count(), reverse=True):
+    print(f'{col.count():>6} vectors — {col.name}')
+"
+```
+
+| Collection | Vectors | Source | Content |
+|---|---|---|---|
+| `streamerbot_docs` | 9,418 | docs.streamer.bot | Full Streamer.bot documentation |
+| `audacity_manual` | 3,960 | manual.audacityteam.org | Complete Audacity manual |
+| `sammi_docs` | 1,239 | sammi.solutions/docs | SAMMI documentation |
+| `jack_docs` | 1,317 | jackaudio.org | JACK Audio documentation |
+| `risuai_docs` | 1,050 | deepwiki.com/kwaroran/RisuAI | RisuAI DeepWiki (official docs) |
+| `obs_studio` | 796 | deepwiki.com/obsproject/obs-studio | OBS Studio DeepWiki |
+| `obs_docs` | 677 | docs.obsproject.com | OBS official documentation |
+| `risuai_github` | TBD | github.com/kwaroran/RisuAI | Issues, discussions, releases |
+
+**In progress / pending ingest:**
+- `ableton_yt` — ~695 Ableton tutorial transcripts (in progress)
+- `obs_plugins` — OBS plugin ecosystem (batch scraper, pending)
+- `roland_manuals` — TB-3, VT-3, System-1M, Fantom-X8, HPD-20, TR-8S (PDFs pending)
+- `ableton_manual` — Ableton 11 Suite manual PDF (pending)
+- `reaper_manual` — Reaper user guide PDF (pending)
+- `speakerbot_docs` — speaker.bot/guide (pending scrape)
+
+---
+
+## Adding New Corpora
+
+### Website / Documentation
+```bash
+uv run python scraper.py --url https://docs.example.com --out corpus_name
+uv run python -m app.ingest --corpus corpus_name
+```
+
+### GitHub Repository
+```bash
+uv run python github_scraper.py --repo owner/repo --out corpus_name
+uv run python -m app.ingest --corpus corpus_name --collection collection_name
+```
+
+### Local Files (PDFs, PNGs, TXT, HTML)
+Files on Windows drives are accessible via `/mnt/c/`, `/mnt/f/` etc.
+```bash
+# text-only PDFs / HTML / TXT — no OCR needed
+mkdir -p data/raw/corpus_name
+cp /mnt/f/path/to/files/* data/raw/corpus_name/
+uv run python -m app.ingest --corpus corpus_name
+
+# image-heavy PDFs / PNG screenshots — OCR needed
+uv run python preprocess.py --input /mnt/f/path/to/files --out data/raw/corpus_name
+uv run python -m app.ingest --corpus corpus_name
+```
+
+### YouTube Channel
+```bash
+uv run python yt_fetch_metadata.py --channel "https://www.youtube.com/@Channel" --out channel.json
+# curate titles manually
+uv run python yt_fetch_transcripts.py --metadata channel.json --titles curated.txt --out data/raw/corpus_name
+uv run python -m app.ingest --corpus corpus_name
+```
+
+### OBS Plugins (batch)
+```bash
+# create obs_plugins.txt with:
+#   # Plugin Name
+#   https://obsproject.com/forum/resources/plugin.1234/
+#   https://github.com/author/obs-plugin (optional)
+uv run python batch_scraper.py --input obs_plugins.txt --out data/raw/obs_plugins
+uv run python -m app.ingest --corpus obs_plugins
+```
+
+### Rebuild a corpus after re-scraping
+```bash
+uv run python -m app.ingest --corpus corpus_name --reset
+```
+`--reset` drops and rebuilds the ChromaDB collection and invalidates the BM25
+cache. The BM25 cache auto-rebuilds on next service startup.
+
+---
+
+## Frontend Connections
+
+All frontends connect to the RAG service as an OpenAI-compatible API:
+- **Base URL:** `http://localhost:8765/v1`
+- **API Key:** `rag` (or any non-empty string — not checked)
+- **Model:** select from the model list (one per ChromaDB collection)
+
+### Open WebUI
+Access at `http://localhost:3000`
+Connection is pre-configured via the Quadlet environment variables.
+If models don't appear: check that `rag.service` is running, then refresh models.
+
+### SillyTavern
+- API type: OpenAI
+- Base URL: `http://localhost:8765/v1`
+- API Key: `rag`
+- Select model from dropdown
+
+### RisuAI
+- Settings → AI Models → add OpenAI-compatible connection
+- Base URL: `http://localhost:8765/v1`
+- API Key: `rag`
+- Fetch model list → select collection
+
+---
+
+## Configuration Reference
+
+**`config/settings.py`** — single source of truth for all tunables:
+
+```python
+# Embedding
+EMBED_MODEL         = "qwen3-embedding:0.6b"   # 1024 dims
+EMBED_DIM           = 1024
+
+# Reranker
+RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+RERANKER_DEVICE     = "cuda:0"                 # RTX 3090 in WSL2
+RERANKER_MAX_LENGTH = 512
+
+# Retrieval
+DENSE_TOP_K         = 8    # ChromaDB candidates
+SPARSE_TOP_K        = 8    # BM25 candidates
+RERANK_TOP_N        = 5    # final chunks after reranking
+CHUNK_SIZE          = 600  # tokens
+CHUNK_OVERLAP       = 80   # tokens
+
+# Generation (TabbyAPI)
+TABBY_BASE_URL      = "http://172.23.64.1:5000/v1"
+MAX_NEW_TOKENS      = 1024
+TEMPERATURE         = 0.2
+
+# Service
+API_PORT            = 8765
+```
+
+---
+
+## Windows Side Setup
+
+### TabbyAPI
+Running on Windows at `localhost:5000`. Accessible from WSL2 via portproxy.
+Current model: Mistral Small 3 24B v3.1 Instruct EXL3 5bpw
+Config: `max_seq_len: 20480, cache_size: 20480, cache_mode: Q8,Q8`
+
+### Portproxy Rules
+Managed automatically by Windows Task Scheduler at logon.
+Manual refresh: run `C:\Scripts\update-wsl2-portproxy.ps1` as Administrator.
+
+View current rules:
+```powershell
+netsh interface portproxy show all
+```
+
+Add a rule manually (elevated PowerShell):
+```powershell
+netsh interface portproxy add v4tov4 listenport=PORT listenaddress=0.0.0.0 connectport=PORT connectaddress=<WSL2_IP>
+```
+
+Get current WSL2 IP from WSL2:
+```bash
+ip addr show eth0 | grep 'inet ' | awk '{print $2}' | cut -d/ -f1
+```
+
+### Firewall Rules
+Inbound rules exist for ports 8765, 3000, 5000. If a new service port needs
+Windows access, add a firewall rule in elevated PowerShell:
+```powershell
+New-NetFirewallRule -DisplayName "Service Name" -Direction Inbound -Protocol TCP -LocalPort PORT -Action Allow
+```
+
+### Ollama Models Location
+Ollama models are stored on F:\ to save C: drive space.
+WSL2: `OLLAMA_MODELS=/mnt/f/.ollama/models`
+Windows: set `OLLAMA_MODELS=F:\.ollama\models` in system environment variables
+for Windows Ollama to use the same model pool.
+
+---
+
+## Troubleshooting
+
+### RAG service won't start — libcudnn.so.9 not found
+The systemd service needs LD_LIBRARY_PATH set explicitly. Check the override:
+```bash
+cat /etc/systemd/system/rag.service.d/override.conf
+```
+The LD_LIBRARY_PATH must include the cudnn lib path from the global venv:
+```
+/home/jackson/venv/lib/python3.12/site-packages/nvidia/cudnn/lib
+```
+If missing, edit the override with `sudo systemctl edit rag.service`.
+
+### Queries not hitting TabbyAPI
+Check that TabbyAPI is running on Windows, then verify the portproxy:
+```bash
+curl -s http://172.23.64.1:5000/v1/models
+```
+If that hangs, the portproxy for port 5000 is missing. Add it in elevated PowerShell:
+```powershell
+netsh interface portproxy add v4tov4 listenport=5000 listenaddress=172.23.64.1 connectport=5000 connectaddress=127.0.0.1
+```
+
+### Open WebUI shows 401 error
+Usually a stale browser session. Hard refresh (Ctrl+Shift+R) or open in
+incognito. If the issue persists, clear cookies for localhost in your browser.
+
+### BM25 cache stale after re-ingest
+The cache auto-invalidates when the vector count changes (--reset triggers this).
+If you need to force rebuild: `rm ~/projects/rag/data/bm25_cache/*`
+
+### Ollama not finding models after moving to F:\
+Check OLLAMA_MODELS in the systemd override:
+```bash
+sudo systemctl show ollama.service | grep OLLAMA_MODELS
+```
+Should be: `OLLAMA_MODELS=/mnt/f/.ollama/models`
+
+### WSL2 IP changed, frontends can't connect
+The Task Scheduler task should handle this at logon. If you need an immediate
+fix, run `C:\Scripts\update-wsl2-portproxy.ps1` as Administrator on Windows.
+Or manually get the new IP from WSL2:
+```bash
+ip addr show eth0 | grep 'inet ' | awk '{print $2}' | cut -d/ -f1
+```
+And update settings.py TABBY_BASE_URL if the Windows host IP also changed.
+
+### Ingest fails with metadata validation error
+ChromaDB only accepts str/int/float/None metadata values. Lists (e.g. GitHub
+issue labels) are automatically converted to comma-separated strings by the
+`_sanitize_meta()` function in `app/ingest.py`.
+
+---
+
+## Roadmap
+
+- [ ] Multi-collection query endpoint — single query searches across all
+      collections simultaneously, results fused and re-ranked globally
+- [ ] LightRAG integration for hardware/benchmark corpus — knowledge graph
+      retrieval for PC tuning data where relationships matter
+- [ ] OBS plugin corpus — batch_scraper.py run on ~50 plugins
+- [ ] Roland hardware manuals — TB-3, VT-3, System-1M, Fantom-X8, HPD-20, TR-8S
+- [ ] Ableton 11 Suite manual PDF
+- [ ] Reaper user guide PDF
+- [ ] YouTube transcript corpora — Ableton, OBS, Roland channels
+- [ ] Recursive ingest (subdirectories) — currently flat only
+- [ ] Source metadata display in Open WebUI — surface which docs answered a query
+- [ ] Corpus quality dashboard — per-collection stats, chunk distribution

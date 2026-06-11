@@ -1,0 +1,309 @@
+"""
+app/api.py
+FastAPI service exposing an OpenAI-compatible /v1/chat/completions endpoint
+backed by the local RAG pipeline.
+
+Every frontend (SillyTavern, RisuAI via Lua HTTP, Open WebUI) points at this
+service as if it were a standard OpenAI-compatible model server.
+"""
+
+import json
+import sys
+import time
+import uuid
+from pathlib import Path
+from typing import AsyncGenerator
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from config.settings import (
+    API_HOST,
+    API_PORT,
+    DEFAULT_COLLECTION,
+    GENERATION_MODEL,
+    RERANK_TOP_N,
+)
+from app.query import QueryEngine
+
+
+# ── App setup ──────────────────────────────────────────────────────────────────
+
+app = FastAPI(
+    title="Local RAG Service",
+    description="OpenAI-compatible RAG pipeline over local document collections",
+    version="1.0.0",
+)
+
+# Allow all origins — this is a local service, CORS is not a security concern
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ── Engine registry ────────────────────────────────────────────────────────────
+# Engines are initialised once per collection and kept warm.
+# Key: collection_name, Value: QueryEngine instance
+_engines: dict[str, QueryEngine] = {}
+
+
+def _get_engine(collection: str = DEFAULT_COLLECTION) -> QueryEngine:
+    if collection not in _engines:
+        _engines[collection] = QueryEngine(collection_name=collection)
+    return _engines[collection]
+
+
+# ── Pydantic models ────────────────────────────────────────────────────────────
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class ChatCompletionRequest(BaseModel):
+    model: str = GENERATION_MODEL
+    messages: list[ChatMessage]
+    stream: bool = False
+    temperature: float | None = None
+    max_tokens: int | None = None
+    # RAG-specific extensions (optional, ignored by frontends that don't use them)
+    collection: str = DEFAULT_COLLECTION
+    rerank: bool = True
+    top_n: int = RERANK_TOP_N
+
+
+# ── SSE helpers ────────────────────────────────────────────────────────────────
+
+def _sse_chunk(content: str, model: str, finish_reason: str | None = None) -> str:
+    chunk = {
+        "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
+        "object": "chat.completion.chunk",
+        "created": int(time.time()),
+        "model": model,
+        "choices": [
+            {
+                "index": 0,
+                "delta": {"content": content} if content else {},
+                "finish_reason": finish_reason,
+            }
+        ],
+    }
+    return f"data: {json.dumps(chunk)}\n\n"
+
+
+def _sse_done() -> str:
+    return "data: [DONE]\n\n"
+
+
+async def _stream_response(
+    generator,
+    model: str,
+) -> AsyncGenerator[str, None]:
+    """
+    Wrap a sync generator from query.py into an async SSE stream.
+
+    The generator runs entirely in one background thread (thread-safe),
+    passing chunks through a queue to the async context.
+    This avoids the thread-safety issue of calling next() across multiple
+    executor calls which can land on different pool threads.
+    """
+    import asyncio
+    import queue
+    import threading
+
+    q: queue.Queue = queue.Queue()
+    _SENTINEL = object()
+
+    def _producer():
+        try:
+            for chunk in generator:
+                q.put(chunk)
+        except Exception as e:
+            q.put(e)
+        finally:
+            q.put(_SENTINEL)
+
+    thread = threading.Thread(target=_producer, daemon=True)
+    thread.start()
+
+    loop = asyncio.get_event_loop()
+
+    while True:
+        item = await loop.run_in_executor(None, q.get)
+        if item is _SENTINEL:
+            break
+        if isinstance(item, Exception):
+            # log but don't crash — send what we have
+            print(f"[stream] generator error: {item}")
+            break
+        if item:
+            yield _sse_chunk(item, model)
+
+    yield _sse_chunk("", model, finish_reason="stop")
+    yield _sse_done()
+
+
+# ── Routes ─────────────────────────────────────────────────────────────────────
+
+@app.get("/v1/models")
+async def list_models():
+    """Return available RAG collections as model list."""
+    models = []
+    # always include the default collection
+    import chromadb
+    from config.settings import CHROMA_DIR
+    try:
+        client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+        collections = client.list_collections()
+        for col in collections:
+            models.append({
+                "id": col.name,
+                "object": "model",
+                "created": int(time.time()),
+                "owned_by": "local-rag",
+            })
+    except Exception:
+        models.append({
+            "id": DEFAULT_COLLECTION,
+            "object": "model",
+            "created": int(time.time()),
+            "owned_by": "local-rag",
+        })
+
+    return {"object": "list", "data": models}
+
+
+@app.post("/v1/chat/completions")
+async def chat_completions(request: ChatCompletionRequest):
+    """
+    OpenAI-compatible chat completions endpoint.
+    Extracts the last user message as the query, runs the RAG pipeline,
+    and returns the answer in OpenAI format.
+    """
+    # extract the last user message as the query
+    user_messages = [m for m in request.messages if m.role == "user"]
+    if not user_messages:
+        raise HTTPException(status_code=400, detail="No user message found")
+
+    query = user_messages[-1].content
+    engine = _get_engine(request.collection)
+
+    if request.stream:
+        generator = engine.query(
+            question=query,
+            stream=True,
+            rerank=request.rerank,
+            top_n=request.top_n,
+        )
+        return StreamingResponse(
+            _stream_response(generator, request.model),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "X-Accel-Buffering": "no",
+            },
+        )
+    else:
+        result = engine.query_with_sources(
+            question=query,
+            rerank=request.rerank,
+            top_n=request.top_n,
+        )
+        return {
+            "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
+            "object": "chat.completion",
+            "created": int(time.time()),
+            "model": request.model,
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": result["answer"],
+                    },
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+            },
+        }
+
+
+@app.get("/v1/collections")
+async def list_collections():
+    """List all available ChromaDB collections with vector counts."""
+    import chromadb
+    from config.settings import CHROMA_DIR
+    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    result = []
+    for col in client.list_collections():
+        result.append({
+            "name": col.name,
+            "count": col.count(),
+        })
+    return {"collections": result}
+
+
+@app.post("/v1/ingest")
+async def ingest_corpus(request: Request):
+    """
+    Trigger ingestion of a corpus directory.
+    Body: {"corpus": "kwaroran_RisuAI", "reset": false}
+    Runs synchronously — for large corpora, expect a slow response.
+    """
+    body = await request.json()
+    corpus = body.get("corpus")
+    reset  = body.get("reset", False)
+
+    if not corpus:
+        raise HTTPException(status_code=400, detail="corpus field required")
+
+    from app.ingest import ingest_corpus as _ingest
+    from config.settings import RAW_DIR
+
+    corpus_dir = RAW_DIR / corpus
+    if not corpus_dir.exists():
+        raise HTTPException(
+            status_code=404,
+            detail=f"Corpus directory not found: {corpus_dir}"
+        )
+
+    collection_name = corpus.lower().replace("-", "_")
+    if "risuai" in collection_name or "kwaroran" in collection_name:
+        from config.settings import DEFAULT_COLLECTION
+        collection_name = DEFAULT_COLLECTION
+
+    count = _ingest(corpus_dir, collection_name, reset=reset)
+
+    # invalidate cached engine for this collection so it reloads
+    _engines.pop(collection_name, None)
+
+    return {"collection": collection_name, "vectors": count, "status": "ok"}
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "service": "local-rag"}
+
+
+# ── Startup: warm up the default engine ───────────────────────────────────────
+
+@app.on_event("startup")
+async def startup_event():
+    """
+    Pre-load the default collection engine on startup so the first query
+    doesn't pay the BM25 index build + reranker load cost.
+    """
+    import asyncio
+    loop = asyncio.get_event_loop()
+    print(f"[startup] Warming up engine for '{DEFAULT_COLLECTION}' ...")
+    await loop.run_in_executor(None, _get_engine, DEFAULT_COLLECTION)
+    print(f"[startup] Engine ready")
