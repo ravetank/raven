@@ -52,18 +52,12 @@ def _ocr_image_bytes(image_bytes: bytes, det, rec) -> str:
     """Run surya OCR on raw image bytes, return text string."""
     from PIL import Image
     import io
-    from surya.recognition import batch_recognition
-    from surya.detection import batch_detection
 
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-
-    # detect text regions
-    det_results = batch_detection([img], det)
-    # recognise text
-    rec_results = batch_recognition([img], [["en"]], rec, det_results)
+    results = rec([img], det_predictor=det)
 
     lines = []
-    for result in rec_results:
+    for result in results:
         for line in result.text_lines:
             if line.text.strip():
                 lines.append(line.text.strip())
@@ -72,15 +66,11 @@ def _ocr_image_bytes(image_bytes: bytes, det, rec) -> str:
 
 def _ocr_pil_image(img, det, rec) -> str:
     """Run surya OCR on a PIL Image, return text string."""
-    from surya.recognition import batch_recognition
-    from surya.detection import batch_detection
-
     img = img.convert("RGB")
-    det_results = batch_detection([img], det)
-    rec_results = batch_recognition([img], [["en"]], rec, det_results)
+    results = rec([img], det_predictor=det)
 
     lines = []
-    for result in rec_results:
+    for result in results:
         for line in result.text_lines:
             if line.text.strip():
                 lines.append(line.text.strip())

@@ -64,7 +64,7 @@ def load_nodes_from_dir(corpus_dir: Path) -> list[TextNode]:
     splitter first, then fall back to sentence splitter for oversized chunks.
     Attaches source metadata from the .meta.json sidecar if present.
     """
-    md_files = sorted(corpus_dir.glob("*.md"))
+    md_files = sorted(list(corpus_dir.glob("*.md")) + list(corpus_dir.glob("*.txt")))
     if not md_files:
         print(f"  No .md files found in {corpus_dir}")
         return []

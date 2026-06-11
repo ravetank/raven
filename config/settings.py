@@ -15,24 +15,24 @@ EMBED_DIM           = 1024
 RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 RERANKER_VIA_OLLAMA = False
 RERANKER_MAX_LENGTH = 512
-RERANKER_DEVICE     = "cuda:0"
+RERANKER_DEVICE     = "cuda:1"
 
 # ── TabbyAPI (generation) ──────────────────────────────────────────────────────
 TABBY_BASE_URL = "http://172.23.64.1:5000/v1"
-TABBY_API_KEY       = "TabbyAdminKey"                       # TabbyAPI default key
-GENERATION_MODEL    = "mistral-small"               # display name only, TabbyAPI serves whatever is loaded
+TABBY_API_KEY       = "TabbyAdminKey"           # TabbyAPI default key
+GENERATION_MODEL    = "mistral-small"           # display name only, TabbyAPI serves whatever is loaded
 
 # ── ChromaDB ───────────────────────────────────────────────────────────────────
-CHROMA_HOST         = None          # None = local persistent mode
+CHROMA_HOST         = None              # None = local persistent mode
 CHROMA_PORT         = None
 DEFAULT_COLLECTION  = "risuai_docs"
 
 # ── Retrieval ──────────────────────────────────────────────────────────────────
-DENSE_TOP_K         = 12            # candidates from vector search
-SPARSE_TOP_K        = 12            # candidates from BM25
-RERANK_TOP_N        = 6             # final chunks after cross-encoder rerank
-CHUNK_SIZE          = 600           # tokens
-CHUNK_OVERLAP       = 80            # tokens
+DENSE_TOP_K         = 20    # candidates from vector search
+SPARSE_TOP_K        = 20    # candidates from BM25
+RERANK_TOP_N        = 10    # final chunks after cross-encoder rerank
+CHUNK_SIZE          = 1000  # tokens
+CHUNK_OVERLAP       = 150   # tokens
 
 # ── Cross-encoder re-ranker ────────────────────────────────────────────────────
 
