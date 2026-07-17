@@ -6,7 +6,7 @@ an OpenAI-compatible API at `localhost:8765` that any frontend (Open WebUI,
 SillyTavern, RisuAI, or anything else) can point at as if it were a standard
 chat model.
 
-Built iteratively with Claude Sonnet 4.6. No cloud dependencies. No data
+No cloud dependencies. No data
 leaves the machine. No output truncation.
 
 ---
