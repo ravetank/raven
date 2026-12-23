@@ -85,7 +85,8 @@ def version_of(path: Path) -> str:
     settings = json.dumps([PIPELINE_VERSION, EMBED_MODEL, CHUNK_SIZE, CHUNK_OVERLAP])
     digest = hashlib.sha256(settings.encode())
     for part in (path, _sidecar(path)):
-        digest.update(b"\0" + (part.read_bytes() if part.exists() else b""))
+        content = part.read_bytes() if part.exists() else b""
+        digest.update(b"\0" + content.replace(b"\r\n", b"\n"))
     return digest.hexdigest()[:32]
 
 
@@ -133,6 +134,7 @@ def split_file(path: Path, source: str) -> list[TextNode]:
     documents = SimpleDirectoryReader(input_files=[str(path)], encoding="utf-8").load_data()
     details = _read_sidecar(path)
     for document in documents:
+        document.set_content(document.text.replace("\r\n", "\n"))
         document.metadata.update(details)
 
     splitter = SentenceSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)

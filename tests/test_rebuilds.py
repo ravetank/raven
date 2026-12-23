@@ -49,6 +49,23 @@ def test_a_changed_passage_size_does_every_file_again(raven, monkeypatch):
     assert raven.ingest.ingest_corpus(raven.raw / "notes", "notes") > 1
 
 
+def test_line_endings_make_no_difference(raven):
+    """Windows programs may save the same document with other line endings."""
+    note = raven.write("notes", "a.md", "")
+    note.write_bytes(b"# A\n\nalpha\n\n## Bravo\n\ncharlie")
+    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
+    before = stored(raven, "notes")
+    raven.ollama.requests.clear()
+    note.write_bytes(b"# A\r\n\r\nalpha\r\n\r\n## Bravo\r\n\r\ncharlie")
+    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
+    assert raven.ollama.embedded == []
+
+    raven.ingest.ingest_corpus(raven.raw / "notes", "notes", reset=True)
+    after = stored(raven, "notes")
+    assert sorted(after["documents"]) == sorted(before["documents"])
+    assert "\r" not in str(after["metadatas"])
+
+
 def test_an_emptied_folder_changes_nothing(raven):
     raven.add("notes", {"a.md": "# A\n\nalpha"})
     for file in (raven.raw / "notes").iterdir():
