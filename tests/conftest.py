@@ -26,7 +26,22 @@ os.environ.setdefault(
     str(Path(llama_index.core.__file__).parent / "_static" / "tiktoken_cache"),
 )
 
+from chromadb.api.shared_system_client import SharedSystemClient  # noqa: E402
+
 from tests.fakes import FakeCrossEncoder, FakeModelServer, FakeOllama  # noqa: E402
+
+
+def close_databases() -> None:
+    """
+    Release every file Chroma holds open in this process.
+
+    Chroma keeps about four files open per collection until the process ends.
+    Windows allows a program 512 at a time, and past that Chroma reports
+    "Nothing found on disk".
+    """
+    for system in list(SharedSystemClient._identifier_to_system.values()):
+        system.stop()
+    SharedSystemClient.clear_system_cache()
 
 
 class Raven:
@@ -43,6 +58,7 @@ class Raven:
 
     def load(self) -> None:
         """Load Raven afresh, as a restart of the service would."""
+        close_databases()
         for name in [n for n in sys.modules if n == "app" or n.startswith("app.")]:
             del sys.modules[name]
         self.settings = importlib.import_module("config.settings")
@@ -129,6 +145,7 @@ def raven(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "OLLAMA_BASE_URL", ollama.url)
     monkeypatch.setattr(settings, "TABBY_BASE_URL", model.url + "/v1")
     yield Raven(data, ollama, model, monkeypatch)
+    close_databases()
     ollama.stop()
     model.stop()
 
