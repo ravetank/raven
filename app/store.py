@@ -80,9 +80,24 @@ def revision(collection: chromadb.Collection) -> str:
     return marked or f"{collection.id}:{collection.count()}"
 
 
-def mark_changed(collection: chromadb.Collection) -> None:
+def _modify_notes(collection: chromadb.Collection, **notes) -> None:
+    # Chroma refuses its own hnsw settings here, and keeps them without being told.
     kept = {k: v for k, v in (collection.metadata or {}).items() if not k.startswith("hnsw:")}
-    collection.modify(metadata={**kept, "raven_revision": uuid.uuid4().hex})
+    collection.modify(metadata={**kept, **notes})
+
+
+def mark_updating(collection: chromadb.Collection) -> None:
+    """Note that an update has begun, in case it is stopped before the end."""
+    _modify_notes(collection, raven_updating=True)
+
+
+def was_interrupted(collection: chromadb.Collection) -> bool:
+    return bool((collection.metadata or {}).get("raven_updating"))
+
+
+def mark_changed(collection: chromadb.Collection) -> None:
+    """Note that the contents are complete and new."""
+    _modify_notes(collection, raven_revision=uuid.uuid4().hex, raven_updating=False)
 
 
 def replace(database: chromadb.ClientAPI, name: str) -> None:

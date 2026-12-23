@@ -328,6 +328,11 @@ until the new one is complete.
 
 A running Raven notices the changes by itself. It doesn't need a restart.
 
+> **Coming from an older Raven?** Copy the `data/` folder somewhere safe first.
+> The first ingest of each collection then embeds every file once more, because
+> the older version didn't record which version of a file it had stored. Later
+> runs only do what changed.
+
 ---
 
 ### `yt_fetch_metadata.py` — YouTube Channel Metadata

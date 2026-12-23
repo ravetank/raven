@@ -131,6 +131,7 @@ def split_file(path: Path, source: str) -> list[TextNode]:
     too long. Each passage gets an id made from its place and the file's
     version, so the same file always gives the same ids.
     """
+    version = version_of(path)  # first, so that an edit made meanwhile is seen next time
     documents = SimpleDirectoryReader(input_files=[str(path)], encoding="utf-8").load_data()
     details = _read_sidecar(path)
     for document in documents:
@@ -150,7 +151,6 @@ def split_file(path: Path, source: str) -> list[TextNode]:
             passages.append(node)
     passages = [passage for passage in passages if passage.text.strip()]
 
-    version = version_of(path)
     for number, passage in enumerate(passages):
         name = f"{source}/{path.name}#{number}@{version}"
         passage.id_ = hashlib.sha256(name.encode()).hexdigest()[:32]
@@ -242,16 +242,21 @@ def _write(collection: chromadb.Collection, embedder, waiting: list[tuple[list[T
     _delete(collection, [i for i in outdated if i not in fresh])
 
 
-def _bring_up_to_date(collection: chromadb.Collection, files: list[Path], source: str) -> bool:
+def _bring_up_to_date(collection: chromadb.Collection, files: list[Path], source: str) -> None:
     """Make a collection hold exactly these files from this source."""
     stored = _stored(collection, source)
+    wanted = {path.name: version_of(path) for path in files}
+    if {name: list(versions) for name, versions in stored.items()} == {n: [v] for n, v in wanted.items()}:
+        print(f"  Nothing changed in {len(files)} files")
+        return
+    store.mark_updating(collection)
     embedder = get_embedder()
     counts = {"new": 0, "changed": 0, "unchanged": 0}
     waiting: list[tuple[list[TextNode], list[str]]] = []
 
     for number, path in enumerate(files, 1):
         versions = stored.pop(path.name, {})
-        current = version_of(path)
+        current = wanted[path.name]
         if current in versions:
             counts["unchanged"] += 1
             leftovers = [i for version, ids in versions.items() if version != current for i in ids]
@@ -271,7 +276,6 @@ def _bring_up_to_date(collection: chromadb.Collection, files: list[Path], source
     _delete(collection, gone)
     print(f"  {counts['new']} new, {counts['changed']} changed, {counts['unchanged']} unchanged, "
           f"{len(stored)} removed")
-    return bool(counts["new"] or counts["changed"] or gone)
 
 
 # ── ingestion ──────────────────────────────────────────────────────────────────
@@ -313,14 +317,14 @@ def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
     target_name = collection_name + store.BUILDING if reset else collection_name
     collection = database.get_or_create_collection(name=target_name, metadata={"hnsw:space": "cosine"})
 
-    changed = _bring_up_to_date(collection, files, corpus_dir.name)
+    _bring_up_to_date(collection, files, corpus_dir.name)
     if reset:
         if collection_name in store.collection_names(database):
             kept = _carry_over(database.get_collection(collection_name), collection, corpus_dir.name)
             if kept:
                 print(f"  {kept} passages from other folders kept")
         store.replace(database, collection_name)
-    elif changed:
+    elif store.was_interrupted(collection):  # by this run, or by one that was stopped
         store.mark_changed(collection)
 
     count = database.get_collection(collection_name).count()

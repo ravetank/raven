@@ -132,7 +132,7 @@ def test_a_failed_job_carries_on_where_it_stopped(raven, reset, fail_after):
     assert names(raven) == ["notes"]
 
 
-@pytest.mark.parametrize("stop_at", range(4))
+@pytest.mark.parametrize("stop_at", range(5))
 def test_stopping_during_the_swap_loses_nothing(raven, monkeypatch, stop_at):
     """Raven is stopped before each of the steps that put a rebuild in place."""
     from chromadb.api.client import Client
@@ -158,9 +158,37 @@ def test_stopping_during_the_swap_loses_nothing(raven, monkeypatch, stop_at):
     with raven.client() as client:  # starting Raven puts things right
         listed = client.get("/v1/collections").json()["collections"]
     assert listed == [{"name": "notes", "count": 1}]
-    assert ("new" if stop_at >= 2 else "old") in texts(raven, "notes")[0]
+    assert ("new" if stop_at >= 3 else "old") in texts(raven, "notes")[0]
     raven.add("notes", {"a.md": "# A\n\nnew"}, reset=True)
     assert names(raven) == ["notes"]
+
+
+def test_stopping_just_before_the_end_is_noticed_next_time(filled, monkeypatch):
+    """Everything is stored, but Raven was stopped before it could say so."""
+    from app import store
+
+    with filled.client() as client:
+        filled.ask("what activates a lorebook entry", client=client)
+        filled.write("risuai_docs", "lorebook.md", "# Lorebook\n\nA lorebook entry now activates by voice.")
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "mark_changed", lambda collection: (_ for _ in ()).throw(KeyboardInterrupt))
+            with pytest.raises(KeyboardInterrupt):
+                filled.ingest.ingest_corpus(filled.raw / "risuai_docs", "risuai_docs")
+        filled.ingest.ingest_corpus(filled.raw / "risuai_docs", "risuai_docs")
+        filled.ask("what activates a lorebook entry", client=client)
+    assert "by voice" in filled.model.last_text
+    assert "trigger key appears" not in filled.model.last_text
+
+
+def test_an_ingest_without_changes_reloads_nothing(filled):
+    from app import store
+
+    def mark():
+        return store.revision(store.open_database(fresh=True).get_collection("risuai_docs"))
+
+    before = mark()
+    filled.ingest.ingest_corpus(filled.raw / "risuai_docs", "risuai_docs")
+    assert mark() == before
 
 
 # ── from another program ─────────────────────────────────────────────────────
