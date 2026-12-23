@@ -1,0 +1,280 @@
+"""The OpenAI-compatible service that chat apps talk to."""
+
+import threading
+import time
+
+import pytest
+
+from tests.conftest import finish_reasons, stream_events, stream_text
+from tests.faults import fault
+
+QUESTION = "how do I set a noise profile for noise reduction"
+
+
+# ── a single question ────────────────────────────────────────────────────────
+
+def test_a_whole_reply_follows_the_openai_shape(filled):
+    reply = filled.ask("what activates a lorebook entry").json()
+    assert reply["object"] == "chat.completion"
+    assert reply["choices"][0]["message"] == {
+        "role": "assistant", "content": "The answer from the model.",
+    }
+    assert reply["choices"][0]["finish_reason"] == "stop"
+
+
+def test_a_streamed_reply_arrives_whole(filled):
+    response = filled.ask("what activates a lorebook entry", stream=True)
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert stream_text(response) == "The answer from the model."
+    assert finish_reasons(response) == ["stop"]
+    assert response.text.rstrip().endswith("data: [DONE]")
+
+
+def test_the_model_is_given_the_passages_and_the_question(filled):
+    filled.ask("what activates a lorebook entry")
+    assert "trigger key appears in the chat" in filled.model.last_text
+    assert "what activates a lorebook entry" in filled.model.last_text
+
+
+def test_a_request_without_a_question_is_refused(filled):
+    with filled.client() as client:
+        response = client.post("/v1/chat/completions", json={
+            "model": "risuai_docs", "messages": [{"role": "system", "content": "hi"}],
+        })
+    assert response.status_code == 400
+
+
+def test_health(filled):
+    with filled.client() as client:
+        assert client.get("/health").json()["status"] == "ok"
+
+
+# ── collections ──────────────────────────────────────────────────────────────
+
+def test_collections_are_offered_as_models(filled):
+    with filled.client() as client:
+        names = {m["id"] for m in client.get("/v1/models").json()["data"]}
+        counts = {c["name"]: c["count"] for c in client.get("/v1/collections").json()["collections"]}
+    assert {"risuai_docs", "audacity_manual"} <= names
+    assert counts == {"risuai_docs": 2, "audacity_manual": 2}
+
+
+def test_the_collection_field_picks_the_collection(filled):
+    filled.ask(QUESTION, model="anything", collection="audacity_manual")
+    assert "silent part" in filled.model.last_text
+
+
+@fault(1, "fix/collection-routing")
+@pytest.mark.parametrize("stream", [False, True])
+def test_the_picked_model_is_the_collection_searched(filled, stream):
+    filled.ask(QUESTION, model="audacity_manual", stream=stream)
+    assert "silent part" in filled.model.last_text
+    assert "lorebook" not in filled.model.last_text.lower()
+
+
+@fault(1, "fix/collection-routing")
+def test_an_unknown_collection_is_refused_by_name(filled):
+    response = filled.ask(QUESTION, model="audacty_manual")
+    assert response.status_code == 404
+    assert "audacty_manual" in response.text
+    assert "audacity_manual" in response.text  # says what does exist
+
+
+# ── conversations and settings ───────────────────────────────────────────────
+
+CONVERSATION = [
+    {"role": "system", "content": "ANSWER IN FRENCH"},
+    {"role": "user", "content": "how do lorebook entries activate"},
+    {"role": "assistant", "content": "They activate on a trigger key."},
+    {"role": "user", "content": "and how many can I have?"},
+]
+
+
+def converse(raven, **extra):
+    with raven.client() as client:
+        response = client.post("/v1/chat/completions", json={
+            "model": "risuai_docs", "messages": CONVERSATION, **extra,
+        })
+    assert response.status_code == 200, response.text
+
+
+@fault(5, "fix/conversation-and-settings")
+def test_earlier_turns_reach_the_model(filled):
+    converse(filled)
+    assert "how do lorebook entries activate" in filled.model.last_text
+    assert "They activate on a trigger key." in filled.model.last_text
+
+
+@fault(5, "fix/conversation-and-settings")
+def test_a_follow_up_is_searched_with_its_context(filled):
+    filled.ollama.requests.clear()
+    converse(filled)
+    assert any("lorebook" in text for text in filled.ollama.embedded)
+
+
+@fault(5, "fix/conversation-and-settings")
+def test_the_apps_system_prompt_reaches_the_model(filled):
+    converse(filled)
+    assert "ANSWER IN FRENCH" in filled.model.last_text
+
+
+@fault(5, "fix/conversation-and-settings")
+def test_the_apps_temperature_and_length_are_used(filled):
+    converse(filled, temperature=0.9, max_tokens=50)
+    assert filled.model.last["temperature"] == 0.9
+    assert filled.model.last["max_tokens"] == 50
+
+
+def test_ravens_own_settings_apply_when_the_app_sends_none(filled):
+    converse(filled)
+    assert filled.model.last["temperature"] == filled.settings.TEMPERATURE
+    assert filled.model.last["max_tokens"] == filled.settings.MAX_NEW_TOKENS
+
+
+@fault(22, "fix/conversation-and-settings")
+def test_a_message_in_several_parts_is_understood(filled):
+    response = filled.ask([
+        {"type": "text", "text": "what activates a lorebook entry"},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+    ])
+    assert response.status_code == 200, response.text
+    assert "what activates a lorebook entry" in filled.model.last_text
+
+
+# ── when something fails ─────────────────────────────────────────────────────
+
+@fault(4, "fix/visible-errors")
+def test_raven_starts_with_no_collections(raven):
+    with raven.client() as client:
+        assert client.get("/health").status_code == 200
+        assert client.get("/v1/models").status_code == 200
+
+
+@fault(4, "fix/visible-errors")
+def test_a_question_to_an_empty_raven_says_what_to_do(raven):
+    response = raven.ask("hello")
+    assert "ingest" in response.text.lower()
+
+
+@fault(6, "fix/visible-errors")
+@pytest.mark.parametrize("stream", [False, True])
+def test_a_stopped_model_server_is_named(filled, stream):
+    filled.model.stop()
+    response = filled.ask("what activates a lorebook entry", stream=stream)
+    assert response.status_code in (502, 503)
+    assert "model server" in response.text.lower()
+
+
+@fault(6, "fix/visible-errors")
+@pytest.mark.parametrize("stream", [False, True])
+def test_an_error_from_the_model_server_is_passed_on(filled, stream):
+    filled.model.mode = "error"
+    response = filled.ask("what activates a lorebook entry", stream=stream)
+    assert response.status_code == 502
+    assert "model failed to load" in response.text
+
+
+@fault(6, "fix/visible-errors")
+@pytest.mark.parametrize("mode", ["dies", "error-chunk"])
+def test_an_answer_cut_short_is_not_marked_complete(filled, mode):
+    filled.model.mode = mode
+    response = filled.ask("what activates a lorebook entry", stream=True)
+    assert stream_text(response).startswith("The answer")
+    assert "stop" not in finish_reasons(response)
+    assert any("error" in event for event in stream_events(response))
+
+
+@fault(6, "fix/visible-errors")
+def test_a_stopped_embedder_is_named(filled):
+    with filled.client() as client:
+        filled.ollama.stop()
+        response = filled.ask("what activates a lorebook entry", client=client)
+    assert response.status_code in (502, 503)
+    assert "ollama" in response.text.lower()
+
+
+@fault(23, "fix/visible-errors")
+def test_a_slow_answer_does_not_freeze_raven(filled):
+    filled.model.delay = 2.0
+    with filled.client() as client:
+        slow = threading.Thread(target=filled.ask, args=("lorebook",), kwargs={"client": client})
+        slow.start()
+        time.sleep(0.5)
+        began = time.monotonic()
+        client.get("/health")
+        waited = time.monotonic() - began
+        slow.join()
+    assert waited < 0.5
+
+
+# ── sources ──────────────────────────────────────────────────────────────────
+
+@fault(8, "feat/sources-in-answers")
+def test_a_whole_reply_lists_its_sources(filled):
+    reply = filled.ask("what activates a lorebook entry").json()
+    first = reply["sources"][0]
+    assert first["title"] == "lorebook title"
+    assert first["url"] == "https://example.test/risuai_docs/lorebook"
+
+
+@fault(8, "feat/sources-in-answers")
+def test_a_streamed_reply_lists_its_sources(filled):
+    events = stream_events(filled.ask("what activates a lorebook entry", stream=True))
+    sources = [s for event in events for s in event.get("sources", [])]
+    assert "https://example.test/risuai_docs/lorebook" in [s["url"] for s in sources]
+
+
+@fault(8, "feat/sources-in-answers")
+@pytest.mark.parametrize("stream", [False, True])
+def test_any_chat_app_shows_the_sources(filled, stream):
+    """Apps that know nothing of Raven only show the text, so it holds the links."""
+    response = filled.ask("what activates a lorebook entry", stream=stream)
+    text = stream_text(response) if stream else response.json()["choices"][0]["message"]["content"]
+    assert "https://example.test/risuai_docs/lorebook" in text
+
+
+# ── who may call Raven ───────────────────────────────────────────────────────
+
+@fault(7, "fix/local-by-default")
+def test_raven_listens_only_on_this_computer(raven):
+    assert raven.settings.API_HOST in ("127.0.0.1", "localhost")
+
+
+@fault(7, "fix/local-by-default")
+def test_another_website_cannot_read_from_raven(filled):
+    with filled.client() as client:
+        response = client.get("/v1/collections", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in response.headers
+
+
+@fault(7, "fix/local-by-default")
+@pytest.mark.parametrize("corpus", [
+    "../outside",
+    "{absolute}",
+    "kwaroran_RisuAI/../../outside",  # names with "risuai" in them reach the default collection
+])
+def test_ingest_stays_inside_the_source_folder(filled, corpus):
+    (filled.raw / "kwaroran_RisuAI").mkdir()
+    outside = filled.data / "outside"
+    outside.mkdir()
+    (outside / "private.md").write_text("# Private\n\nthe hidden diary", encoding="utf-8")
+    with filled.client() as client:
+        response = client.post("/v1/ingest", json={"corpus": corpus.format(absolute=outside)})
+        filled.ask("the hidden diary", client=client)
+    assert "the hidden diary" not in filled.model.last_text.split("QUESTION")[0]
+    assert 400 <= response.status_code < 500
+
+
+# ── ingest through the service ───────────────────────────────────────────────
+
+def test_ingest_through_the_service(filled):
+    filled.write("obs-notes", "a.md", "# Scenes\n\nA scene holds sources.")
+    with filled.client() as client:
+        reply = client.post("/v1/ingest", json={"corpus": "obs-notes"}).json()
+    assert reply == {"collection": "obs_notes", "vectors": 1, "status": "ok"}
+
+
+def test_ingest_of_a_missing_folder_is_refused(filled):
+    with filled.client() as client:
+        assert client.post("/v1/ingest", json={"corpus": "nope"}).status_code == 404
+        assert client.post("/v1/ingest", json={}).status_code == 400

@@ -1,0 +1,186 @@
+"""Small local stand-ins for the services Raven talks to.
+
+Raven's own code, Chroma, FastAPI and LlamaIndex are the real ones in these
+tests. Only the three things that need a graphics card or a download are
+replaced: Ollama (embeddings), TabbyAPI (answers) and the reranker model.
+The first two are real HTTP servers on localhost, so a test sees exactly what
+Raven sends over the wire.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+EMBED_SIZE = 256
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
+def embed(text: str) -> list[float]:
+    """A repeatable embedding: texts that share words point the same way."""
+    vector = [0.0] * EMBED_SIZE
+    for word in words(text):
+        digest = hashlib.sha256(word.encode()).digest()
+        vector[int.from_bytes(digest[:4], "big") % EMBED_SIZE] += 1.0
+    length = math.sqrt(sum(v * v for v in vector)) or 1.0
+    return [v / length for v in vector]
+
+
+class FakeCrossEncoder:
+    """Scores a passage by how many of the question's words it holds."""
+
+    def __init__(self) -> None:
+        self.seen: list[list[str]] = []
+
+    def predict(self, pairs):
+        import numpy as np
+
+        self.seen.append([passage for _, passage in pairs])
+        return np.array(
+            [float(len(set(words(q)) & set(words(p)))) for q, p in pairs]
+        )
+
+
+class _Server:
+    """An HTTP server on a free localhost port, recording every request body."""
+
+    def __init__(self) -> None:
+        self.requests: list[dict] = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args) -> None:
+                pass
+
+            def do_POST(self) -> None:
+                size = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(size) or b"{}")
+                outer.requests.append(
+                    {"path": self.path, "body": body, "headers": dict(self.headers)}
+                )
+                outer.handle(self, body)
+
+        self._http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._http.daemon_threads = True
+        self.port = self._http.server_address[1]
+        threading.Thread(target=self._http.serve_forever, args=(0.02,), daemon=True).start()
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    def stop(self) -> None:
+        self._http.shutdown()
+        self._http.server_close()
+
+    def handle(self, request: BaseHTTPRequestHandler, body: dict) -> None:
+        raise NotImplementedError
+
+    @staticmethod
+    def send_json(request: BaseHTTPRequestHandler, data: dict, status: int = 200) -> None:
+        payload = json.dumps(data).encode()
+        request.send_response(status)
+        request.send_header("Content-Type", "application/json")
+        request.send_header("Content-Length", str(len(payload)))
+        request.end_headers()
+        request.wfile.write(payload)
+
+
+class FakeOllama(_Server):
+    def handle(self, request, body) -> None:
+        texts = body.get("input", body.get("prompt", ""))
+        if isinstance(texts, str):
+            texts = [texts]
+        self.send_json(
+            request,
+            {"model": body.get("model", ""), "embeddings": [embed(t) for t in texts]},
+        )
+
+    @property
+    def embedded(self) -> list[str]:
+        """Every text Raven asked to have embedded, in order."""
+        out: list[str] = []
+        for item in self.requests:
+            texts = item["body"].get("input", item["body"].get("prompt", ""))
+            out.extend([texts] if isinstance(texts, str) else texts)
+        return out
+
+
+class FakeModelServer(_Server):
+    """An OpenAI-style model server whose behaviour a test can choose.
+
+    mode: "ok", "error" (HTTP 500), "dies" (stops halfway through a stream),
+    or "error-chunk" (reports an error inside the stream, as TabbyAPI does).
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.mode = "ok"
+        self.answer = "The answer from the model."
+        self.delay = 0.0
+
+    @property
+    def last(self) -> dict:
+        return self.requests[-1]["body"]
+
+    @property
+    def last_text(self) -> str:
+        """Everything the model was given to read, as one string."""
+        return json.dumps(self.last["messages"], ensure_ascii=False)
+
+    def handle(self, request, body) -> None:
+        if self.delay:
+            time.sleep(self.delay)
+        if self.mode == "error":
+            self.send_json(request, {"detail": "model failed to load"}, status=500)
+            return
+        if not body.get("stream"):
+            self.send_json(
+                request,
+                {
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {"role": "assistant", "content": self.answer},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
+                },
+            )
+            return
+
+        request.send_response(200)
+        request.send_header("Content-Type", "text/event-stream")
+        request.send_header("Transfer-Encoding", "chunked")
+        request.end_headers()
+
+        def send(text: str) -> None:
+            data = text.encode()
+            request.wfile.write(f"{len(data):x}\r\n".encode() + data + b"\r\n")
+            request.wfile.flush()
+
+        pieces = re.findall(r"\S+\s*", self.answer)
+        for i, piece in enumerate(pieces):
+            if i == 2 and self.mode == "dies":
+                request.close_connection = True
+                request.connection.close()
+                return
+            if i == 2 and self.mode == "error-chunk":
+                send('data: {"error": {"message": "out of memory"}}\n\n')
+                break
+            send("data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": piece}}]}) + "\n\n")
+        else:
+            send('data: {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}\n\n')
+        send("data: [DONE]\n\n")
+        request.wfile.write(b"0\r\n\r\n")

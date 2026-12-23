@@ -23,8 +23,9 @@ leaves the machine. No output truncation.
 8. [Frontend Connections](#frontend-connections)
 9. [Configuration Reference](#configuration-reference)
 10. [Windows Side Setup](#windows-side-setup)
-11. [Troubleshooting](#troubleshooting)
-12. [Roadmap](#roadmap)
+11. [Tests and Checks](#tests-and-checks)
+12. [Troubleshooting](#troubleshooting)
+13. [Roadmap](#roadmap)
 
 ---
 
@@ -560,6 +561,25 @@ Ollama models are stored on F:\ to save C: drive space.
 WSL2: `OLLAMA_MODELS=/mnt/f/.ollama/models`
 Windows: set `OLLAMA_MODELS=F:\.ollama\models` in system environment variables
 for Windows Ollama to use the same model pool.
+
+---
+
+## Tests and Checks
+
+```bash
+uv sync                                    # install everything, tools included
+uv run pytest                              # run the tests, no graphics card or models needed
+uv run ruff check .                        # look for mistakes in the code
+uv run python tools/scan_packages.py       # look for known vulnerabilities in the packages
+```
+
+GitHub runs all of this on Linux and Windows for every pull request.
+
+The tests use the real Raven code, ChromaDB and FastAPI. Ollama, TabbyAPI, the
+reranker and the text reader are small stand-ins, found in `tests/fakes.py`.
+
+Tests marked `fault(...)` describe faults from the December 2026 audit that are
+still open. They are expected to fail. The branch that fixes one removes its mark.
 
 ---
 
