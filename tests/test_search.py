@@ -36,16 +36,15 @@ def test_rank_fusion_favours_passages_found_both_ways(raven):
     assert {name for name, _ in fused} == {"a", "b", "c", "d"}
 
 
-def test_the_keyword_index_is_reused_after_a_restart(filled, capsys):
+def test_the_keyword_index_is_reused_after_a_restart(filled, caplog):
     search(filled, "risuai_docs", "lorebook")
-    capsys.readouterr()
     filled.load()
-    hits = search(filled, "risuai_docs", "lorebook")
-    assert "loaded from cache" in capsys.readouterr().out
+    with caplog.at_level("INFO", logger="raven"):
+        hits = search(filled, "risuai_docs", "lorebook")
+    assert "from the cache" in caplog.text
     assert "lorebook" in hits[0].node.text.lower()
 
 
-@fault(2, "fix/index-rebuilds")
 def test_a_rebuild_of_the_same_size_serves_the_new_text(raven):
     raven.add("notes", {"a.md": "# Voltage\n\nThe old setting was 1.35 volts."})
     search(raven, "notes", "voltage setting")
@@ -55,7 +54,6 @@ def test_a_rebuild_of_the_same_size_serves_the_new_text(raven):
     assert not any("1.35" in text for text in texts)
 
 
-@fault(2, "fix/index-rebuilds")
 def test_no_blank_passages_after_a_rebuild(raven):
     raven.add("notes", {"a.md": "# Voltage\n\nThe old setting was 1.35 volts."})
     search(raven, "notes", "voltage setting")

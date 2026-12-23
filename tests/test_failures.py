@@ -147,12 +147,12 @@ def test_raven_answers_while_an_ingest_runs(filled, monkeypatch):
     ingest = sys.modules["app.ingest"]
     started, finish = threading.Event(), threading.Event()
 
-    def slow_ingest(*args, **kwargs):
+    def slow_ingest(*args):
         started.set()
         finish.wait(10)
         return 1
 
-    monkeypatch.setattr(ingest, "ingest_corpus", slow_ingest)
+    monkeypatch.setattr(ingest, "_ingest", slow_ingest)
     (filled.raw / "notes").mkdir()
     with filled.client() as client:
         job = threading.Thread(target=client.post, args=("/v1/ingest",), kwargs={"json": {"corpus": "notes"}})

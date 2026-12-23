@@ -18,6 +18,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from chromadb.errors import NotFoundError
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
@@ -32,10 +33,9 @@ from config.settings import (
     RAW_DIR,
     RERANK_TOP_N,
 )
-from app import embedder, model_server
+from app import embedder, model_server, store
 from app.errors import RavenError
 from app.query import QueryEngine
-from app.store import open_database
 
 log = logging.getLogger("raven")
 
@@ -54,6 +54,7 @@ def _warm_up() -> None:
     Raven starts whatever happens here, and a problem is explained in the log.
     """
     try:
+        store.finish_replacing(store.open_database())
         names = _collection_names()
         if not names:
             log.warning(HOW_TO_START)
@@ -130,15 +131,30 @@ _engine_locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
 
 
 def _get_engine(collection: str = DEFAULT_COLLECTION) -> QueryEngine:
+    """
+    Return the engine for a collection, loading it the first time and again
+    whenever its contents have changed, whichever program changed them.
+    """
     with _engine_locks[collection]:
-        if collection not in _engines:
+        now = store.revision(store.open_database().get_collection(collection))
+        if collection not in _engines or _engines[collection].retriever.revision != now:
             _engines[collection] = QueryEngine(collection_name=collection)
         return _engines[collection]
 
 
+def _ask(collection: str, stream: bool, asked: dict):
+    """Put a question to a collection, once more if it is replaced meanwhile."""
+    for last_try in (False, True):
+        engine = _get_engine(collection)
+        try:
+            return engine.query(stream=True, **asked) if stream else engine.query_with_sources(**asked)
+        except NotFoundError:
+            if last_try:
+                raise
+
+
 def _collection_names() -> list[str]:
-    client = open_database()
-    return sorted(col.name for col in client.list_collections())
+    return store.collection_names(store.open_database())
 
 
 def _pick_collection(request: "ChatCompletionRequest") -> str:
@@ -314,7 +330,7 @@ def chat_completions(request: ChatCompletionRequest):
     system prompt and its settings go to the model along with the passages.
     """
     question, history, system = _read_conversation(request.messages)
-    engine = _get_engine(_pick_collection(request))
+    collection = _pick_collection(request)
     asked = {
         "question": question,
         "history": history,
@@ -325,7 +341,7 @@ def chat_completions(request: ChatCompletionRequest):
     }
 
     if request.stream:
-        answer = engine.query(stream=True, **asked)
+        answer = _ask(collection, True, asked)
         # Wait for the first words before replying. If the model server is down,
         # the app then gets a real error instead of an empty answer.
         pieces = iter(answer)
@@ -339,7 +355,7 @@ def chat_completions(request: ChatCompletionRequest):
             },
         )
 
-    result = engine.query_with_sources(**asked)
+    result = _ask(collection, False, asked)
     usage = result["usage"]
     return {
         "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
@@ -366,16 +382,15 @@ def chat_completions(request: ChatCompletionRequest):
 @app.get("/v1/collections")
 def list_collections():
     """List all available ChromaDB collections with vector counts."""
-    client = open_database()
-    return {"collections": [{"name": col.name, "count": col.count()} for col in client.list_collections()]}
+    database = store.open_database()
+    return {"collections": [
+        {"name": name, "count": database.get_collection(name).count()} for name in store.collection_names(database)
+    ]}
 
 
 class IngestRequest(BaseModel):
     corpus: str = Field(min_length=1)
     reset: bool = False
-
-
-_ingest_lock = threading.Lock()
 
 
 @app.post("/v1/ingest")
@@ -385,26 +400,14 @@ def ingest_corpus(request: IngestRequest):
     Body: {"corpus": "kwaroran_RisuAI", "reset": false}
     The reply comes when the ingest is done. Questions are answered meanwhile.
     """
-    from app.ingest import ingest_corpus as _ingest
+    from app import ingest
 
     corpus_dir = RAW_DIR / request.corpus
     if not corpus_dir.exists():
         raise RavenError(f"There is no folder named '{request.corpus}' under data/raw.", 404, "corpus_not_found")
 
-    collection_name = request.corpus.lower().replace("-", "_")
-    if "risuai" in collection_name or "kwaroran" in collection_name:
-        collection_name = DEFAULT_COLLECTION
-
-    if not _ingest_lock.acquire(blocking=False):
-        raise RavenError("Another ingest is still running. Try again when it is done.", 409, "ingest_running")
-    try:
-        count = _ingest(corpus_dir, collection_name, reset=request.reset)
-    finally:
-        _ingest_lock.release()
-
-    # invalidate cached engine for this collection so it reloads
-    _engines.pop(collection_name, None)
-
+    collection_name = ingest.collection_for(request.corpus)
+    count = ingest.ingest_corpus(corpus_dir, collection_name, reset=request.reset)
     return {"collection": collection_name, "vectors": count, "status": "ok"}
 
 

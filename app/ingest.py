@@ -1,129 +1,275 @@
 """
 app/ingest.py
-Ingests markdown documents from data/raw/ into ChromaDB via LlamaIndex.
+Reads the documents in a folder under data/raw/ into a ChromaDB collection.
+
+Running it again is cheap. Files that haven't changed are left alone, a
+changed file replaces its own passages, and a deleted file's passages go. If
+it is stopped, the next run carries on where it left off.
 
 Usage:
     uv run python -m app.ingest                          # ingest all raw subdirs
     uv run python -m app.ingest --corpus kwaroran_RisuAI # ingest one corpus
     uv run python -m app.ingest --collection my_name     # override collection name
-    uv run python -m app.ingest --reset                  # drop + rebuild collection
+    uv run python -m app.ingest --reset                  # embed everything again
 """
 
 import argparse
+import hashlib
 import json
+import logging
+import re
 import sys
 from pathlib import Path
 
+import chromadb
 import tiktoken
-from llama_index.core import (
-    SimpleDirectoryReader,
-    StorageContext,
-    VectorStoreIndex,
-)
+from filelock import FileLock, Timeout
+from llama_index.core import Document, SimpleDirectoryReader
 from llama_index.core.node_parser import MarkdownNodeParser, SentenceSplitter
-from llama_index.core.schema import TextNode
+from llama_index.core.schema import MetadataMode, TextNode
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
     CHUNK_OVERLAP,
     CHUNK_SIZE,
+    DATA_DIR,
     DEFAULT_COLLECTION,
     EMBED_MODEL,
     RAW_DIR,
 )
+from app import store
 from app.embedder import get_embedder
 from app.errors import RavenError
-from app.store import open_database
+
+# It warns about optional readers for other file types, once per file.
+logging.getLogger("llama_index.core.readers.file.base").setLevel(logging.ERROR)
+
+# Raise this when the way documents are split or stored changes, so that the
+# next ingest does every file again.
+PIPELINE_VERSION = 1
+
+# Raven's own notes on each passage: where it came from, and which version of
+# the file it belongs to. Neither the embedder nor the model sees them.
+SOURCE, FILE, VERSION, PARTS = "raven_source", "raven_file", "raven_version", "raven_parts"
+OWN_NOTES = [SOURCE, FILE, VERSION, PARTS]
+
+EMBED_AT_ONCE = 64    # passages collected before a round of embedding
+WRITE_AT_ONCE = 1000  # passages per database write
 
 
-# ── node construction ──────────────────────────────────────────────────────────
+# ── names ──────────────────────────────────────────────────────────────────────
 
-def load_nodes_from_dir(corpus_dir: Path) -> list[TextNode]:
+def collection_for(corpus: str) -> str:
+    """The collection a source folder belongs in, unless one is given."""
+    name = corpus.lower().replace("-", "_")
+    # map known corpus dirs to friendly names
+    if "risuai" in name or "kwaroran" in name:
+        return DEFAULT_COLLECTION
+    return name
+
+
+# ── reading files ──────────────────────────────────────────────────────────────
+
+def find_files(corpus_dir: Path) -> list[Path]:
+    return sorted([*corpus_dir.glob("*.md"), *corpus_dir.glob("*.txt")])
+
+
+def _sidecar(path: Path) -> Path:
+    """The file that holds a document's title and link."""
+    return path.parent / f"{path.stem}.meta.json"
+
+
+def version_of(path: Path) -> str:
+    """A mark that changes when the file, its title file or the settings do."""
+    settings = json.dumps([PIPELINE_VERSION, EMBED_MODEL, CHUNK_SIZE, CHUNK_OVERLAP])
+    digest = hashlib.sha256(settings.encode())
+    for part in (path, _sidecar(path)):
+        digest.update(b"\0" + (part.read_bytes() if part.exists() else b""))
+    return digest.hexdigest()[:32]
+
+
+def _sanitize_meta(meta: dict) -> dict:
     """
-    Load all .md files from a corpus directory, parse with markdown-aware
-    splitter first, then fall back to sentence splitter for oversized chunks.
-    Attaches source metadata from the .meta.json sidecar if present.
+    ChromaDB only accepts str/int/float/None as metadata values.
+    Convert lists to comma-separated strings, and anything else to text.
     """
-    md_files = sorted(list(corpus_dir.glob("*.md")) + list(corpus_dir.glob("*.txt")))
-    if not md_files:
-        print(f"  No .md files found in {corpus_dir}")
-        return []
-
-    print(f"  Loading {len(md_files)} markdown files from {corpus_dir.name}")
-
-    # load metadata sidecars into a lookup by stem
-    meta_lookup: dict[str, dict] = {}
-    for meta_file in corpus_dir.glob("*.meta.json"):
-        try:
-            data = json.loads(meta_file.read_text(encoding="utf-8"))
-            meta_lookup[meta_file.stem.replace(".meta", "")] = data
-        except Exception:
-            pass
-
-    # LlamaIndex document loader
-    reader = SimpleDirectoryReader(
-        input_files=[str(f) for f in md_files],
-        encoding="utf-8",
-    )
-    documents = reader.load_data()
-
-    def _sanitize_meta(meta: dict) -> dict:
-        """
-        ChromaDB only accepts str/int/float/None as metadata values.
-        Convert lists to comma-separated strings, drop anything else.
-        """
-        clean = {}
-        for k, v in meta.items():
-            if isinstance(v, (str, int, float)) or v is None:
-                clean[k] = v
-            elif isinstance(v, list):
-                clean[k] = ", ".join(str(i) for i in v) if v else ""
-            elif isinstance(v, bool):
-                clean[k] = str(v)
-            else:
-                clean[k] = str(v)
-        return clean
-
-    # attach sidecar metadata to each document
-    for doc in documents:
-        stem = Path(doc.metadata.get("file_name", "")).stem
-        if stem in meta_lookup:
-            doc.metadata.update(_sanitize_meta(meta_lookup[stem]))
-
-    # ── two-pass chunking ──────────────────────────────────────────────────────
-    # Pass 1: markdown-aware split on heading boundaries
-    md_parser = MarkdownNodeParser()
-    md_nodes = md_parser.get_nodes_from_documents(documents)
-
-    # Use cl100k_base as a conservative token counter (nomic uses similar BPE)
-    _enc = tiktoken.get_encoding("cl100k_base")
-
-    def count_tokens(text: str) -> int:
-        return len(_enc.encode(text))
-
-    # Pass 2: sentence splitter to break down any nodes still over CHUNK_SIZE
-    # Use exact token count — no fudge factor
-    sentence_splitter = SentenceSplitter(
-        chunk_size=CHUNK_SIZE,
-        chunk_overlap=CHUNK_OVERLAP,
-    )
-    final_nodes = []
-    for node in md_nodes:
-        if count_tokens(node.text) > CHUNK_SIZE:
-            from llama_index.core import Document as LIDocument
-            tmp_doc = LIDocument(text=node.text, metadata=node.metadata)
-            sub_nodes = sentence_splitter.get_nodes_from_documents(
-                [tmp_doc]
-            )
-            for sub in sub_nodes:
-                sub.metadata.update(node.metadata)
-            final_nodes.extend(sub_nodes)
+    clean = {}
+    for k, v in meta.items():
+        if isinstance(v, (str, int, float)) or v is None:
+            clean[k] = v
+        elif isinstance(v, list):
+            clean[k] = ", ".join(str(i) for i in v)
         else:
-            final_nodes.append(node)
+            clean[k] = str(v)
+    return clean
 
-    print(f"  Produced {len(final_nodes)} chunks from {len(documents)} documents")
-    return final_nodes
+
+def _read_sidecar(path: Path) -> dict:
+    sidecar = _sidecar(path)
+    if not sidecar.exists():
+        return {}
+    try:
+        data = json.loads(sidecar.read_text(encoding="utf-8"))
+    except ValueError as error:
+        print(f"  ! {sidecar.name} can't be read, so {path.name} has no title or link: {error}")
+        return {}
+    return _sanitize_meta(data) if isinstance(data, dict) else {}
+
+
+# ── splitting ──────────────────────────────────────────────────────────────────
+
+def _count_tokens(text: str) -> int:
+    # Use cl100k_base as a conservative token counter (nomic uses similar BPE)
+    return len(tiktoken.get_encoding("cl100k_base").encode(text, disallowed_special=()))
+
+
+def split_file(path: Path, source: str) -> list[TextNode]:
+    """
+    Split one document at its headings, then by length where a section is still
+    too long. Each passage gets an id made from its place and the file's
+    version, so the same file always gives the same ids.
+    """
+    documents = SimpleDirectoryReader(input_files=[str(path)], encoding="utf-8").load_data()
+    details = _read_sidecar(path)
+    for document in documents:
+        document.metadata.update(details)
+
+    splitter = SentenceSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
+    passages: list[TextNode] = []
+    for node in MarkdownNodeParser().get_nodes_from_documents(documents):
+        if _count_tokens(node.text) > CHUNK_SIZE:
+            section = Document(text=node.text, metadata=node.metadata)
+            pieces = splitter.get_nodes_from_documents([section])
+            for piece in pieces:
+                piece.metadata.update(node.metadata)
+            passages.extend(pieces)
+        else:
+            passages.append(node)
+    passages = [passage for passage in passages if passage.text.strip()]
+
+    version = version_of(path)
+    for number, passage in enumerate(passages):
+        name = f"{source}/{path.name}#{number}@{version}"
+        passage.id_ = hashlib.sha256(name.encode()).hexdigest()[:32]
+        passage.metadata.update({SOURCE: source, FILE: path.name, VERSION: version, PARTS: len(passages)})
+        passage.excluded_embed_metadata_keys = [*passage.excluded_embed_metadata_keys, *OWN_NOTES]
+        passage.excluded_llm_metadata_keys = [*passage.excluded_llm_metadata_keys, *OWN_NOTES]
+    return passages
+
+
+# ── what is stored already ─────────────────────────────────────────────────────
+
+def _origin(meta: dict) -> tuple[str, str, str]:
+    """
+    The source, file and version a stored passage came from. Passages from
+    before Raven kept notes only have the file's full path, and no version.
+    """
+    if SOURCE in meta:
+        return meta[SOURCE], meta[FILE], meta[VERSION]
+    parts = re.split(r"[\\/]", str(meta.get("file_path", "")))
+    return (parts[-2] if len(parts) > 1 else ""), parts[-1], ""
+
+
+def _pages(collection: chromadb.Collection, include: list[str]):
+    """Read a whole collection a page at a time."""
+    for start in range(0, collection.count(), WRITE_AT_ONCE):
+        yield collection.get(include=include, limit=WRITE_AT_ONCE, offset=start)
+
+
+def _stored(collection: chromadb.Collection, source: str) -> dict[str, dict[str, list[str]]]:
+    """
+    What a collection holds from one source: {file: {version: [ids]}}.
+    A version that was only partly written is listed under "", so it counts as
+    out of date.
+    """
+    found: dict[str, dict[str, list[str]]] = {}
+    expected: dict[tuple[str, str], int] = {}
+    for page in _pages(collection, ["metadatas"]):
+        for passage_id, meta in zip(page["ids"], page["metadatas"], strict=True):
+            origin, file, version = _origin(meta or {})
+            if origin == source:
+                found.setdefault(file, {}).setdefault(version, []).append(passage_id)
+                expected[file, version] = (meta or {}).get(PARTS, 0)
+    for file, versions in found.items():
+        for version in [v for v in versions if v and len(versions[v]) != expected[file, v]]:
+            versions.setdefault("", []).extend(versions.pop(version))
+    return found
+
+
+def _delete(collection: chromadb.Collection, ids: list[str]) -> None:
+    for start in range(0, len(ids), WRITE_AT_ONCE):
+        collection.delete(ids=ids[start:start + WRITE_AT_ONCE])
+
+
+def _carry_over(old: chromadb.Collection, new: chromadb.Collection, source: str) -> int:
+    """Copy the passages that came from other sources into a rebuild."""
+    copied = 0
+    for page in _pages(old, ["documents", "metadatas", "embeddings"]):
+        keep = [i for i, meta in enumerate(page["metadatas"]) if _origin(meta or {})[0] != source]
+        if keep:
+            new.upsert(
+                ids=[page["ids"][i] for i in keep],
+                documents=[page["documents"][i] for i in keep],
+                metadatas=[page["metadatas"][i] for i in keep],
+                embeddings=[page["embeddings"][i] for i in keep],
+            )
+            copied += len(keep)
+    return copied
+
+
+# ── writing ────────────────────────────────────────────────────────────────────
+
+def _write(collection: chromadb.Collection, embedder, waiting: list[tuple[list[TextNode], list[str]]]) -> None:
+    """
+    Embed the passages of a few files, store them, and remove what they
+    replace, in that order. Being stopped in between leaves files stored twice
+    or in part, and the next run puts that right.
+    """
+    passages = [passage for file_passages, _ in waiting for passage in file_passages]
+    texts = [passage.get_content(metadata_mode=MetadataMode.EMBED) for passage in passages]
+    for passage, vector in zip(passages, embedder.get_text_embedding_batch(texts), strict=True):
+        passage.embedding = vector
+
+    fresh = {passage.node_id for passage in passages}
+    outdated = [i for _, old in waiting for i in old]
+    _delete(collection, [i for i in outdated if i in fresh])  # half-written last time
+    target = ChromaVectorStore(chroma_collection=collection)
+    for start in range(0, len(passages), WRITE_AT_ONCE):
+        target.add(passages[start:start + WRITE_AT_ONCE])
+    _delete(collection, [i for i in outdated if i not in fresh])
+
+
+def _bring_up_to_date(collection: chromadb.Collection, files: list[Path], source: str) -> bool:
+    """Make a collection hold exactly these files from this source."""
+    stored = _stored(collection, source)
+    embedder = get_embedder()
+    counts = {"new": 0, "changed": 0, "unchanged": 0}
+    waiting: list[tuple[list[TextNode], list[str]]] = []
+
+    for number, path in enumerate(files, 1):
+        versions = stored.pop(path.name, {})
+        current = version_of(path)
+        if current in versions:
+            counts["unchanged"] += 1
+            leftovers = [i for version, ids in versions.items() if version != current for i in ids]
+            _delete(collection, leftovers)
+            continue
+        passages = split_file(path, source)
+        counts["changed" if versions else "new"] += 1
+        print(f"  [{number}/{len(files)}] {path.name}: {len(passages)} passages")
+        waiting.append((passages, [i for ids in versions.values() for i in ids]))
+        if sum(len(file_passages) for file_passages, _ in waiting) >= EMBED_AT_ONCE:
+            _write(collection, embedder, waiting)
+            waiting = []
+    if waiting:
+        _write(collection, embedder, waiting)
+
+    gone = [i for versions in stored.values() for ids in versions.values() for i in ids]
+    _delete(collection, gone)
+    print(f"  {counts['new']} new, {counts['changed']} changed, {counts['unchanged']} unchanged, "
+          f"{len(stored)} removed")
+    return bool(counts["new"] or counts["changed"] or gone)
 
 
 # ── ingestion ──────────────────────────────────────────────────────────────────
@@ -134,47 +280,48 @@ def ingest_corpus(
     reset: bool = False,
 ) -> int:
     """
-    Ingest all markdown files in corpus_dir into a ChromaDB collection.
-    Returns the number of nodes ingested.
+    Bring a collection up to date with the documents in corpus_dir.
+    Returns the number of passages in the collection afterwards.
+
+    With reset, every file is embedded again, in a new collection that takes
+    the old one's place once it is complete. Passages that came from other
+    folders are carried over.
     """
+    lock = FileLock(DATA_DIR / "ingest.lock")
+    try:
+        with lock.acquire(timeout=0):
+            return _ingest(corpus_dir, collection_name, reset)
+    except Timeout as error:
+        raise RavenError("Another ingest is still running. Try again when it is done.", 409, "ingest_running") \
+            from error
+
+
+def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
     print(f"\nIngesting corpus: {corpus_dir.name}")
     print(f"  → collection: {collection_name}")
 
-    chroma_client = open_database()
-
-    if reset:
-        try:
-            chroma_client.delete_collection(collection_name)
-            print(f"  ✓ Dropped existing collection '{collection_name}'")
-        except Exception:
-            pass
-
-    chroma_collection = chroma_client.get_or_create_collection(
-        name=collection_name,
-        metadata={"hnsw:space": "cosine"},
-    )
-
-    vector_store = ChromaVectorStore(chroma_collection=chroma_collection)
-    storage_context = StorageContext.from_defaults(vector_store=vector_store)
-    embed_model = get_embedder()
-
-    nodes = load_nodes_from_dir(corpus_dir)
-    if not nodes:
-        print("  ✗ No nodes to ingest — skipping")
+    files = find_files(corpus_dir)
+    if not files:
+        # An emptied folder is more likely a mistake than a wish to lose everything.
+        print("  ✗ No .md or .txt files here, so nothing was changed")
         return 0
 
-    print(f"  Embedding {len(nodes)} chunks via {EMBED_MODEL} ...")
-    print("  (this may take a minute)")
+    database = store.open_database(fresh=True)
+    store.finish_replacing(database)
+    target_name = collection_name + store.BUILDING if reset else collection_name
+    collection = database.get_or_create_collection(name=target_name, metadata={"hnsw:space": "cosine"})
 
-    VectorStoreIndex(
-        nodes,
-        storage_context=storage_context,
-        embed_model=embed_model,
-        show_progress=True,
-    )
+    changed = _bring_up_to_date(collection, files, corpus_dir.name)
+    if reset:
+        if collection_name in store.collection_names(database):
+            kept = _carry_over(database.get_collection(collection_name), collection, corpus_dir.name)
+            if kept:
+                print(f"  {kept} passages from other folders kept")
+        store.replace(database, collection_name)
+    elif changed:
+        store.mark_changed(collection)
 
-    # verify count
-    count = chroma_collection.count()
+    count = database.get_collection(collection_name).count()
     print(f"  ✓ Collection '{collection_name}' now contains {count} vectors")
     return count
 
@@ -196,20 +343,20 @@ def main():
     parser.add_argument(
         "--reset",
         action="store_true",
-        help="Drop and rebuild the collection from scratch",
+        help="Embed every file again, then swap the new collection in",
     )
     args = parser.parse_args()
 
     if args.corpus:
         corpus_dirs = [RAW_DIR / args.corpus]
     else:
-        corpus_dirs = [d for d in RAW_DIR.iterdir() if d.is_dir()]
+        corpus_dirs = sorted(d for d in RAW_DIR.iterdir() if d.is_dir())
 
     if not corpus_dirs:
         print(f"No corpus directories found under {RAW_DIR}")
         sys.exit(1)
 
-    total = 0
+    totals: dict[str, int] = {}
     for corpus_dir in corpus_dirs:
         if not corpus_dir.exists():
             print(f"✗ Corpus directory not found: {corpus_dir}")
@@ -219,16 +366,12 @@ def main():
         if args.collection and len(corpus_dirs) == 1:
             collection_name = args.collection
         else:
-            # normalise dir name to valid collection name
-            collection_name = corpus_dir.name.lower().replace("-", "_")
-            # map known corpus dirs to friendly names
-            if "risuai" in collection_name or "kwaroran" in collection_name:
-                collection_name = DEFAULT_COLLECTION
+            collection_name = collection_for(corpus_dir.name)
 
-        total += ingest_corpus(corpus_dir, collection_name, reset=args.reset)
+        totals[collection_name] = ingest_corpus(corpus_dir, collection_name, reset=args.reset)
 
     print(f"\n{'─'*60}")
-    print(f"Ingestion complete. Total vectors in store: {total}")
+    print(f"Ingestion complete. Total vectors in store: {sum(totals.values())}")
 
 
 if __name__ == "__main__":

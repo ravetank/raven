@@ -306,16 +306,27 @@ uv run python -m app.ingest
 # ingest with explicit collection name
 uv run python -m app.ingest --corpus kwaroran_RisuAI_github --collection risuai_github
 
-# drop and rebuild a collection from scratch
+# embed every file again (rarely needed, see below)
 uv run python -m app.ingest --corpus kwaroran_RisuAI --reset
 ```
 
 **What it does:**
 1. Loads markdown files from `data/raw/<corpus>/`
 2. Splits on heading boundaries (MarkdownNodeParser)
-3. Falls back to SentenceSplitter for oversized chunks (>600 tokens via tiktoken)
-4. Embeds all chunks via Ollama qwen3-embedding:0.6b
-5. Stores in ChromaDB with full metadata
+3. Falls back to SentenceSplitter for oversized chunks (>1000 tokens via tiktoken)
+4. Embeds the new and changed chunks via Ollama qwen3-embedding:0.6b
+5. Stores them in ChromaDB with full metadata and removes what they replace
+
+**Running it again** only does the work that is needed. Unchanged files are left
+alone, a changed file replaces its own passages, and a deleted file's passages
+are removed. A new title or link, or a new passage size in the settings, counts
+as a change. An emptied folder changes nothing, in case that was a mistake.
+
+**If it stops halfway**, run the same command again and it carries on. With
+`--reset` the rebuild is made beside the old collection, which keeps answering
+until the new one is complete.
+
+A running Raven notices the changes by itself. It doesn't need a restart.
 
 ---
 
@@ -458,10 +469,9 @@ uv run python -m app.ingest --corpus obs_plugins
 
 ### Rebuild a corpus after re-scraping
 ```bash
-uv run python -m app.ingest --corpus corpus_name --reset
+uv run python -m app.ingest --corpus corpus_name
 ```
-`--reset` drops and rebuilds the ChromaDB collection and invalidates the BM25
-cache. The BM25 cache auto-rebuilds on next service startup.
+Only the changed files are embedded again.
 
 ---
 
@@ -616,10 +626,6 @@ netsh interface portproxy add v4tov4 listenport=5000 listenaddress=172.23.64.1 c
 ### Open WebUI shows 401 error
 Usually a stale browser session. Hard refresh (Ctrl+Shift+R) or open in
 incognito. If the issue persists, clear cookies for localhost in your browser.
-
-### BM25 cache stale after re-ingest
-The cache auto-invalidates when the vector count changes (--reset triggers this).
-If you need to force rebuild: `rm ~/projects/rag/data/bm25_cache/*`
 
 ### Ollama not finding models after moving to F:\
 Check OLLAMA_MODELS in the systemd override:

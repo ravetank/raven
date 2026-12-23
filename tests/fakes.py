@@ -107,6 +107,8 @@ class _Server:
 
 class FakeOllama(_Server):
     models = ("qwen3-embedding:0.6b",)
+    fail_after: int | None = None  # texts embedded before it starts failing
+    delay = 0.0
 
     def answer_get(self, request) -> None:
         self.send_json(request, {"models": [{"model": name} for name in self.models]})
@@ -118,6 +120,10 @@ class FakeOllama(_Server):
         texts = body.get("input", body.get("prompt", ""))
         if isinstance(texts, str):
             texts = [texts]
+        time.sleep(self.delay)
+        if self.fail_after is not None and len(self.embedded) > self.fail_after:
+            self.send_json(request, {"error": "out of memory"}, status=500)
+            return
         self.send_json(
             request,
             {"model": body.get("model", ""), "embeddings": [embed(t) for t in texts]},

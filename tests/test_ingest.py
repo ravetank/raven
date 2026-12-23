@@ -40,14 +40,12 @@ def test_an_empty_folder_adds_nothing(raven):
     assert raven.ingest.ingest_corpus(raven.raw / "empty", "empty") == 0
 
 
-@fault(10, "fix/index-rebuilds")
 def test_ingesting_twice_adds_nothing(raven):
     files = {"a.md": "# A\n\nalpha", "b.md": "# B\n\nbravo"}
     first = raven.add("notes", files)
     assert raven.add("notes", files) == first == 2
 
 
-@fault(10, "fix/index-rebuilds")
 def test_a_changed_file_replaces_only_its_own_passages(raven):
     raven.add("notes", {"a.md": "# A\n\nalpha one", "b.md": "# B\n\nbravo"})
     raven.add("notes", {"a.md": "# A\n\nalpha two"})
@@ -56,7 +54,6 @@ def test_a_changed_file_replaces_only_its_own_passages(raven):
     assert "alpha one" not in text
 
 
-@fault(10, "fix/index-rebuilds")
 def test_a_deleted_file_leaves_the_collection(raven):
     raven.add("notes", {"a.md": "# A\n\nalpha", "b.md": "# B\n\nbravo"})
     (raven.raw / "notes" / "a.md").unlink()
@@ -65,7 +62,6 @@ def test_a_deleted_file_leaves_the_collection(raven):
     assert "bravo" in text and "alpha" not in text
 
 
-@fault(2, "fix/index-rebuilds")
 def test_a_failed_rebuild_keeps_the_old_collection(raven):
     raven.add("notes", {"a.md": "# A\n\nalpha"})
     raven.ollama.stop()
@@ -74,7 +70,6 @@ def test_a_failed_rebuild_keeps_the_old_collection(raven):
     assert "alpha" in " ".join(stored(raven, "notes")["documents"])
 
 
-@fault(2, "fix/index-rebuilds")
 def test_a_rebuild_shows_up_without_a_restart(raven):
     """Rebuilt from the command line while the service keeps running."""
     raven.add("risuai_docs", {"a.md": "# Limit\n\nThe limit was forty."})

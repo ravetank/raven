@@ -4,7 +4,6 @@ Hybrid retriever: dense (ChromaDB) + sparse (BM25) → reciprocal rank fusion
 → Qwen3 reranker via Ollama chat API.
 """
 
-import json
 import logging
 import pickle
 import sys
@@ -26,7 +25,7 @@ from config.settings import (
 )
 from app.embedder import get_embedder
 from app.errors import RavenError
-from app.store import open_database
+from app.store import open_database, revision
 
 log = logging.getLogger("raven")
 
@@ -120,8 +119,9 @@ class HybridRetriever:
         self.collection_name = collection_name
 
         # ── ChromaDB ──────────────────────────────────────────────────────────
-        chroma_client = open_database()
-        self.collection = chroma_client.get_collection(collection_name)
+        # Read the files afresh, since another program may have written them.
+        self.collection = open_database(fresh=True).get_collection(collection_name)
+        self.revision = revision(self.collection)
         if self.collection.count() == 0:
             raise RavenError(
                 f"The collection '{collection_name}' is empty. Add documents to it with: "
@@ -133,53 +133,61 @@ class HybridRetriever:
         self.embed_model = get_embedder()
 
         # ── BM25 index — built from all documents in the collection ───────────
-        # Cache to disk and reload on subsequent startups to avoid rebuilding.
-        # Cache is invalidated automatically when the vector count changes
-        # (i.e. after a re-ingest with --reset).
-        BM25_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cache_pkl  = BM25_CACHE_DIR / f"{collection_name}.pkl"
-        cache_meta = BM25_CACHE_DIR / f"{collection_name}.meta.json"
-        current_count = self.collection.count()
+        # Cached on disk, so a restart doesn't rebuild it. The cache names the
+        # revision it was made from and is only used for that one.
+        cache = BM25_CACHE_DIR / f"{collection_name}.pkl"
+        index = self._read_cache(cache)
+        if index is None:
+            log.info("Building the keyword index for '%s'", collection_name)
+            everything = self.collection.get(include=["documents", "metadatas"])
+            index = {
+                "revision": self.revision,
+                "ids": everything["ids"],
+                "texts": everything["documents"],
+                "metas": everything["metadatas"],
+                "bm25": BM25Okapi([text.lower().split() for text in everything["documents"]]),
+            }
+            self._write_cache(cache, index)
+        self._all_ids: list[str] = index["ids"]
+        self.bm25: BM25Okapi = index["bm25"]
+        self._passages: dict[str, tuple[str, dict]] = {
+            passage_id: (text, meta or {})
+            for passage_id, text, meta in zip(index["ids"], index["texts"], index["metas"], strict=True)
+        }
 
-        cached_count = None
-        if cache_meta.exists():
-            try:
-                cached_count = json.loads(cache_meta.read_text())["count"]
-            except Exception:
-                cached_count = None
+    def _read_cache(self, cache: Path) -> dict | None:
+        try:
+            with open(cache, "rb") as f:
+                index = pickle.load(f)
+        except FileNotFoundError:
+            return None
+        except Exception as error:
+            log.warning("The saved keyword index can't be read and is rebuilt: %s", error)
+            return None
+        if index.get("revision") != self.revision:
+            return None
+        log.info("Loaded the keyword index for '%s' from the cache", self.collection_name)
+        return index
 
-        if cache_pkl.exists() and cached_count == current_count:
-            print(f"  [retriever] Loading BM25 index from cache ({current_count} chunks) ...")
-            with open(cache_pkl, "rb") as f:
-                cached = pickle.load(f)
-            self._all_ids: list[str]  = cached["ids"]
-            self._all_texts: list[str] = cached["texts"]
-            self._all_metas: list[dict] = cached["metas"]
-            self.bm25 = cached["bm25"]
-            print("  [retriever] BM25 index loaded from cache")
-        else:
-            print(f"  [retriever] Building BM25 index for '{collection_name}' ...")
-            all_docs = self.collection.get(include=["documents", "metadatas"])
-            self._all_ids: list[str]  = all_docs["ids"]
-            self._all_texts: list[str] = all_docs["documents"]
-            self._all_metas: list[dict] = all_docs["metadatas"]
+    def _write_cache(self, cache: Path, index: dict) -> None:
+        """Write beside the old cache, then swap, so it is never half written."""
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        unfinished = cache.with_suffix(f".{threading.get_ident()}.tmp")
+        try:
+            with open(unfinished, "wb") as f:
+                pickle.dump(index, f, protocol=pickle.HIGHEST_PROTOCOL)
+            unfinished.replace(cache)
+        except OSError as error:
+            log.warning("The keyword index couldn't be saved, so the next start rebuilds it: %s", error)
+            unfinished.unlink(missing_ok=True)
 
-            tokenized = [doc.lower().split() for doc in self._all_texts]
-            self.bm25 = BM25Okapi(tokenized)
-
-            # persist to disk
-            with open(cache_pkl, "wb") as f:
-                pickle.dump({
-                    "ids":   self._all_ids,
-                    "texts": self._all_texts,
-                    "metas": self._all_metas,
-                    "bm25":  self.bm25,
-                }, f, protocol=pickle.HIGHEST_PROTOCOL)
-            cache_meta.write_text(json.dumps({"count": current_count}))
-            print(f"  [retriever] BM25 index built and cached ({len(self._all_ids)} chunks)")
-
-    def _search_both_ways(self, query: str, top_k_dense: int, top_k_sparse: int) -> tuple[list[str], list[str]]:
-        """Return the ids found by meaning and by keyword, best first."""
+    def _search_both_ways(
+        self, query: str, top_k_dense: int, top_k_sparse: int, found: dict[str, tuple[str, dict]],
+    ) -> tuple[list[str], list[str]]:
+        """
+        Return the ids found by meaning and by keyword, best first. The text of
+        everything found goes into `found`.
+        """
         # ── Dense retrieval ───────────────────────────────────────────────────
         query_embedding = self.embed_model.get_text_embedding(query)
         dense_results = self.collection.query(
@@ -188,12 +196,18 @@ class HybridRetriever:
             include=["documents", "metadatas", "distances"],
         )
         dense_ids: list[str] = dense_results["ids"][0]
+        found.update({
+            passage_id: (text, meta or {})
+            for passage_id, text, meta in zip(
+                dense_ids, dense_results["documents"][0], dense_results["metadatas"][0], strict=True)
+        })
 
         # ── BM25 sparse retrieval ─────────────────────────────────────────────
         import numpy as np
         bm25_scores = self.bm25.get_scores(query.lower().split())
         top_sparse_indices = np.argsort(bm25_scores)[::-1][:top_k_sparse]
         sparse_ids: list[str] = [self._all_ids[i] for i in top_sparse_indices]
+        found.update({passage_id: self._passages[passage_id] for passage_id in sparse_ids})
         return dense_ids, sparse_ids
 
     def retrieve(
@@ -219,11 +233,12 @@ class HybridRetriever:
         """
 
         # ── 1 and 2. Search by meaning and by keyword ─────────────────────────
-        rankings = [*self._search_both_ways(query, top_k_dense, top_k_sparse)]
+        found: dict[str, tuple[str, dict]] = {}
+        rankings = [*self._search_both_ways(query, top_k_dense, top_k_sparse, found)]
         full_query = query
         if earlier:
             full_query = f"{earlier}\n{query}"
-            rankings += self._search_both_ways(full_query, top_k_dense, top_k_sparse)
+            rankings += self._search_both_ways(full_query, top_k_dense, top_k_sparse, found)
 
         # ── 3. Reciprocal rank fusion ─────────────────────────────────────────
         fused = _reciprocal_rank_fusion(*rankings)
@@ -231,13 +246,9 @@ class HybridRetriever:
         # reranker enough to work with)
         candidates = fused[: max(top_k_dense, top_k_sparse)]
 
-        # build id → text/meta lookup for fast access
-        id_to_text: dict[str, str] = dict(zip(self._all_ids, self._all_texts, strict=True))
-        id_to_meta: dict[str, dict] = dict(zip(self._all_ids, self._all_metas, strict=True))
-
         # ── 4. Reranking ──────────────────────────────────────────────────────
         candidate_ids = [cid for cid, _ in candidates]
-        candidate_texts = [id_to_text.get(cid, "") for cid in candidate_ids]
+        candidate_texts = [found[cid][0] for cid in candidate_ids]
 
         if rerank:
             rerank_scores = _rerank_cross_encoder(query, candidate_texts)
@@ -257,8 +268,7 @@ class HybridRetriever:
         # ── 5. Build NodeWithScore results ────────────────────────────────────
         results: list[NodeWithScore] = []
         for doc_id, score in final:
-            text = id_to_text.get(doc_id, "")
-            meta = id_to_meta.get(doc_id, {})
+            text, meta = found[doc_id]
             node = TextNode(text=text, metadata=meta, id_=doc_id)
             results.append(NodeWithScore(node=node, score=score))
 
