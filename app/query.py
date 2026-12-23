@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
     DEFAULT_COLLECTION,
     GENERATION_MODEL,
+    HISTORY_MAX_TOKENS,
     MAX_NEW_TOKENS,
     RERANK_TOP_N,
     SYSTEM_PROMPT,
@@ -22,6 +23,9 @@ from config.settings import (
     TEMPERATURE,
 )
 from app.retriever import HybridRetriever
+
+
+NOTHING_FOUND = "No relevant documentation found for that query."
 
 
 # ── Context formatting ─────────────────────────────────────────────────────────
@@ -52,16 +56,61 @@ def _build_user_message(question: str, context: str) -> str:
     )
 
 
+# ── Conversation ───────────────────────────────────────────────────────────────
+
+def _estimate_tokens(text: str) -> int:
+    """A deliberately high guess, so that a full prompt still fits."""
+    return len(text) // 3 + 4
+
+
+def _fit_history(history: list[dict], budget: int = HISTORY_MAX_TOKENS) -> list[dict]:
+    """Keep the newest turns that fit the budget, oldest first."""
+    kept: list[dict] = []
+    for turn in reversed(history):
+        budget -= _estimate_tokens(turn["content"])
+        if budget < 0:
+            break
+        kept.insert(0, turn)
+    return kept
+
+
+def _build_messages(system: str, history: list[dict], user: str) -> list[dict]:
+    """
+    Put the system prompt, earlier turns and the question in one message list.
+
+    Many chat templates, Mistral's included, only accept user and assistant
+    turns that take strict turns and start with the user. So turns in a row
+    from one side are joined, and an opening greeting from the assistant moves
+    into the system prompt.
+    """
+    turns: list[dict] = []
+    for turn in [*_fit_history(history), {"role": "user", "content": user}]:
+        if not turns and turn["role"] == "assistant":
+            system += f"\n\nYou opened the conversation with:\n{turn['content']}"
+        elif turns and turns[-1]["role"] == turn["role"]:
+            turns[-1] = {"role": turn["role"], "content": f"{turns[-1]['content']}\n\n{turn['content']}"}
+        else:
+            turns.append(dict(turn))
+    return [{"role": "system", "content": system}, *turns]
+
+
+def _earlier_questions(history: list[dict], count: int = 2) -> str:
+    """The last few questions, which tell a search what a follow-up is about."""
+    asked = [turn["content"][:500] for turn in history if turn["role"] == "user"]
+    return "\n".join(asked[-count:])
+
+
 # ── TabbyAPI call ──────────────────────────────────────────────────────────────
 
 def _call_tabby(
-    system: str,
-    user: str,
+    messages: list[dict],
     stream: bool = False,
+    options: dict | None = None,
 ) -> str | None:
     """
     Call TabbyAPI's OpenAI-compatible /v1/chat/completions endpoint.
     Returns the full response text, or yields chunks if stream=True.
+    `options` holds the settings the chat app sent, which win over Raven's.
     """
     headers = {
         "Content-Type": "application/json",
@@ -69,12 +118,10 @@ def _call_tabby(
     }
     payload = {
         "model": GENERATION_MODEL,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user",   "content": user},
-        ],
+        "messages": messages,
         "max_tokens": MAX_NEW_TOKENS,
         "temperature": TEMPERATURE,
+        **(options or {}),
         "stream": stream,
     }
 
@@ -134,12 +181,38 @@ class QueryEngine:
         self.retriever = HybridRetriever(collection_name=collection_name)
         self.collection_name = collection_name
 
+    def _prepare(
+        self,
+        question: str,
+        rerank: bool,
+        top_n: int,
+        history: list[dict] | None,
+        system: str,
+    ) -> tuple[list[NodeWithScore], list[dict]]:
+        """Find the passages and build the messages for the model."""
+        history = history or []
+        nodes = self.retriever.retrieve(
+            query=question,
+            top_n_rerank=top_n,
+            rerank=rerank,
+            earlier=_earlier_questions(history),
+        )
+        if not nodes:
+            return [], []
+
+        full_system = f"{SYSTEM_PROMPT}\n\n{system}" if system else SYSTEM_PROMPT
+        user_msg = _build_user_message(question, _format_context(nodes))
+        return nodes, _build_messages(full_system, history, user_msg)
+
     def query(
         self,
         question: str,
         stream: bool = False,
         rerank: bool = True,
         top_n: int = RERANK_TOP_N,
+        history: list[dict] | None = None,
+        system: str = "",
+        options: dict | None = None,
     ):
         """
         Run the full RAG pipeline:
@@ -147,55 +220,34 @@ class QueryEngine:
         2. Format context
         3. Generate answer via TabbyAPI
         Returns string (stream=False) or generator (stream=True).
+
+        history: earlier turns, as {"role": "user" or "assistant", "content": text}
+        system:  the chat app's own system prompt, added after Raven's
+        options: the chat app's settings, such as temperature and max_tokens
         """
-        # ── Retrieval ──────────────────────────────────────────────────────────
-        nodes = self.retriever.retrieve(
-            query=question,
-            top_n_rerank=top_n,
-            rerank=rerank,
-        )
-
+        nodes, messages = self._prepare(question, rerank, top_n, history, system)
         if not nodes:
-            msg = "No relevant documentation found for that query."
-            return iter([msg]) if stream else msg
-
-        # ── Prompt construction ────────────────────────────────────────────────
-        context = _format_context(nodes)
-        user_msg = _build_user_message(question, context)
-
-        # ── Generation ────────────────────────────────────────────────────────
-        return _call_tabby(
-            system=SYSTEM_PROMPT,
-            user=user_msg,
-            stream=stream,
-        )
+            return iter([NOTHING_FOUND]) if stream else NOTHING_FOUND
+        return _call_tabby(messages, stream=stream, options=options)
 
     def query_with_sources(
         self,
         question: str,
         rerank: bool = True,
         top_n: int = RERANK_TOP_N,
+        history: list[dict] | None = None,
+        system: str = "",
+        options: dict | None = None,
     ) -> dict:
         """
         Like query() but returns both the answer and the source chunks.
         Always non-streaming. Used by the API layer.
         """
-        nodes = self.retriever.retrieve(
-            query=question,
-            top_n_rerank=top_n,
-            rerank=rerank,
-        )
-
+        nodes, messages = self._prepare(question, rerank, top_n, history, system)
         if not nodes:
-            return {
-                "answer": "No relevant documentation found for that query.",
-                "sources": [],
-            }
+            return {"answer": NOTHING_FOUND, "sources": []}
 
-        context = _format_context(nodes)
-        user_msg = _build_user_message(question, context)
-        answer = _call_tabby(system=SYSTEM_PROMPT, user=user_msg, stream=False)
-
+        answer = _call_tabby(messages, stream=False, options=options)
         sources = [
             {
                 "title": n.node.metadata.get("title", ""),

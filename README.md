@@ -37,7 +37,7 @@ You ask a question. The pipeline:
 2. Runs hybrid retrieval — dense (ChromaDB cosine similarity) + sparse (BM25)
 3. Fuses results via Reciprocal Rank Fusion
 4. Re-ranks top candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` on GPU
-5. Sends the top 5 chunks + your question to Mistral Small 24B via TabbyAPI
+5. Sends the top 10 chunks, the conversation so far and your question to Mistral Small 24B via TabbyAPI
 6. Streams the answer back via OpenAI-compatible SSE
 
 Answers are complete — no output truncation. The model sees the actual
@@ -489,6 +489,11 @@ If models don't appear: check that `rag.service` is running, then refresh models
 - API Key: `rag`
 - Fetch model list → select collection
 
+Raven uses the whole conversation. Earlier turns and the app's own system prompt
+go to the model, and a follow-up question is searched together with the questions
+before it. Temperature, length limit and other sampling settings from the app win
+over Raven's defaults. Pictures can't be read, and Raven says so.
+
 ---
 
 ## Configuration Reference
@@ -502,20 +507,21 @@ EMBED_DIM           = 1024
 
 # Reranker
 RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-RERANKER_DEVICE     = "cuda:0"                 # RTX 3090 in WSL2
+RERANKER_DEVICE     = "cuda:1"
 RERANKER_MAX_LENGTH = 512
 
 # Retrieval
-DENSE_TOP_K         = 8    # ChromaDB candidates
-SPARSE_TOP_K        = 8    # BM25 candidates
-RERANK_TOP_N        = 5    # final chunks after reranking
-CHUNK_SIZE          = 600  # tokens
-CHUNK_OVERLAP       = 80   # tokens
+DENSE_TOP_K         = 20   # ChromaDB candidates
+SPARSE_TOP_K        = 20   # BM25 candidates
+RERANK_TOP_N        = 10   # final chunks after reranking
+CHUNK_SIZE          = 1000 # tokens
+CHUNK_OVERLAP       = 150  # tokens
 
 # Generation (TabbyAPI)
 TABBY_BASE_URL      = "http://172.23.64.1:5000/v1"
-MAX_NEW_TOKENS      = 1024
+MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2
+HISTORY_MAX_TOKENS  = 4000 # earlier turns sent with a question
 
 # Service
 API_PORT            = 8765

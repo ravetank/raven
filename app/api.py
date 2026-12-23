@@ -18,7 +18,7 @@ import chromadb
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
@@ -94,10 +94,30 @@ def _pick_collection(request: "ChatCompletionRequest") -> str:
 
 class ChatMessage(BaseModel):
     role: str
-    content: str
+    content: str | list[dict] | None = None
+
+    def text(self) -> str:
+        """The words in this message. Raven can't see pictures, so it says one was there."""
+        if self.content is None:
+            return ""
+        if isinstance(self.content, str):
+            return self.content
+        pieces = [part["text"] for part in self.content if isinstance(part.get("text"), str)]
+        if pieces and any("image" in str(part.get("type", "")) for part in self.content):
+            pieces.append("[A picture was attached here. It can't be read.]")
+        return "\n".join(pieces)
+
+
+# Settings passed on to the model server when the chat app sends them.
+PASSED_ON = (
+    "temperature", "max_tokens", "top_p", "top_k", "min_p", "seed", "stop",
+    "frequency_penalty", "presence_penalty", "repetition_penalty",
+)
 
 
 class ChatCompletionRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     model: str = GENERATION_MODEL
     messages: list[ChatMessage]
     stream: bool = False
@@ -107,6 +127,27 @@ class ChatCompletionRequest(BaseModel):
     collection: str | None = None  # overrides the collection picked as the model
     rerank: bool = True
     top_n: int = RERANK_TOP_N
+
+    def options(self) -> dict:
+        sent = self.model_dump(exclude_none=True)
+        chosen = {name: sent[name] for name in PASSED_ON if name in sent}
+        # OpenAI's newer name for the same limit
+        if "max_completion_tokens" in sent:
+            chosen.setdefault("max_tokens", sent["max_completion_tokens"])
+        return chosen
+
+
+def _read_conversation(messages: list[ChatMessage]) -> tuple[str, list[dict], str]:
+    """Split a chat into the question, the turns before it and the app's system prompt."""
+    system = "\n\n".join(m.text() for m in messages if m.role in ("system", "developer") and m.text().strip())
+    turns = [
+        {"role": m.role, "content": m.text()}
+        for m in messages if m.role in ("user", "assistant") and m.text().strip()
+    ]
+    asked = [i for i, turn in enumerate(turns) if turn["role"] == "user"]
+    if not asked:
+        raise HTTPException(status_code=400, detail="There is no question in this request. Raven reads text only.")
+    return turns[asked[-1]]["content"], turns[:asked[-1]], system
 
 
 # ── SSE helpers ────────────────────────────────────────────────────────────────
@@ -209,24 +250,22 @@ async def list_models():
 async def chat_completions(request: ChatCompletionRequest):
     """
     OpenAI-compatible chat completions endpoint.
-    Extracts the last user message as the query, runs the RAG pipeline,
-    and returns the answer in OpenAI format.
+    The last user message is the question. The turns before it, the app's
+    system prompt and its settings go to the model along with the passages.
     """
-    # extract the last user message as the query
-    user_messages = [m for m in request.messages if m.role == "user"]
-    if not user_messages:
-        raise HTTPException(status_code=400, detail="No user message found")
-
-    query = user_messages[-1].content
+    question, history, system = _read_conversation(request.messages)
     engine = _get_engine(_pick_collection(request))
+    asked = {
+        "question": question,
+        "history": history,
+        "system": system,
+        "options": request.options(),
+        "rerank": request.rerank,
+        "top_n": request.top_n,
+    }
 
     if request.stream:
-        generator = engine.query(
-            question=query,
-            stream=True,
-            rerank=request.rerank,
-            top_n=request.top_n,
-        )
+        generator = engine.query(stream=True, **asked)
         return StreamingResponse(
             _stream_response(generator, request.model),
             media_type="text/event-stream",
@@ -236,11 +275,7 @@ async def chat_completions(request: ChatCompletionRequest):
             },
         )
     else:
-        result = engine.query_with_sources(
-            question=query,
-            rerank=request.rerank,
-            top_n=request.top_n,
-        )
+        result = engine.query_with_sources(**asked)
         return {
             "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
             "object": "chat.completion",

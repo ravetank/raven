@@ -63,20 +63,15 @@ def _rerank_cross_encoder(query: str, passages: list[str]) -> list[float]:
 
 # ── Reciprocal Rank Fusion ─────────────────────────────────────────────────────
 
-def _reciprocal_rank_fusion(
-    dense_ids: list[str],
-    sparse_ids: list[str],
-    k: int = 60,
-) -> list[tuple[str, float]]:
+def _reciprocal_rank_fusion(*rankings: list[str], k: int = 60) -> list[tuple[str, float]]:
     """
-    Merge two ranked lists via RRF. Returns list of (id, score) sorted
-    descending by fused score.
+    Merge any number of ranked lists via RRF. Returns list of (id, score)
+    sorted descending by fused score.
     """
     scores: dict[str, float] = {}
-    for rank, doc_id in enumerate(dense_ids):
-        scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank + 1)
-    for rank, doc_id in enumerate(sparse_ids):
-        scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank + 1)
+    for ranking in rankings:
+        for rank, doc_id in enumerate(ranking):
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank + 1)
     return sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
 
@@ -151,24 +146,9 @@ class HybridRetriever:
             cache_meta.write_text(json.dumps({"count": current_count}))
             print(f"  [retriever] BM25 index built and cached ({len(self._all_ids)} chunks)")
 
-    def retrieve(
-        self,
-        query: str,
-        top_k_dense: int = DENSE_TOP_K,
-        top_k_sparse: int = SPARSE_TOP_K,
-        top_n_rerank: int = RERANK_TOP_N,
-        rerank: bool = True,
-    ) -> list[NodeWithScore]:
-        """
-        Full hybrid retrieval pipeline:
-        1. Dense search via ChromaDB
-        2. Sparse BM25 search
-        3. Reciprocal rank fusion
-        4. Qwen3 reranker scoring
-        Returns list of NodeWithScore, sorted by relevance descending.
-        """
-
-        # ── 1. Dense retrieval ────────────────────────────────────────────────
+    def _search_both_ways(self, query: str, top_k_dense: int, top_k_sparse: int) -> tuple[list[str], list[str]]:
+        """Return the ids found by meaning and by keyword, best first."""
+        # ── Dense retrieval ───────────────────────────────────────────────────
         query_embedding = self.embed_model.get_text_embedding(query)
         dense_results = self.collection.query(
             query_embeddings=[query_embedding],
@@ -177,16 +157,44 @@ class HybridRetriever:
         )
         dense_ids: list[str] = dense_results["ids"][0]
 
-        # ── 2. BM25 sparse retrieval ──────────────────────────────────────────
-        tokenized_query = query.lower().split()
-        bm25_scores = self.bm25.get_scores(tokenized_query)
-        # get indices of top-K BM25 results
+        # ── BM25 sparse retrieval ─────────────────────────────────────────────
         import numpy as np
+        bm25_scores = self.bm25.get_scores(query.lower().split())
         top_sparse_indices = np.argsort(bm25_scores)[::-1][:top_k_sparse]
         sparse_ids: list[str] = [self._all_ids[i] for i in top_sparse_indices]
+        return dense_ids, sparse_ids
+
+    def retrieve(
+        self,
+        query: str,
+        top_k_dense: int = DENSE_TOP_K,
+        top_k_sparse: int = SPARSE_TOP_K,
+        top_n_rerank: int = RERANK_TOP_N,
+        rerank: bool = True,
+        earlier: str = "",
+    ) -> list[NodeWithScore]:
+        """
+        Full hybrid retrieval pipeline. `earlier` holds the questions asked
+        just before this one, so that "and how many can I have?" finds
+        something. The question is also searched on its own, so a change of
+        subject still works.
+
+        1. Dense search via ChromaDB
+        2. Sparse BM25 search
+        3. Reciprocal rank fusion
+        4. Qwen3 reranker scoring
+        Returns list of NodeWithScore, sorted by relevance descending.
+        """
+
+        # ── 1 and 2. Search by meaning and by keyword ─────────────────────────
+        rankings = [*self._search_both_ways(query, top_k_dense, top_k_sparse)]
+        full_query = query
+        if earlier:
+            full_query = f"{earlier}\n{query}"
+            rankings += self._search_both_ways(full_query, top_k_dense, top_k_sparse)
 
         # ── 3. Reciprocal rank fusion ─────────────────────────────────────────
-        fused = _reciprocal_rank_fusion(dense_ids, sparse_ids)
+        fused = _reciprocal_rank_fusion(*rankings)
         # take top candidates for reranking (more than final top_n to give
         # reranker enough to work with)
         candidates = fused[: max(top_k_dense, top_k_sparse)]
@@ -200,7 +208,7 @@ class HybridRetriever:
         candidate_texts = [id_to_text.get(cid, "") for cid in candidate_ids]
 
         if rerank:
-            rerank_scores = _rerank_cross_encoder(query, candidate_texts)
+            rerank_scores = _rerank_cross_encoder(full_query, candidate_texts)
             scored = list(zip(candidate_ids, rerank_scores, strict=True))
             scored.sort(key=lambda x: x[1], reverse=True)
             final = scored[:top_n_rerank]

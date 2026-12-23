@@ -118,27 +118,23 @@ def converse(raven, **extra):
     assert response.status_code == 200, response.text
 
 
-@fault(5, "fix/conversation-and-settings")
 def test_earlier_turns_reach_the_model(filled):
     converse(filled)
     assert "how do lorebook entries activate" in filled.model.last_text
     assert "They activate on a trigger key." in filled.model.last_text
 
 
-@fault(5, "fix/conversation-and-settings")
 def test_a_follow_up_is_searched_with_its_context(filled):
     filled.ollama.requests.clear()
     converse(filled)
     assert any("lorebook" in text for text in filled.ollama.embedded)
 
 
-@fault(5, "fix/conversation-and-settings")
 def test_the_apps_system_prompt_reaches_the_model(filled):
     converse(filled)
     assert "ANSWER IN FRENCH" in filled.model.last_text
 
 
-@fault(5, "fix/conversation-and-settings")
 def test_the_apps_temperature_and_length_are_used(filled):
     converse(filled, temperature=0.9, max_tokens=50)
     assert filled.model.last["temperature"] == 0.9
@@ -151,7 +147,6 @@ def test_ravens_own_settings_apply_when_the_app_sends_none(filled):
     assert filled.model.last["max_tokens"] == filled.settings.MAX_NEW_TOKENS
 
 
-@fault(22, "fix/conversation-and-settings")
 def test_a_message_in_several_parts_is_understood(filled):
     response = filled.ask([
         {"type": "text", "text": "what activates a lorebook entry"},
@@ -159,6 +154,60 @@ def test_a_message_in_several_parts_is_understood(filled):
     ])
     assert response.status_code == 200, response.text
     assert "what activates a lorebook entry" in filled.model.last_text
+
+
+def test_a_changed_subject_is_still_found(filled):
+    with filled.client() as client:
+        client.post("/v1/chat/completions", json={"model": "audacity_manual", "messages": [
+            {"role": "user", "content": "how do I export the project as MP3"},
+            {"role": "assistant", "content": "From the File menu."},
+            {"role": "user", "content": "how do I get a noise profile"},
+        ]})
+    assert "silent part" in filled.model.last_text
+
+
+def test_turns_alternate_as_strict_chat_templates_need(filled):
+    with filled.client() as client:
+        client.post("/v1/chat/completions", json={"model": "risuai_docs", "messages": [
+            {"role": "assistant", "content": "Welcome, ask away."},
+            {"role": "user", "content": "hello"},
+            {"role": "user", "content": "are you there"},
+            {"role": "assistant", "content": "Yes."},
+            {"role": "user", "content": "what activates a lorebook entry"},
+        ]})
+    messages = filled.model.last["messages"]
+    assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]
+    assert "Welcome, ask away." in messages[0]["content"]
+    assert messages[1]["content"] == "hello\n\nare you there"
+
+
+def test_a_long_conversation_keeps_the_newest_turns(filled):
+    turns = []
+    for n in range(200):
+        turns += [{"role": "user", "content": f"question {n} " + "word " * 40},
+                  {"role": "assistant", "content": f"answer {n} " + "word " * 40}]
+    with filled.client() as client:
+        client.post("/v1/chat/completions", json={
+            "model": "risuai_docs", "messages": [*turns, {"role": "user", "content": "lorebook"}],
+        })
+    assert "answer 199 " in filled.model.last_text
+    assert "question 0 " not in filled.model.last_text
+    history = filled.model.last["messages"][1:-1]
+    assert sum(len(m["content"]) for m in history) <= filled.settings.HISTORY_MAX_TOKENS * 3
+
+
+def test_other_settings_are_passed_on_and_unknown_ones_are_not(filled):
+    filled.ask("lorebook", top_p=0.8, stop=["END"], max_completion_tokens=64, chat_id="abc")
+    assert filled.model.last["top_p"] == 0.8
+    assert filled.model.last["stop"] == ["END"]
+    assert filled.model.last["max_tokens"] == 64
+    assert "chat_id" not in filled.model.last
+
+
+def test_a_picture_alone_is_refused_in_plain_words(filled):
+    response = filled.ask([{"type": "image_url", "image_url": {"url": "data:,"}}])
+    assert response.status_code == 400
+    assert "text only" in response.text
 
 
 # ── when something fails ─────────────────────────────────────────────────────
