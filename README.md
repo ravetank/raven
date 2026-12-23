@@ -239,6 +239,10 @@ uv run python github_scraper.py --repo kwaroran/RisuAI --max-issues 500
 uv run python github_scraper.py --repo kwaroran/RisuAI --out risuai_github
 ```
 
+An issue or discussion is only saved with all its comments. If GitHub stops answering,
+Raven says that the rest is missing, and running the command again gets it. The
+summary also says when a limit was reached.
+
 **Output:** `data/raw/<owner>_<repo>_github/`
 **Metadata per chunk:** `source_type`, `issue_number`/`discussion_number`, `state`, `labels`
 
@@ -255,9 +259,20 @@ uv run python batch_scraper.py --input obs_plugins.txt --dry-run
 # full run
 uv run python batch_scraper.py --input obs_plugins.txt --out data/raw/obs_plugins
 
-# resume after interruption
+# collect what is still missing: after an interruption, or when a page failed
 uv run python batch_scraper.py --input obs_plugins.txt --out data/raw/obs_plugins --resume
+
+# read whole discussions, however long (the default is the first 30 pages)
+uv run python batch_scraper.py --input obs_plugins.txt --out data/raw/obs_plugins --resume --max-discussion-pages 0
 ```
+
+**When a page can't be read:** the run ends with a list of everything that is missing.
+A discussion that breaks off halfway is saved as far as it goes, with an `incomplete`
+note in the file, and `--resume` reads it again. A shorter copy never replaces a
+longer one.
+
+> **Collected plugins with an older version?** Its files don't say when they are
+> incomplete, so run once without `--resume`.
 
 **Input file format:**
 ```
