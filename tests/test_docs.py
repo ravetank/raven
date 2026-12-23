@@ -11,7 +11,7 @@ README = (Path(__file__).resolve().parent.parent / "README.md").read_text(encodi
 
 def test_the_settings_in_the_readme_match_the_code():
     section = README.split("## Configuration Reference")[1].split("\n## ")[0]
-    documented = re.findall(r"^([A-Z_]+)\s*=\s*(\"[^\"]*\"|[\d.]+)", section, re.MULTILINE)
+    documented = re.findall(r"^([A-Z_]+)\s*=\s*(\"[^\"]*\"|[\d.]+|True|False)", section, re.MULTILINE)
     assert len(documented) > 10
     wrong = {
         name: (ast.literal_eval(value), getattr(settings, name))

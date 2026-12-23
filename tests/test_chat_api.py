@@ -6,7 +6,6 @@ import time
 import pytest
 
 from tests.conftest import finish_reasons, stream_events, stream_text
-from tests.faults import fault
 
 QUESTION = "how do I set a noise profile for noise reduction"
 
@@ -14,7 +13,7 @@ QUESTION = "how do I set a noise profile for noise reduction"
 # ── a single question ────────────────────────────────────────────────────────
 
 def test_a_whole_reply_follows_the_openai_shape(filled):
-    reply = filled.ask("what activates a lorebook entry").json()
+    reply = filled.ask("what activates a lorebook entry", list_sources=False).json()
     assert reply["object"] == "chat.completion"
     assert reply["choices"][0]["message"] == {
         "role": "assistant", "content": "The answer from the model.",
@@ -23,7 +22,7 @@ def test_a_whole_reply_follows_the_openai_shape(filled):
 
 
 def test_a_streamed_reply_arrives_whole(filled):
-    response = filled.ask("what activates a lorebook entry", stream=True)
+    response = filled.ask("what activates a lorebook entry", list_sources=False, stream=True)
     assert response.headers["content-type"].startswith("text/event-stream")
     assert stream_text(response) == "The answer from the model."
     assert finish_reasons(response) == ["stop"]
@@ -314,7 +313,6 @@ def test_a_slow_answer_does_not_freeze_raven(filled):
 
 # ── sources ──────────────────────────────────────────────────────────────────
 
-@fault(8, "feat/sources-in-answers")
 def test_a_whole_reply_lists_its_sources(filled):
     reply = filled.ask("what activates a lorebook entry").json()
     first = reply["sources"][0]
@@ -322,14 +320,12 @@ def test_a_whole_reply_lists_its_sources(filled):
     assert first["url"] == "https://example.test/risuai_docs/lorebook"
 
 
-@fault(8, "feat/sources-in-answers")
 def test_a_streamed_reply_lists_its_sources(filled):
     events = stream_events(filled.ask("what activates a lorebook entry", stream=True))
     sources = [s for event in events for s in event.get("sources", [])]
     assert "https://example.test/risuai_docs/lorebook" in [s["url"] for s in sources]
 
 
-@fault(8, "feat/sources-in-answers")
 @pytest.mark.parametrize("stream", [False, True])
 def test_any_chat_app_shows_the_sources(filled, stream):
     """Apps that know nothing of Raven only show the text, so it holds the links."""

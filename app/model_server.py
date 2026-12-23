@@ -161,8 +161,9 @@ class AnswerStream:
     even halfway through. Call close() to stop the model early.
     """
 
-    def __init__(self, messages: list[dict], options: dict | None = None):
+    def __init__(self, messages: list[dict], options: dict | None = None, sources: list[dict] | None = None):
         self.finish_reason: str | None = None
+        self.sources = sources or []
         self._pieces = self._read(messages, options)
 
     def __iter__(self) -> Iterator[str]:
@@ -220,6 +221,7 @@ class FixedAnswer:
 
     def __init__(self, text: str):
         self.text = text
+        self.sources: list[dict] = []
 
     def __iter__(self) -> Iterator[str]:
         return iter([self.text])

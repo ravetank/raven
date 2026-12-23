@@ -1,0 +1,96 @@
+"""The list of sources that comes with an answer."""
+
+import pytest
+
+from tests.conftest import stream_events, stream_text
+
+
+def body(filled, question="what activates a lorebook entry", stream=False, **extra) -> str:
+    response = filled.ask(question, stream=stream, **extra)
+    return stream_text(response) if stream else response.json()["choices"][0]["message"]["content"]
+
+
+@pytest.fixture
+def odd(raven):
+    """Documents with awkward titles and links."""
+    raven.add("notes", {f"{n}.md": f"# Note {n}\n\nthe answer is {n}" for n in range(4)})
+    for n, meta in enumerate([
+        {"title": "A [B](https://evil.example) \\ `c`\n<img>", "url": "https://site.test/a_(b)"},
+        {"title": "Script", "url": "javascript:alert(1)"},
+        {"title": "", "url": ""},
+        {"title": "Broken", "url": "https://site.test/x> [y](https://evil.example)"},
+    ]):
+        raven.write("notes", f"{n}.md", f"# Note {n}\n\nthe answer is {n}", meta)
+    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
+    return raven
+
+
+def test_one_document_is_one_source_with_one_number(raven):
+    raven.add("notes", {
+        "long.md": "\n\n".join(f"# Part {n}\n\nthe dial goes to {n}" for n in range(5)),
+        "other.md": "# Other\n\nthe dial is red",
+    })
+    reply = raven.ask("where does the dial go", model="notes").json()
+    assert sorted((s["title"], s["passages"]) for s in reply["sources"]) == [("long title", 5), ("other title", 1)]
+    assert [s["number"] for s in reply["sources"]] == [1, 2]
+    for source in reply["sources"]:  # the model sees the same numbers
+        assert raven.model.last_text.count(f"[Source {source['number']}: {source['title']}]") == source["passages"]
+
+
+def test_awkward_titles_and_links_are_harmless(odd):
+    text = odd.ask("the answer", model="notes").json()["choices"][0]["message"]["content"]
+    assert r"[A \[B\](https://evil.example) \\ \`c\` \<img\>](<https://site.test/a_(b)>)" in text
+    assert "javascript:" not in text
+    assert ". Script" in text and ". Broken" in text
+    assert ". 2.md" in text  # no title, so the file name
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_the_list_can_be_turned_off(filled, stream):
+    assert "Sources read" in body(filled, stream=stream)
+    response = filled.ask("what activates a lorebook entry", stream=stream, list_sources=False)
+    assert "Sources read" not in (stream_text(response) if stream else response.text)
+    found = stream_events(response)[-1]["sources"] if stream else response.json()["sources"]
+    assert found[0]["title"] == "lorebook title"
+
+
+def test_the_list_comes_after_the_answer_and_before_the_end(filled):
+    events = stream_events(filled.ask("what activates a lorebook entry", stream=True))
+    assert events[-1]["choices"][0]["finish_reason"] == "stop"
+    assert "Sources read" in events[-2]["choices"][0]["delta"]["content"]
+    assert "Sources read" not in "".join(e["choices"][0]["delta"].get("content", "") for e in events[:-2])
+
+
+@pytest.mark.parametrize("change", [str, str.strip, lambda text: text.replace("\n\n", "\n"), lambda text: text + "\n"])
+def test_earlier_lists_are_not_sent_back_to_the_model(filled, change):
+    first = body(filled)
+    with filled.client() as client:
+        client.post("/v1/chat/completions", json={"model": "risuai_docs", "messages": [
+            {"role": "user", "content": "what activates a lorebook entry"},
+            {"role": "assistant", "content": change(first)},
+            {"role": "user", "content": "and how do I turn it off"},
+        ]})
+    earlier = next(m for m in filled.model.last["messages"] if m["role"] == "assistant")["content"]
+    assert "Sources read" not in earlier and "example.test" not in earlier and not earlier.endswith("---")
+    assert first.startswith(earlier)
+
+
+def test_words_after_the_list_are_kept(raven):
+    from app.sources import HEADING, as_text, without_list
+
+    listed = as_text([{"number": 1, "title": "A", "url": "https://a.test/"}])
+    assert without_list(f"Answer.{listed}") == "Answer."
+    edited = f"Answer.{listed}\nAnd a line the person added."
+    assert without_list(edited) == edited
+    assert without_list("Answer.") == "Answer."
+    assert HEADING in listed
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_open_webui_chores_get_no_list(filled, stream):
+    assert "Sources read" not in body(filled, "### Task:\nGenerate a title about the lorebook", stream)
+
+
+def test_an_answer_cut_off_by_a_failure_gets_no_list(filled):
+    filled.model.mode = "dies"
+    assert "Sources read" not in filled.ask("what activates a lorebook entry", stream=True).text

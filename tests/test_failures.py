@@ -205,4 +205,4 @@ def test_a_missing_graphics_card_moves_the_reranker_to_the_processor(raven, monk
 
 def test_nothing_is_lost_from_a_long_stream(filled):
     filled.model.answer = " ".join(f"word{n}" for n in range(500))
-    assert stream_text(filled.ask("lorebook", stream=True)) == filled.model.answer
+    assert stream_text(filled.ask("lorebook", stream=True, list_sources=False)) == filled.model.answer

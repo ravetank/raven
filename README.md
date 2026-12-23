@@ -527,6 +527,16 @@ go to the model, and a follow-up question is searched together with the question
 before it. Temperature, length limit and other sampling settings from the app win
 over Raven's defaults. Pictures can't be read, and Raven says so.
 
+**Sources:** every answer ends with a numbered list of the documents Raven read for
+it, with links. When the model writes "Source 2", that is number 2 in the list. Being
+listed means the model was given that document, not that every sentence comes from it.
+The list is taken out again before the conversation goes back to the model.
+
+For programs, the reply also has a `sources` field: `number`, `title`, `url`, `score`,
+`excerpt` and `passages`. In a stream it comes with the last event. Send
+`"list_sources": false` to leave the list out of the text, or set `LIST_SOURCES` to
+`False` for all apps.
+
 ---
 
 ## Configuration Reference
@@ -554,6 +564,7 @@ CHUNK_OVERLAP       = 150  # tokens
 TABBY_BASE_URL      = "http://172.23.64.1:5000/v1"
 MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2
+LIST_SOURCES        = True # end every answer with a list of its sources
 MODEL_TIMEOUT       = 300  # seconds to wait for the model server
 HISTORY_MAX_TOKENS  = 4000 # earlier turns sent with a question
 
@@ -745,5 +756,4 @@ issue labels) are automatically converted to comma-separated strings by the
 - [ ] Ableton 11 Suite manual PDF
 - [ ] Reaper user guide PDF
 - [ ] YouTube transcript corpora — Ableton, OBS, Roland channels
-- [ ] Source metadata display in Open WebUI — surface which docs answered a query
 - [ ] Corpus quality dashboard — per-collection stats, chunk distribution

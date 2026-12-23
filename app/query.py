@@ -19,6 +19,7 @@ from config.settings import (
 from app.errors import RavenError
 from app.model_server import AnswerStream, FixedAnswer, complete
 from app.retriever import HybridRetriever
+from app.sources import as_text, number_sources
 
 
 NOTHING_FOUND = "No relevant documentation found for that query."
@@ -26,19 +27,18 @@ NOTHING_FOUND = "No relevant documentation found for that query."
 
 # ── Context formatting ─────────────────────────────────────────────────────────
 
-def _format_context(nodes: list[NodeWithScore]) -> str:
+def _format_context(nodes: list[NodeWithScore], numbers: list[int], sources: list[dict]) -> str:
     """
     Format retrieved chunks into a clean context block for the prompt.
-    Each chunk is labelled with its source title and URL.
+    Each chunk is labelled with the number, title and URL of its document.
     """
     parts = []
-    for i, node in enumerate(nodes):
-        title = node.node.metadata.get("title", "Unknown")
-        url   = node.node.metadata.get("url", "")
-        text  = node.node.text.strip()
+    for node, number in zip(nodes, numbers, strict=True):
+        source = sources[number - 1]
+        text   = node.node.text.strip()
         parts.append(
-            f"[Source {i+1}: {title}]\n"
-            f"{url}\n\n"
+            f"[Source {number}: {source['title']}]\n"
+            f"{source['url']}\n\n"
             f"{text}"
         )
     return "\n\n---\n\n".join(parts)
@@ -125,8 +125,8 @@ class QueryEngine:
         top_n: int,
         history: list[dict] | None,
         system: str,
-    ) -> tuple[list[NodeWithScore], list[dict]]:
-        """Find the passages and build the messages for the model."""
+    ) -> tuple[list[dict], list[dict]]:
+        """Find the passages. Returns their sources and the messages for the model."""
         history = history or []
         nodes = self.retriever.retrieve(
             query=question,
@@ -138,8 +138,9 @@ class QueryEngine:
             return [], []
 
         full_system = f"{SYSTEM_PROMPT}\n\n{system}" if system else SYSTEM_PROMPT
-        user_msg = _build_user_message(question, _format_context(nodes))
-        return nodes, _build_messages(full_system, history, user_msg)
+        numbers, sources = number_sources(nodes)
+        user_msg = _build_user_message(question, _format_context(nodes, numbers, sources))
+        return sources, _build_messages(full_system, history, user_msg)
 
     def query(
         self,
@@ -157,16 +158,17 @@ class QueryEngine:
         2. Format context
         3. Generate answer via TabbyAPI
         Returns the answer as text, or with stream=True something to loop over
-        that yields it piece by piece. Failures raise a RavenError.
+        that yields it piece by piece and has the sources as `.sources`.
+        Failures raise a RavenError.
 
         history: earlier turns, as {"role": "user" or "assistant", "content": text}
         system:  the chat app's own system prompt, added after Raven's
         options: the chat app's settings, such as temperature and max_tokens
         """
-        nodes, messages = self._prepare(question, rerank, top_n, history, system)
-        if not nodes:
+        sources, messages = self._prepare(question, rerank, top_n, history, system)
+        if not messages:
             return FixedAnswer(NOTHING_FOUND) if stream else NOTHING_FOUND
-        return AnswerStream(messages, options) if stream else complete(messages, options).text
+        return AnswerStream(messages, options, sources) if stream else complete(messages, options).text
 
     def query_with_sources(
         self,
@@ -178,24 +180,14 @@ class QueryEngine:
         options: dict | None = None,
     ) -> dict:
         """
-        Like query() but returns both the answer and the source chunks.
+        Like query() but returns both the answer and its sources.
         Always non-streaming. Used by the API layer.
         """
-        nodes, messages = self._prepare(question, rerank, top_n, history, system)
-        if not nodes:
+        sources, messages = self._prepare(question, rerank, top_n, history, system)
+        if not messages:
             return {"answer": NOTHING_FOUND, "sources": [], "finish_reason": "stop", "usage": {}}
 
         answer = complete(messages, options)
-        sources = [
-            {
-                "title": n.node.metadata.get("title", ""),
-                "url":   n.node.metadata.get("url", ""),
-                "score": round(n.score, 4),
-                "excerpt": n.node.text[:300].strip(),
-            }
-            for n in nodes
-        ]
-
         return {
             "answer": answer.text,
             "sources": sources,
@@ -216,8 +208,10 @@ if __name__ == "__main__":
     try:
         engine = QueryEngine()
         print("\nGenerating answer (streaming):\n")
-        for chunk in engine.query(question, stream=True):
+        answer = engine.query(question, stream=True)
+        for chunk in answer:
             print(chunk, end="", flush=True)
+        print(as_text(answer.sources))
     except RavenError as error:
         sys.exit(f"\n✗ {error.message}")
     print("\n")

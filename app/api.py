@@ -31,9 +31,10 @@ from config.settings import (
     ALLOWED_ORIGINS,
     DEFAULT_COLLECTION,
     GENERATION_MODEL,
+    LIST_SOURCES,
     RERANK_TOP_N,
 )
-from app import access, embedder, model_server, store
+from app import access, embedder, model_server, sources, store
 from app.errors import RavenError
 from app.query import QueryEngine
 
@@ -222,6 +223,7 @@ class ChatCompletionRequest(BaseModel):
     max_tokens: int | None = None
     # RAG-specific extensions (optional, ignored by frontends that don't use them)
     collection: str | None = None  # overrides the collection picked as the model
+    list_sources: bool = LIST_SOURCES  # an app that shows `sources` itself can turn the text off
     rerank: bool = True
     top_n: int = Field(default=RERANK_TOP_N, ge=1, le=100)
 
@@ -245,15 +247,24 @@ def _read_conversation(messages: list[ChatMessage]) -> tuple[str, list[dict], st
             "There is no question in this message. Raven reads text only.", status=400, code="no_question",
         )
     history = [
-        {"role": m.role, "content": m.text()}
+        {"role": m.role, "content": sources.without_list(m.text()) if m.role == "assistant" else m.text()}
         for m in messages[:asked[-1]] if m.role in ("user", "assistant") and m.text().strip()
     ]
     return messages[asked[-1]].text(), history, system
 
 
+def _is_chore(question: str) -> bool:
+    """
+    Whether this is Open WebUI asking for a chat title, tags or follow-ups. It
+    sends those to the same model and reads the reply as data, so a list of
+    sources under it would get in the way.
+    """
+    return question.lstrip().startswith("### Task:")
+
+
 # ── SSE helpers ────────────────────────────────────────────────────────────────
 
-def _sse_chunk(content: str, model: str, finish_reason: str | None = None) -> str:
+def _sse_chunk(content: str, model: str, finish_reason: str | None = None, **extra) -> str:
     chunk = {
         "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
         "object": "chat.completion.chunk",
@@ -266,6 +277,7 @@ def _sse_chunk(content: str, model: str, finish_reason: str | None = None) -> st
                 "finish_reason": finish_reason,
             }
         ],
+        **extra,
     }
     return f"data: {json.dumps(chunk)}\n\n"
 
@@ -281,7 +293,7 @@ def _sse_error(error: RavenError) -> str:
 _END = object()
 
 
-async def _stream_response(answer, pieces, first: str, model: str) -> AsyncGenerator[str, None]:
+async def _stream_response(answer, pieces, first: str, model: str, list_sources: bool) -> AsyncGenerator[str, None]:
     """
     Send an answer as OpenAI-style events. The model is read in a worker
     thread, one piece at a time, so other requests carry on meanwhile.
@@ -296,7 +308,9 @@ async def _stream_response(answer, pieces, first: str, model: str) -> AsyncGener
             if piece:
                 yield _sse_chunk(piece, model)
             piece = await run_in_threadpool(next, pieces, _END)
-        yield _sse_chunk("", model, finish_reason=answer.finish_reason)
+        if list_sources and answer.sources:
+            yield _sse_chunk(sources.as_text(answer.sources), model)
+        yield _sse_chunk("", model, finish_reason=answer.finish_reason, sources=answer.sources)
     except RavenError as error:
         log.warning("An answer was cut short: %s", error.message)
         yield _sse_error(error)
@@ -333,6 +347,7 @@ def chat_completions(request: ChatCompletionRequest):
     """
     question, history, system = _read_conversation(request.messages)
     collection = _pick_collection(request)
+    list_sources = request.list_sources and not _is_chore(question)
     asked = {
         "question": question,
         "history": history,
@@ -349,7 +364,7 @@ def chat_completions(request: ChatCompletionRequest):
         pieces = iter(answer)
         first = next(pieces, _END)
         return StreamingResponse(
-            _stream_response(answer, pieces, first, request.model),
+            _stream_response(answer, pieces, first, request.model, list_sources),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
@@ -369,7 +384,7 @@ def chat_completions(request: ChatCompletionRequest):
                 "index": 0,
                 "message": {
                     "role": "assistant",
-                    "content": result["answer"],
+                    "content": result["answer"] + (sources.as_text(result["sources"]) if list_sources else ""),
                 },
                 "finish_reason": result["finish_reason"],
             }
@@ -378,6 +393,7 @@ def chat_completions(request: ChatCompletionRequest):
             name: usage.get(name) or 0
             for name in ("prompt_tokens", "completion_tokens", "total_tokens")
         },
+        "sources": result["sources"],
     }
 
 
