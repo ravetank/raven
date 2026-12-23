@@ -20,6 +20,8 @@ Usage:
     uv run python batch_scraper.py --input obs_plugins.txt --out data/raw/obs_plugins
     uv run python batch_scraper.py --input obs_plugins.txt --out data/raw/obs_plugins --dry-run
     uv run python batch_scraper.py --input obs_plugins.txt --out data/raw/obs_plugins --resume
+
+--resume collects what is missing, including discussions that broke off halfway.
 """
 
 import argparse
@@ -28,6 +30,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -40,7 +43,8 @@ from config.settings import RAW_DIR
 # ── constants ──────────────────────────────────────────────────────────────────
 CRAWL_DELAY      = 1.5    # seconds between requests — be polite to OBS forum
 REQUEST_TIMEOUT  = 30
-MAX_DISCUSSION_PAGES = 30  # cap per discussion thread
+MAX_DISCUSSION_PAGES = 30  # cap per discussion thread, unless --max-discussion-pages says otherwise
+PAGE_LIMIT       = "the page limit was"
 USER_AGENT = (
     "Mozilla/5.0 (compatible; local-rag-batch-scraper/1.0)"
 )
@@ -82,12 +86,33 @@ def _find_discussion_link(soup: BeautifulSoup, base_url: str) -> str | None:
     return None
 
 
-def _fetch(client: httpx.Client, url: str, label: str) -> BeautifulSoup | None:
+class Discussion(NamedTuple):
+    text: str
+    pages: int       # how many were read
+    incomplete: str  # why the rest is missing, or "" if nothing is
+
+
+def _fetch(
+    client: httpx.Client,
+    url: str,
+    label: str,
+    may_be_absent: bool = False,
+    missing: list[str] | None = None,
+) -> BeautifulSoup | None:
+    """
+    Read a page. One that can't be read is added to `missing`, unless it is a
+    kind that not every plugin has and the site says there is none.
+    """
     try:
         resp = client.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT, follow_redirects=True)
+        if may_be_absent and resp.status_code in (404, 410):
+            print(f"    – {label}: this plugin has none")
+            return None
         resp.raise_for_status()
     except httpx.HTTPError as e:
         print(f"    ✗ {label}: {e}")
+        if missing is not None:
+            missing.append(f"{label} ({url}): {e or type(e).__name__}".splitlines()[0])
         return None
     return BeautifulSoup(resp.text, "html.parser")
 
@@ -106,23 +131,26 @@ def _scrape_discussion_thread(
     client: httpx.Client,
     url: str,
     max_pages: int = MAX_DISCUSSION_PAGES,
-) -> str:
+) -> Discussion:
     """
-    Scrape a paginated forum discussion thread.
-    Returns combined markdown of all pages.
+    Scrape a paginated forum discussion thread, up to `max_pages` pages (0
+    for all). When a page can't be read, the ones before it still count.
     """
     pages_text: list[str] = []
     seen: set[str] = set()
     current: str | None = url
+    incomplete = ""
 
     while current and current not in seen:
-        if len(seen) >= max_pages:
+        if max_pages and len(seen) >= max_pages:
+            incomplete = f"{PAGE_LIMIT} {max_pages}"
             print(f"      ! Stopped after {max_pages} pages, but the discussion goes on")
             break
-        seen.add(current)
-        soup = _fetch(client, current, f"discussion page {len(seen)}")
+        soup = _fetch(client, current, f"discussion page {len(seen) + 1}")
         if soup is None:
+            incomplete = f"page {len(seen) + 1} couldn't be read"
             break
+        seen.add(current)
         following = _next_page(soup, current)  # before page_text removes the menus
         body = page_text(soup)
         if body:
@@ -131,7 +159,27 @@ def _scrape_discussion_thread(
         current = following
         time.sleep(CRAWL_DELAY)
 
-    return "\n\n---\n\n".join(pages_text)
+    return Discussion("\n\n---\n\n".join(pages_text), len(seen), incomplete)
+
+
+def _saved_discussion(path: Path) -> tuple[int, str]:
+    """
+    How many pages a saved discussion has, and why it is incomplete. Both are
+    in the document itself, so they always belong to the text beside them.
+    """
+    if not path.exists():
+        return 0, ""
+    text = path.read_text(encoding="utf-8")
+    reason = re.search(r"^<!-- incomplete: (.*) -->$", text.split("<!-- page ")[0], re.MULTILINE)
+    return len(re.findall(r"^<!-- page \d+ -->$", text, re.MULTILINE)), reason.group(1) if reason else ""
+
+
+def _is_finished(path: Path, max_pages: int) -> bool:
+    """Whether --resume can leave a discussion alone. One that hit the page limit is done, unless the limit went up."""
+    _, incomplete = _saved_discussion(path)
+    if incomplete.startswith(PAGE_LIMIT):
+        return 0 < max_pages <= int(incomplete.removeprefix(PAGE_LIMIT))
+    return path.exists() and not incomplete
 
 
 # ── input file parser ──────────────────────────────────────────────────────────
@@ -214,11 +262,15 @@ def scrape_plugin(
     out_dir: Path,
     dry_run: bool = False,
     resume: bool = False,
+    max_discussion_pages: int = MAX_DISCUSSION_PAGES,
+    missing: list[str] | None = None,
 ) -> int:
     """
     Scrape all content for one plugin. Returns number of files saved.
     Each file is saved as soon as it is read, so that --resume can carry on.
+    What couldn't be collected is added to `missing`.
     """
+    missing = [] if missing is None else missing
     name  = plugin["name"]
     slug  = _slugify(name)
     saved = 0
@@ -226,16 +278,19 @@ def scrape_plugin(
     def file_for(label: str) -> Path:
         return out_dir / f"{slug}_{label}.md"
 
-    def save(label: str, title: str, body: str, url: str) -> None:
+    def save(label: str, title: str, body: str, url: str, incomplete: str = "") -> None:
         nonlocal saved
-        text = f"# {title}\n\n<!-- plugin: {name} -->\n<!-- source: {url} -->\n<!-- section: {label} -->\n\n{body}"
+        note = f"<!-- incomplete: {incomplete} -->\n" if incomplete else ""
+        text = (
+            f"# {title}\n\n<!-- plugin: {name} -->\n<!-- source: {url} -->\n<!-- section: {label} -->\n{note}\n{body}"
+        )
         save_document(file_for(label), text, title=title, url=url, source_type="plugin", plugin=name, section=label)
         saved += 1
 
     def scrape(label: str, url: str) -> BeautifulSoup | None:
         """Save one page, and return it as it was."""
         time.sleep(CRAWL_DELAY)
-        soup = _fetch(client, url, label)
+        soup = _fetch(client, url, label, may_be_absent=label.endswith(tuple(RESOURCE_SUBPAGES)), missing=missing)
         if soup is None:
             return None
         title = page_title(soup, fallback=f"{name}: {label}")
@@ -245,6 +300,8 @@ def scrape_plugin(
             save(label, title, body, url)
         else:
             print(f"    ✗ {label}: no content extracted")
+            if not label.endswith(tuple(RESOURCE_SUBPAGES)):
+                missing.append(f"{name}: no text was found on {url}")
         return soup
 
     print(f"\n  [{name}]")
@@ -279,15 +336,26 @@ def scrape_plugin(
 
         # ── discussion thread ──────────────────────────────────────────────────
         label = f"{prefix}discussion"
-        if not forum or (resume and file_for(label).exists()):
+        if not forum or (resume and _is_finished(file_for(label), max_discussion_pages)):
             continue
-        main_page = main_page or _fetch(client, base_url, f"{prefix}main")
-        link = _find_discussion_link(main_page, base_url) if main_page else None
-        if link:
-            print(f"    Scraping discussion thread: {link}")
-            text = _scrape_discussion_thread(client, link)
-            if text:
-                save(label, f"{name}: discussion", text, link)
+        if main_page is None and resume and file_for(f"{prefix}main").exists():
+            main_page = _fetch(client, base_url, f"{prefix}main")
+        if main_page is None:
+            missing.append(f"{name}: its discussion, because the page that links to it couldn't be read ({base_url})")
+            continue
+        link = _find_discussion_link(main_page, base_url)
+        if not link:
+            continue
+        print(f"    Scraping discussion thread: {link}")
+        found = _scrape_discussion_thread(client, link, max_discussion_pages)
+        pages_before, _ = _saved_discussion(file_for(label))
+        if found.incomplete:
+            print(f"    ✗ {label} is incomplete: {found.incomplete}")
+            missing.append(f"{name}: part of its discussion, {found.incomplete} ({link})")
+        if found.incomplete and pages_before > found.pages:
+            print(f"    ↷ {label}: kept the earlier copy, which has more pages")
+        elif found.text:
+            save(label, f"{name}: discussion", found.text, link, found.incomplete)
 
     return saved
 
@@ -300,7 +368,9 @@ def main():
     parser.add_argument("--out",     default=None,  help="Output dir (default: data/raw/obs_plugins)")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--resume",  action="store_true",
-                        help="Skip plugins that already have output files")
+                        help="Collect only what is missing, or broke off halfway, last time")
+    parser.add_argument("--max-discussion-pages", type=int, default=MAX_DISCUSSION_PAGES,
+                        help=f"Pages to read of each discussion, 0 for all (default: {MAX_DISCUSSION_PAGES})")
     args = parser.parse_args()
 
     input_path = Path(args.input)
@@ -318,6 +388,7 @@ def main():
         print("DRY RUN — no files will be written\n")
 
     total = 0
+    missing: list[str] = []
     with httpx.Client(timeout=REQUEST_TIMEOUT, follow_redirects=True) as client:
         for i, plugin in enumerate(plugins, 1):
             print(f"\n[{i}/{len(plugins)}]", end="")
@@ -325,10 +396,18 @@ def main():
                 client, plugin, out_dir,
                 dry_run=args.dry_run,
                 resume=args.resume,
+                max_discussion_pages=args.max_discussion_pages,
+                missing=missing,
             )
 
     print(f"\n{'─'*60}")
     print(f"Done. Total files saved: {total}")
+    if missing:
+        print(f"\n! {len(missing)} things couldn't be collected completely:")
+        for item in missing:
+            print(f"  - {item}")
+        print("\nRun the same command with --resume to try these again. "
+              "For a discussion that reached the page limit, also raise --max-discussion-pages.")
     if not args.dry_run:
         print("\nNext step:")
         print(f"  uv run python -m app.ingest --corpus {out_dir.name}")
