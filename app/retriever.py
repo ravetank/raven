@@ -11,13 +11,11 @@ import sys
 import threading
 from pathlib import Path
 
-import chromadb
 from llama_index.core.schema import NodeWithScore, TextNode
 from rank_bm25 import BM25Okapi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
-    CHROMA_DIR,
     DATA_DIR,
     DENSE_TOP_K,
     RERANKER_DEVICE,
@@ -28,6 +26,7 @@ from config.settings import (
 )
 from app.embedder import get_embedder
 from app.errors import RavenError
+from app.store import open_database
 
 log = logging.getLogger("raven")
 
@@ -121,7 +120,7 @@ class HybridRetriever:
         self.collection_name = collection_name
 
         # ── ChromaDB ──────────────────────────────────────────────────────────
-        chroma_client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+        chroma_client = open_database()
         self.collection = chroma_client.get_collection(collection_name)
         if self.collection.count() == 0:
             raise RavenError(

@@ -18,7 +18,6 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import chromadb
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
@@ -28,7 +27,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
-    CHROMA_DIR,
     DEFAULT_COLLECTION,
     GENERATION_MODEL,
     RAW_DIR,
@@ -37,6 +35,7 @@ from config.settings import (
 from app import embedder, model_server
 from app.errors import RavenError
 from app.query import QueryEngine
+from app.store import open_database
 
 log = logging.getLogger("raven")
 
@@ -138,7 +137,7 @@ def _get_engine(collection: str = DEFAULT_COLLECTION) -> QueryEngine:
 
 
 def _collection_names() -> list[str]:
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = open_database()
     return sorted(col.name for col in client.list_collections())
 
 
@@ -367,7 +366,7 @@ def chat_completions(request: ChatCompletionRequest):
 @app.get("/v1/collections")
 def list_collections():
     """List all available ChromaDB collections with vector counts."""
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = open_database()
     return {"collections": [{"name": col.name, "count": col.count()} for col in client.list_collections()]}
 
 

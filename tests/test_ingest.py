@@ -1,14 +1,14 @@
 """Turning files into passages."""
 
-import chromadb
 import pytest
 
 from tests.faults import fault
 
 
 def stored(raven, collection):
-    client = chromadb.PersistentClient(path=str(raven.settings.CHROMA_DIR))
-    return client.get_collection(collection).get(include=["documents", "metadatas"])
+    from app.store import open_database
+
+    return open_database().get_collection(collection).get(include=["documents", "metadatas"])
 
 
 def test_every_fact_is_stored(raven):

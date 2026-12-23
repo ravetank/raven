@@ -84,9 +84,9 @@ def test_a_surprise_inside_raven_is_still_reported(filled, monkeypatch):
 
 
 def test_an_empty_collection_says_how_to_fill_it(filled):
-    import chromadb
+    from app.store import open_database
 
-    chromadb.PersistentClient(path=str(filled.settings.CHROMA_DIR)).create_collection("bare")
+    open_database().create_collection("bare")
     response = filled.ask("lorebook", model="bare")
     assert response.status_code == 404
     assert "empty" in message(response)

@@ -33,11 +33,8 @@ from tests.fakes import FakeCrossEncoder, FakeModelServer, FakeOllama  # noqa: E
 
 def close_databases() -> None:
     """
-    Release every file Chroma holds open in this process.
-
-    Chroma keeps about four files open per collection until the process ends.
-    Windows allows a program 512 at a time, and past that Chroma reports
-    "Nothing found on disk".
+    Release every file Chroma holds open in this process, as a restart would.
+    Otherwise it keeps about four open per collection until the tests end.
     """
     for system in list(SharedSystemClient._identifier_to_system.values()):
         system.stop()

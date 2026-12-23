@@ -14,7 +14,6 @@ import json
 import sys
 from pathlib import Path
 
-import chromadb
 import tiktoken
 from llama_index.core import (
     SimpleDirectoryReader,
@@ -27,7 +26,6 @@ from llama_index.vector_stores.chroma import ChromaVectorStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
-    CHROMA_DIR,
     CHUNK_OVERLAP,
     CHUNK_SIZE,
     DEFAULT_COLLECTION,
@@ -36,13 +34,7 @@ from config.settings import (
 )
 from app.embedder import get_embedder
 from app.errors import RavenError
-
-
-# ── chroma client ──────────────────────────────────────────────────────────────
-
-def get_chroma_client() -> chromadb.PersistentClient:
-    CHROMA_DIR.mkdir(parents=True, exist_ok=True)
-    return chromadb.PersistentClient(path=str(CHROMA_DIR))
+from app.store import open_database
 
 
 # ── node construction ──────────────────────────────────────────────────────────
@@ -148,7 +140,7 @@ def ingest_corpus(
     print(f"\nIngesting corpus: {corpus_dir.name}")
     print(f"  → collection: {collection_name}")
 
-    chroma_client = get_chroma_client()
+    chroma_client = open_database()
 
     if reset:
         try:
