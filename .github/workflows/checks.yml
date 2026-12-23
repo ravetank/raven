@@ -1,9 +1,8 @@
 name: Checks
 
 on:
-  pull_request:
-  push:
-    branches: [master]
+  push: # every branch, so a piece of work is checked as soon as it is pushed
+  pull_request: # for forks, whose pushes don't run here
   schedule:
     - cron: "0 9 * * 1" # Mondays, so a new vulnerability is noticed without a code change
 
@@ -38,6 +37,7 @@ env:
 jobs:
   tests:
     name: Tests on ${{ matrix.os }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -62,6 +62,7 @@ jobs:
 
   packages:
     name: Known vulnerabilities
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

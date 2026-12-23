@@ -573,7 +573,7 @@ uv run ruff check .                        # look for mistakes in the code
 uv run python tools/scan_packages.py       # look for known vulnerabilities in the packages
 ```
 
-GitHub runs all of this on Linux and Windows for every pull request.
+GitHub runs all of this for every push, and the tests run on both Linux and Windows.
 
 The tests use the real Raven code, ChromaDB and FastAPI. Ollama, TabbyAPI, the
 reranker and the text reader are small stand-ins, found in `tests/fakes.py`.
