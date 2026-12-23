@@ -24,6 +24,7 @@ Flags:
 
 import argparse
 import difflib
+import html
 import json
 import re
 import subprocess
@@ -35,101 +36,112 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config.settings import RAW_DIR
 
 
-# ── VTT cleaning ───────────────────────────────────────────────────────────────
+# ── captions ───────────────────────────────────────────────────────────────────
+
+STAMP = r"((?:\d+:)?\d{1,2}:\d{2}[.,]\d{3})"
+TIMES = re.compile(rf"^[ \t]*{STAMP}[ \t]+-->[ \t]+{STAMP}", re.MULTILINE)
+WORD_TIME = re.compile(r"<(?:\d+:)?\d{1,2}:\d{2}\.\d{3}>")
+SPEAKER = re.compile(r"<v(?:\.[^\s>]*)?\s+([^>]+)>")
+MARKUP = re.compile(r"</?(?:c|i|b|u|v|lang|ruby|rt)(?:[.\s][^>]*)?>|" + WORD_TIME.pattern)
+NOT_SPEECH = re.compile(r"[\[(](?:music|applause|laughter)[\])]", re.IGNORECASE)
+
+
+def _seconds(stamp: str) -> float:
+    total = 0.0
+    for part in stamp.replace(",", ".").split(":"):
+        total = total * 60 + float(part)
+    return total
+
+
+def _clean(line: str) -> str:
+    """One caption line without its markup. A named speaker is kept."""
+    line = SPEAKER.sub(r"\1: ", line)
+    return " ".join(html.unescape(MARKUP.sub("", line)).split())
+
+
+def _read_cues(vtt_text: str) -> list[tuple[float, list[str]]]:
+    """
+    Every cue as its start time and its lines. An empty line at the top of the
+    screen is kept as "", because it shows that nothing was carried over.
+
+    A cue lasts until the next one begins. Ending it at a blank line would
+    lose text, because YouTube's own files put a line with one space inside a
+    cue, and editors that trim files turn that into a blank line.
+    """
+    cues: list[tuple[float, list[str]]] = []
+    lines = vtt_text.lstrip("\ufeff").splitlines()
+    comment = False
+    for i, line in enumerate(lines):
+        after_blank = i == 0 or not lines[i - 1]
+        if times := TIMES.match(line):
+            cues.append((_seconds(times[1]), []))
+            comment = False
+        elif after_blank and re.match(r"(NOTE|STYLE|REGION)(\s|$)", line):
+            comment = True
+        elif not line.strip():
+            comment = False
+            if cues and not cues[-1][1]:
+                cues[-1][1].append("")
+        elif not cues or comment:
+            continue  # the header, or a comment
+        elif after_blank and i + 1 < len(lines) and TIMES.match(lines[i + 1]):
+            continue  # the name or number of the next cue
+        elif text := _clean(line):
+            cues[-1][1].append(text)
+    return cues
+
+
+def _repeated(before: list[str], now: list[str]) -> int:
+    """How many lines at the start of a cue were already on the screen."""
+    return next((n for n in range(min(len(before), len(now)), 0, -1) if before[-n:] == now[:n]), 0)
+
+
+def _spoken_lines(vtt_text: str) -> list[tuple[float, str]]:
+    """
+    Every line of the captions once, with the second it appears at.
+
+    Automatic captions roll up the screen: each cue shows the line before
+    again above the new one, so only what is new counts. Captions that a
+    person wrote don't roll, and there two equal lines are both real.
+    """
+    cues = _read_cues(vtt_text)
+    pairs = list(zip(cues, cues[1:], strict=False))
+    carried = sum(bool(_repeated(before[1], now[1])) for before, now in pairs)
+    rolling = (
+        bool(WORD_TIME.search(vtt_text))
+        # YouTube repeats each finished line in a cue that lasts 10 ms
+        or any(_seconds(end) - _seconds(start) < 0.02 for start, end in TIMES.findall(vtt_text))
+        or (len(pairs) >= 4 and carried > len(pairs) / 2)
+    )
+
+    spoken: list[tuple[float, str]] = []
+    on_screen: list[str] = []
+    for start, lines in cues:
+        new = lines[_repeated(on_screen, lines):] if rolling else lines
+        spoken += [(start, line) for line in new if line and not NOT_SPEECH.fullmatch(line)]
+        on_screen = [line for i, line in enumerate(lines) if any(lines[i:])] or on_screen
+    return spoken
+
+
+def _paragraphs(spoken: list[tuple[float, str]]) -> str:
+    """
+    Join lines into paragraphs, at the end of a sentence where there is one.
+    Automatic captions often have no punctuation, so a long paragraph also
+    ends at the end of a line.
+    """
+    paragraphs, words = [[]], 0
+    for _, line in spoken:
+        if words >= 120 or (words >= 60 and paragraphs[-1][-1].endswith((".", "!", "?"))):
+            paragraphs.append([])
+            words = 0
+        paragraphs[-1].append(line)
+        words += len(line.split())
+    return "\n\n".join(" ".join(paragraph) for paragraph in paragraphs)
+
 
 def _parse_vtt(vtt_text: str) -> str:
-    """
-    Convert YouTube VTT captions to clean plain text.
-    
-    YouTube auto-captions are highly repetitive — each caption block
-    contains a progressive update of the current sentence, so you get:
-      "This is"
-      "This is the"  
-      "This is the first"
-      "This is the first word"
-    
-    Strategy: extract all caption lines, deduplicate overlapping fragments
-    using a sliding window, then join into clean paragraphs.
-    """
-    lines = vtt_text.splitlines()
-    raw_captions = []
-
-    i = 0
-    while i < len(lines):
-        line = lines[i].strip()
-        # skip header, blank lines, NOTE blocks, timestamp-only lines
-        if not line or line.startswith("WEBVTT") or line.startswith("NOTE") \
-                or line.startswith("Kind:") or line.startswith("Language:"):
-            i += 1
-            continue
-
-        # timestamp line: 00:00:01.234 --> 00:00:03.456
-        if re.match(r"^\d{2}:\d{2}:\d{2}[\.,]\d{3}\s+-->\s+", line):
-            i += 1
-            text_lines = []
-            while i < len(lines) and lines[i].strip():
-                text = lines[i].strip()
-                # strip inline VTT tags like <c>, </c>, <00:00:01.234>
-                text = re.sub(r"<[^>]+>", "", text)
-                text = text.strip()
-                if text:
-                    text_lines.append(text)
-                i += 1
-            if text_lines:
-                raw_captions.append(" ".join(text_lines))
-            continue
-
-        i += 1
-
-    if not raw_captions:
-        return ""
-
-    # deduplicate: YouTube sends the same text repeatedly as it builds up
-    # keep a caption only if it adds new content beyond the previous one
-    deduped = []
-    prev = ""
-    for caption in raw_captions:
-        caption = caption.strip()
-        if not caption:
-            continue
-        # if this caption starts with the end of the previous one, it's a continuation
-        # if it's completely new, it's a new sentence
-        if caption == prev:
-            continue
-        # check if prev ends with the beginning of caption (overlap)
-        overlap = False
-        if prev:
-            # find the longest suffix of prev that is a prefix of caption
-            for length in range(min(len(prev), len(caption), 60), 5, -1):
-                if prev.endswith(caption[:length]):
-                    overlap = True
-                    break
-        if overlap:
-            # replace previous entry with the more complete version
-            if deduped:
-                deduped[-1] = caption
-            else:
-                deduped.append(caption)
-        else:
-            deduped.append(caption)
-        prev = caption
-
-    # join into paragraphs — insert paragraph break when there's a natural sentence end
-    text = ""
-    for i, line in enumerate(deduped):
-        text += line
-        # add paragraph break after sentence-ending punctuation followed by capital letter
-        if i + 1 < len(deduped):
-            next_line = deduped[i + 1]
-            if line.endswith((".", "!", "?")) and next_line and next_line[0].isupper():
-                text += "\n\n"
-            else:
-                text += " "
-
-    # clean up whitespace
-    text = re.sub(r" {2,}", " ", text)
-    text = re.sub(r"\n{3,}", "\n\n", text)
-    return text.strip()
+    """Turn a WebVTT caption file into plain text."""
+    return _paragraphs(_spoken_lines(vtt_text))
 
 
 # ── title matching ─────────────────────────────────────────────────────────────
@@ -179,10 +191,10 @@ def _match_titles(
 
 # ── transcript download ────────────────────────────────────────────────────────
 
-def _download_transcript(video_id: str, prefer_manual: bool = True) -> str | None:
+def _download_transcript(video_id: str, prefer_manual: bool = True) -> list[tuple[float, str]] | None:
     """
     Download transcript for a YouTube video via yt-dlp.
-    Returns cleaned plain text or None if no transcript available.
+    Returns each line with its second, or None if no transcript available.
     Prefers manual captions over auto-generated.
     """
     url = f"https://www.youtube.com/watch?v={video_id}"
@@ -216,7 +228,7 @@ def _download_transcript(video_id: str, prefer_manual: bool = True) -> str | Non
         vtt_file = manual[0] if manual else vtt_files[0]
 
         vtt_text = vtt_file.read_text(encoding="utf-8", errors="replace")
-        return _parse_vtt(vtt_text)
+        return _spoken_lines(vtt_text)
 
 
 # ── main ───────────────────────────────────────────────────────────────────────
@@ -302,10 +314,11 @@ def main():
 
         print(f"[{i}/{len(matched)}] {video['title'][:60]}", end=" ... ", flush=True)
 
-        transcript = _download_transcript(
+        spoken = _download_transcript(
             video["id"],
             prefer_manual=not args.no_auto_subs,
         )
+        transcript = _paragraphs(spoken or [])
 
         if not transcript or len(transcript.split()) < 50:
             print("✗ no transcript")
@@ -331,6 +344,9 @@ def main():
 {transcript}
 """
         out_file.write_text(md, encoding="utf-8")
+        # When each line was said, so that an answer can link to the moment
+        times = {"url": video["url"], "lines": spoken}
+        (out_dir / f"{slug}.captions.json").write_text(json.dumps(times, ensure_ascii=False), encoding="utf-8")
         saved += 1
 
     print(f"\n{'─'*60}")

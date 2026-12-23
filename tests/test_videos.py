@@ -1,6 +1,7 @@
 """Collecting YouTube videos: lists, title matching and captions."""
 
 import json
+import random
 import subprocess
 
 import pytest
@@ -22,7 +23,7 @@ def human_captions(facts) -> str:
     return "WEBVTT\nKind: captions\nLanguage: en\n\n" + "\n\n".join(cues) + "\n"
 
 
-def rolling_captions(facts) -> str:
+def rolling_captions(facts, pauses=()) -> str:
     """YouTube's automatic captions, in the layout yt-dlp saves.
 
     Two lines roll up the screen. Each spoken line appears word by word under
@@ -32,6 +33,8 @@ def rolling_captions(facts) -> str:
     previous = " "
     for i, fact in enumerate(facts):
         start, end = i * 3.0, i * 3.0 + 2.99
+        if i in pauses:  # the screen was cleared
+            previous = " "
         first, *rest = fact.split()
         spoken = first + "".join(
             f"<{stamp(start + 0.2 * (n + 1))}><c> {word}</c>" for n, word in enumerate(rest)
@@ -54,17 +57,89 @@ def test_an_empty_caption_file_gives_no_text():
     assert transcripts._parse_vtt("WEBVTT\n\n") == ""
 
 
-@fault(3, "fix/video-captions")
 def test_automatic_captions_keep_every_fact_once():
     text = transcripts._parse_vtt(rolling_captions(FACTS))
     flat = " ".join(text.split())
     assert [f for f in FACTS if flat.count(f) != 1] == []
 
 
-@fault(3, "fix/video-captions")
 def test_a_line_said_twice_is_kept_twice():
     text = transcripts._parse_vtt(rolling_captions(["turn it up", "now listen", "turn it up"]))
     assert " ".join(text.split()).count("turn it up") == 2
+
+
+@pytest.mark.parametrize("said", [
+    ["yes", "yes", "yes"],
+    ["go", "stop", "go", "stop", "stop", "go"],
+    ["louder", "[Music]", "louder"],
+])
+def test_repeated_words_in_automatic_captions_are_all_kept(said):
+    text = transcripts._parse_vtt(rolling_captions(said))
+    assert text.split() == [word for word in said if word != "[Music]"]
+
+
+def test_any_mix_of_repeats_and_pauses_comes_back_exactly():
+    choose = random.Random(1)
+    for _ in range(300):
+        said = choose.choices(["yes", "no", "turn it up", "it up", "yes yes"], k=choose.randint(1, 12))
+        captions = rolling_captions(said, pauses=choose.sample(range(12), 3))
+        for text in (captions, "\n".join(line.rstrip() for line in captions.split("\n"))):
+            assert [line for _, line in transcripts._spoken_lines(text)] == said
+
+
+def test_repeated_human_captions_are_all_kept():
+    text = transcripts._parse_vtt(human_captions(["no", "no", "again", "again", "stop"]))
+    assert text == "no. no. again. again. stop."
+
+
+@pytest.mark.parametrize("change", [
+    lambda text: "\n".join(line.rstrip() for line in text.split("\n")),  # trimmed by an editor
+    lambda text: text.replace("\n", "\r\n"),
+    lambda text: "\ufeff" + text,
+    lambda text: text.replace("00:00:", "00:"),  # hours may be left out
+    lambda text: text.replace(" align:start position:0%", ""),
+    lambda text: transcripts.WORD_TIME.sub("", text),  # converted by another program
+])
+def test_other_ways_of_saving_the_same_captions(change):
+    flat = " ".join(transcripts._parse_vtt(change(rolling_captions(FACTS))).split())
+    assert [f for f in FACTS if flat.count(f) != 1] == []
+
+
+def test_captions_written_by_hand_in_full():
+    text = transcripts._parse_vtt("""WEBVTT - Compressor basics
+Kind: captions
+
+STYLE
+::cue { color: lime }
+
+NOTE
+This comment is for translators
+and has two lines
+
+1
+00:01.000 --> 00:04.000 line:90%
+<v Ana>NOTE the ratio: 4:1 &amp; a <i>slow</i> attack.</v>
+Threshold &lt; -20 dB, then press <Enter>.
+
+intro-2
+01:00:04.000 --> 01:00:06.000
+[peak at 3 kHz]
+2
+(Music)
+""")
+    assert text == "Ana: NOTE the ratio: 4:1 & a slow attack. Threshold < -20 dB, then press <Enter>. [peak at 3 kHz] 2"
+
+
+def test_long_captions_become_paragraphs_at_the_ends_of_lines():
+    said = [f"word{n} and some more words to fill this line up" for n in range(60)]
+    paragraphs = transcripts._parse_vtt(rolling_captions(said)).split("\n\n")
+    assert " ".join(paragraphs) == " ".join(said)
+    assert all(60 <= len(p.split()) <= 130 for p in paragraphs[:-1])
+
+
+def test_every_line_knows_when_it_was_said():
+    spoken = transcripts._spoken_lines(rolling_captions(FACTS))
+    assert spoken == [(n * 3.0, fact) for n, fact in enumerate(FACTS)]
 
 
 # ── yt-dlp calls ─────────────────────────────────────────────────────────────
@@ -117,6 +192,12 @@ def test_a_video_is_saved_with_its_details(collect):
     assert "https://www.youtube.com/watch?v=abc" in text
     assert "2026-01-02" in text
     assert FACTS[-1] in text
+
+
+def test_the_moments_are_saved_too(collect):
+    out = collect(FakeYtDlp(None, rolling_captions(FACTS)))
+    saved = json.loads((out / "compressor_basics.captions.json").read_text(encoding="utf-8"))
+    assert saved["lines"][7] == [21.0, FACTS[7]]
 
 
 @fault(9, "fix/collectors")

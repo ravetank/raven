@@ -372,8 +372,13 @@ uv run python yt_fetch_transcripts.py --metadata ableton_metadata.json --titles 
 uv run python yt_fetch_transcripts.py --metadata ableton_metadata.json --titles ableton_curated.txt --out data/raw/ableton_yt --no-auto-subs
 ```
 
-**VTT cleaning:** Automatically deduplicates overlapping auto-generated captions
-(YouTube progressively updates each caption line, creating heavy repetition).
+**Caption cleaning:** Automatic captions show every line about three times as they
+roll up the screen. Each spoken line is kept once, and words that really were said
+twice are kept twice. The moment of each line is saved in `<title>.captions.json`.
+
+> **Videos collected before December 2026 are missing text.** The old cleaner threw
+> away most lines of automatic captions. Collect those videos again without
+> `--resume`, then ingest the folder as usual.
 
 **Standard flow for any YouTube channel:**
 ```bash
