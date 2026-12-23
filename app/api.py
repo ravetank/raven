@@ -140,14 +140,16 @@ class ChatCompletionRequest(BaseModel):
 def _read_conversation(messages: list[ChatMessage]) -> tuple[str, list[dict], str]:
     """Split a chat into the question, the turns before it and the app's system prompt."""
     system = "\n\n".join(m.text() for m in messages if m.role in ("system", "developer") and m.text().strip())
-    turns = [
+    asked = [i for i, m in enumerate(messages) if m.role == "user"]
+    # Judge the last message as it was sent. Skipping a picture without words
+    # would answer the question before it a second time.
+    if not asked or not messages[asked[-1]].text().strip():
+        raise HTTPException(status_code=400, detail="There is no question in this message. Raven reads text only.")
+    history = [
         {"role": m.role, "content": m.text()}
-        for m in messages if m.role in ("user", "assistant") and m.text().strip()
+        for m in messages[:asked[-1]] if m.role in ("user", "assistant") and m.text().strip()
     ]
-    asked = [i for i, turn in enumerate(turns) if turn["role"] == "user"]
-    if not asked:
-        raise HTTPException(status_code=400, detail="There is no question in this request. Raven reads text only.")
-    return turns[asked[-1]]["content"], turns[:asked[-1]], system
+    return messages[asked[-1]].text(), history, system
 
 
 # ── SSE helpers ────────────────────────────────────────────────────────────────

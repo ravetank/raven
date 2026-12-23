@@ -208,7 +208,13 @@ class HybridRetriever:
         candidate_texts = [id_to_text.get(cid, "") for cid in candidate_ids]
 
         if rerank:
-            rerank_scores = _rerank_cross_encoder(full_query, candidate_texts)
+            rerank_scores = _rerank_cross_encoder(query, candidate_texts)
+            if earlier:
+                # Score with and without the earlier questions and keep the
+                # better one. A follow-up needs them, and a change of subject
+                # must not be judged by them.
+                with_earlier = _rerank_cross_encoder(full_query, candidate_texts)
+                rerank_scores = [max(pair) for pair in zip(rerank_scores, with_earlier, strict=True)]
             scored = list(zip(candidate_ids, rerank_scores, strict=True))
             scored.sort(key=lambda x: x[1], reverse=True)
             final = scored[:top_n_rerank]

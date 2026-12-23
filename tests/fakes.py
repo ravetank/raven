@@ -35,17 +35,19 @@ def embed(text: str) -> list[float]:
 
 
 class FakeCrossEncoder:
-    """Scores a passage by how many of the question's words it holds."""
+    """Scores a passage by the share of the question's words it holds."""
 
     def __init__(self) -> None:
         self.seen: list[list[str]] = []
+        self.questions: list[str] = []
 
     def predict(self, pairs):
         import numpy as np
 
         self.seen.append([passage for _, passage in pairs])
+        self.questions += [question for question, _ in pairs]
         return np.array(
-            [float(len(set(words(q)) & set(words(p)))) for q, p in pairs]
+            [10 * len(set(words(q)) & set(words(p))) / (len(set(words(q))) or 1) - 5 for q, p in pairs]
         )
 
 

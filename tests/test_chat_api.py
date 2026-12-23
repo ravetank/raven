@@ -166,6 +166,37 @@ def test_a_changed_subject_is_still_found(filled):
     assert "silent part" in filled.model.last_text
 
 
+def test_a_changed_subject_is_not_crowded_out(filled):
+    """With the reranker on, and more passages on the old subject than fit."""
+    filled.add("manual", {
+        **{f"export{n}.md": f"# Exporting {n}\n\nExport the project as an MP3 file from the File menu, way {n}."
+           for n in range(12)},
+        "noise.md": "# Noise\n\nA noise profile comes from a silent part.",
+    })
+    turns = [
+        {"role": "user", "content": "how do I export the project as an MP3 file from the File menu"},
+        {"role": "assistant", "content": "Choose Export."},
+        {"role": "user", "content": "which way to export the project as an MP3 file is best"},
+        {"role": "assistant", "content": "The first."},
+        {"role": "user", "content": "where does a noise profile come from"},
+    ]
+    with filled.client() as client:
+        client.post("/v1/chat/completions", json={"model": "manual", "messages": turns, "top_n": 3})
+    assert "silent part" in filled.model.last_text
+
+
+def test_earlier_questions_leave_the_reranker_room_for_the_passage(filled):
+    with filled.client() as client:
+        client.post("/v1/chat/completions", json={"model": "risuai_docs", "messages": [
+            {"role": "user", "content": "lorebook " * 400},
+            {"role": "assistant", "content": "Yes."},
+            {"role": "user", "content": "lorebook " * 400},
+            {"role": "assistant", "content": "Yes."},
+            {"role": "user", "content": "and how many"},
+        ]})
+    assert max(len(question) for question in filled.reranker.questions) < 500
+
+
 def test_turns_alternate_as_strict_chat_templates_need(filled):
     with filled.client() as client:
         client.post("/v1/chat/completions", json={"model": "risuai_docs", "messages": [
@@ -208,6 +239,18 @@ def test_a_picture_alone_is_refused_in_plain_words(filled):
     response = filled.ask([{"type": "image_url", "image_url": {"url": "data:,"}}])
     assert response.status_code == 400
     assert "text only" in response.text
+
+
+def test_a_picture_alone_does_not_repeat_the_last_question(filled):
+    with filled.client() as client:
+        response = client.post("/v1/chat/completions", json={"model": "risuai_docs", "messages": [
+            {"role": "user", "content": "what activates a lorebook entry"},
+            {"role": "assistant", "content": "A trigger key."},
+            {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:,"}}]},
+        ]})
+    assert response.status_code == 400
+    assert "text only" in response.text
+    assert filled.model.requests == []
 
 
 # ── when something fails ─────────────────────────────────────────────────────

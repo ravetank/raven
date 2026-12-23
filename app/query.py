@@ -94,9 +94,12 @@ def _build_messages(system: str, history: list[dict], user: str) -> list[dict]:
     return [{"role": "system", "content": system}, *turns]
 
 
-def _earlier_questions(history: list[dict], count: int = 2) -> str:
-    """The last few questions, which tell a search what a follow-up is about."""
-    asked = [turn["content"][:500] for turn in history if turn["role"] == "user"]
+def _earlier_questions(history: list[dict], count: int = 2, longest: int = 200) -> str:
+    """
+    The last few questions, which tell a search what a follow-up is about.
+    Kept short, because the reranker reads them and the passage in 512 tokens.
+    """
+    asked = [turn["content"][:longest] for turn in history if turn["role"] == "user"]
     return "\n".join(asked[-count:])
 
 
