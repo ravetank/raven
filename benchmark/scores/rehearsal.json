@@ -1,0 +1,2313 @@
+{
+ "made": "2026-12-23T23:28:36+00:00",
+ "commit": "a233d5c",
+ "code": "8c56724b36f1",
+ "documents": "793317f78293",
+ "rehearsal": [
+  "the small embedder that comes with Chroma stood in for Raven's own",
+  "the reranker was off",
+  "pages that are only a picture were left out"
+ ],
+ "answers": false,
+ "changed_settings": {},
+ "settings": {
+  "CHUNK_OVERLAP": 150,
+  "CHUNK_SIZE": 1000,
+  "DENSE_TOP_K": 20,
+  "EMBED_DIM": 1024,
+  "EMBED_MODEL": "qwen3-embedding:0.6b",
+  "HISTORY_MAX_TOKENS": 4000,
+  "MAX_NEW_TOKENS": 4096,
+  "RERANKER_MAX_LENGTH": 512,
+  "RERANKER_MODEL": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "RERANKER_VIA_OLLAMA": false,
+  "RERANK_TOP_N": 10,
+  "SPARSE_TOP_K": 20,
+  "SYSTEM_PROMPT": "You are an expert technical assistant with deep knowledge of the ingested documentation corpus.\n\nAnswer questions based on the provided context excerpts. When answering:\n- Be thorough and complete. Never truncate a response mid-sentence or mid-block.\n- If producing code, modules, or structured output, output them in full.\n- Cite the source section when relevant (e.g. \"per the Architecture page...\").\n- If the context does not contain enough information to answer fully, say so explicitly and indicate what additional documentation would be needed.\n- Do not hallucinate. If you do not know, say so.",
+  "TEMPERATURE": 0.2
+ },
+ "model": "",
+ "passages": {
+  "backups": 689,
+  "everything": 2364,
+  "household": 140,
+  "music-library": 889,
+  "papers": 163,
+  "radio": 176,
+  "science-kit": 54,
+  "synths": 142,
+  "videos": 14,
+  "workshop": 97
+ },
+ "search_ms": {
+  "middle": 48,
+  "slowest_5_percent": 59
+ },
+ "results": {
+  "backups-01": {
+   "mark": "592a9bc6d41b",
+   "picked": [
+    null,
+    null
+   ],
+   "together": [
+    null,
+    null
+   ]
+  },
+  "backups-02": {
+   "mark": "d85087755e97",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "backups-03": {
+   "mark": "e9e5ce1bb029",
+   "picked": [
+    3
+   ],
+   "together": [
+    2
+   ]
+  },
+  "backups-04": {
+   "mark": "b8ec0ac354f2",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "backups-05": {
+   "mark": "e24ca3452bce",
+   "picked": [
+    3
+   ],
+   "together": [
+    3
+   ]
+  },
+  "backups-06": {
+   "mark": "0b201f9af6b9",
+   "picked": [
+    5,
+    5
+   ],
+   "together": [
+    6,
+    6
+   ]
+  },
+  "backups-07": {
+   "mark": "cf07a7b2356f",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "backups-08": {
+   "mark": "c25df9976cde",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "backups-09": {
+   "mark": "9a59962fe0c4",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "backups-10": {
+   "mark": "83fe5c72b462",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "backups-11": {
+   "mark": "4de0dd78f831",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "backups-12": {
+   "mark": "3e5af0939506",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "backups-13": {
+   "mark": "bf84a6c4808c",
+   "picked": [
+    1,
+    1
+   ],
+   "together": [
+    1,
+    1
+   ]
+  },
+  "backups-14": {
+   "mark": "5ebc02eff532",
+   "picked": [
+    2
+   ],
+   "together": [
+    1
+   ]
+  },
+  "backups-15": {
+   "mark": "b12dd54394fa",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "backups-16": {
+   "mark": "b0f0ae59fe41",
+   "picked": [
+    6,
+    6
+   ],
+   "together": [
+    5,
+    5
+   ]
+  },
+  "backups-17": {
+   "mark": "cadc32d06905",
+   "picked": [
+    3
+   ],
+   "together": [
+    8
+   ]
+  },
+  "backups-18": {
+   "mark": "ee982badaf3e",
+   "picked": [
+    3
+   ],
+   "together": [
+    3
+   ]
+  },
+  "backups-19": {
+   "mark": "ef9a499e713b",
+   "picked": [
+    5
+   ],
+   "together": [
+    4
+   ]
+  },
+  "backups-20": {
+   "mark": "5e5bb1616d0a",
+   "picked": [
+    5
+   ],
+   "together": [
+    5
+   ]
+  },
+  "backups-21": {
+   "mark": "6be9124db2d7",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "backups-27": {
+   "mark": "dfc13635f868",
+   "picked": [
+    1,
+    1
+   ],
+   "together": [
+    1,
+    1
+   ]
+  },
+  "backups-28": {
+   "mark": "393178fbbe6d",
+   "picked": [
+    null,
+    3
+   ],
+   "together": [
+    null,
+    3
+   ],
+   "doubts": [
+    "usage/prune.html.md: ## Examples[¶](#examples \"Link to this heading\") Be careful, prune is a potentially dangerous command, it will remove ba",
+    "usage/notes.html.md: ### Drawbacks[¶](#drawbacks \"Link to this heading\") As data is only appended, and nothing removed, commands like `prune`"
+   ]
+  },
+  "backups-22": {
+   "mark": "56f625932b3c",
+   "picked": [],
+   "together": []
+  },
+  "backups-23": {
+   "mark": "04aa66c275c5",
+   "picked": [],
+   "together": []
+  },
+  "backups-24": {
+   "mark": "75e543115ab0",
+   "picked": [],
+   "together": []
+  },
+  "backups-25": {
+   "mark": "209218dd9878",
+   "picked": [],
+   "together": []
+  },
+  "backups-26": {
+   "mark": "f1bac663973f",
+   "picked": [],
+   "together": []
+  },
+  "household-01": {
+   "mark": "e65860cf06db",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "household-02": {
+   "mark": "3e1fade2eaf8",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "household-03": {
+   "mark": "efed0c52c7aa",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "household-04": {
+   "mark": "d707fe4b2743",
+   "picked": [
+    2
+   ],
+   "together": [
+    3
+   ]
+  },
+  "household-05": {
+   "mark": "0213b30d8871",
+   "picked": [
+    null,
+    2
+   ],
+   "together": [
+    null,
+    1
+   ],
+   "doubts": [
+    "family-notes.md: ## 19 October 2025 Boiler lost pressure again: 0.9 bar on Sunday. Topped up to 1.5. If it drops again within two weeks w"
+   ]
+  },
+  "household-06": {
+   "mark": "d53ee273055e",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "household-07": {
+   "mark": "b75f35f20cab",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "household-08": {
+   "mark": "3a2082c3ae7e",
+   "picked": [
+    5
+   ],
+   "together": [
+    2
+   ]
+  },
+  "household-09": {
+   "mark": "20b7d8bc0b4f",
+   "picked": [
+    9
+   ],
+   "together": [
+    5
+   ]
+  },
+  "household-10": {
+   "mark": "cdf7b82d2d7e",
+   "picked": [
+    2
+   ],
+   "together": [
+    3
+   ]
+  },
+  "household-11": {
+   "mark": "da4d6bfe5b87",
+   "picked": [
+    1
+   ],
+   "together": [
+    3
+   ]
+  },
+  "household-12": {
+   "mark": "fee07f099706",
+   "picked": [
+    2,
+    6
+   ],
+   "together": [
+    2,
+    3
+   ]
+  },
+  "household-13": {
+   "mark": "0891b84fc529",
+   "picked": [
+    4
+   ],
+   "together": [
+    3
+   ]
+  },
+  "household-14": {
+   "mark": "1ad9c7912eb4",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "household-15": {
+   "mark": "973f9e67e5a5",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "household-16": {
+   "mark": "5a210d1ec362",
+   "picked": [
+    1,
+    2
+   ],
+   "together": [
+    1,
+    9
+   ]
+  },
+  "household-17": {
+   "mark": "c99383f9c8b0",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "household-18": {
+   "mark": "5ad27acf9543",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "household-19": {
+   "mark": "4c0d557d8440",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "household-20": {
+   "mark": "fceb78aba9c7",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "household-21": {
+   "mark": "5eca72f79543",
+   "picked": [
+    6,
+    7,
+    null,
+    3
+   ],
+   "together": [
+    5,
+    4,
+    null,
+    6
+   ]
+  },
+  "household-22": {
+   "mark": "73598c69f9c8",
+   "picked": [
+    1,
+    3
+   ],
+   "together": [
+    1,
+    3
+   ]
+  },
+  "household-23": {
+   "mark": "4f96c582e530",
+   "picked": [
+    null,
+    8
+   ],
+   "together": [
+    null,
+    5
+   ]
+  },
+  "household-24": {
+   "mark": "84a401b8b9ee",
+   "picked": [
+    9,
+    1
+   ],
+   "together": [
+    6,
+    1
+   ]
+  },
+  "household-25": {
+   "mark": "c5a0267a4e6c",
+   "picked": [
+    3,
+    2
+   ],
+   "together": [
+    2,
+    1
+   ]
+  },
+  "household-26": {
+   "mark": "457d9b4b87a1",
+   "picked": [],
+   "together": []
+  },
+  "household-27": {
+   "mark": "43f793bdba91",
+   "picked": [],
+   "together": []
+  },
+  "household-28": {
+   "mark": "b7095020c1bb",
+   "picked": [],
+   "together": []
+  },
+  "household-29": {
+   "mark": "517fd6e41d5e",
+   "picked": [],
+   "together": []
+  },
+  "household-30": {
+   "mark": "a51315590054",
+   "picked": [],
+   "together": []
+  },
+  "household-31": {
+   "mark": "509150dc0be6",
+   "picked": [],
+   "together": []
+  },
+  "music-01": {
+   "mark": "b9bdfdde15c4",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "music-02": {
+   "mark": "581373ea3689",
+   "picked": [
+    null
+   ],
+   "together": [
+    null
+   ],
+   "doubts": [
+    "plugins/ipfs.html.md: ### Adding[¶](#adding \"Link to this heading\") To add albums to ipfs, making them shareable, use the `-a` or `--add` flag",
+    "faq.html.md: ### […find all the albums I imported “as-is”?](#id3)[¶](#find-all-the-albums-i-imported-as-is \"Link to this heading\") En",
+    "reference/query.html.md: ## Specific Fields[¶](#specific-fields \"Link to this heading\") Sometimes, a broad keyword match isn’t enough. Beets supp"
+   ]
+  },
+  "music-03": {
+   "mark": "543a9ee5ed3a",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "music-04": {
+   "mark": "d9f18283c146",
+   "picked": [
+    1
+   ],
+   "together": [
+    5
+   ]
+  },
+  "music-05": {
+   "mark": "bf1f681f32d8",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "music-06": {
+   "mark": "89016413d3e5",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "music-07": {
+   "mark": "2bd56fcb1065",
+   "picked": [
+    2
+   ],
+   "together": [
+    5
+   ]
+  },
+  "music-08": {
+   "mark": "62c461e24948",
+   "picked": [
+    4
+   ],
+   "together": [
+    4
+   ]
+  },
+  "music-09": {
+   "mark": "99f8bca550de",
+   "picked": [
+    3,
+    2
+   ],
+   "together": [
+    4,
+    2
+   ]
+  },
+  "music-10": {
+   "mark": "b13e7686b31d",
+   "picked": [
+    1
+   ],
+   "together": [
+    4
+   ]
+  },
+  "music-11": {
+   "mark": "e8555380c5d4",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "music-12": {
+   "mark": "86041e345273",
+   "picked": [
+    2,
+    2
+   ],
+   "together": [
+    1,
+    1
+   ]
+  },
+  "music-13": {
+   "mark": "945b4163742f",
+   "picked": [
+    3
+   ],
+   "together": [
+    2
+   ]
+  },
+  "music-14": {
+   "mark": "db69db9b6e3d",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "music-15": {
+   "mark": "da2eef0f7ebf",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "music-16": {
+   "mark": "d4eaa0072089",
+   "picked": [
+    3
+   ],
+   "together": [
+    3
+   ]
+  },
+  "music-17": {
+   "mark": "bd1446b28d11",
+   "picked": [
+    5
+   ],
+   "together": [
+    7
+   ]
+  },
+  "music-18": {
+   "mark": "344f13034597",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "music-19": {
+   "mark": "ed8eeca13475",
+   "picked": [
+    2
+   ],
+   "together": [
+    8
+   ]
+  },
+  "music-20": {
+   "mark": "f44f11e1d901",
+   "picked": [
+    2
+   ],
+   "together": [
+    1
+   ]
+  },
+  "music-21": {
+   "mark": "96b8407e45c0",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "music-27": {
+   "mark": "f7d336e46c15",
+   "picked": [
+    4,
+    1
+   ],
+   "together": [
+    4,
+    1
+   ]
+  },
+  "music-28": {
+   "mark": "93aedec01110",
+   "picked": [
+    3,
+    3
+   ],
+   "together": [
+    1,
+    1
+   ]
+  },
+  "music-22": {
+   "mark": "4ab424be3f1b",
+   "picked": [],
+   "together": []
+  },
+  "music-23": {
+   "mark": "06bae002b16a",
+   "picked": [],
+   "together": []
+  },
+  "music-24": {
+   "mark": "d291e92d6ed5",
+   "picked": [],
+   "together": []
+  },
+  "music-25": {
+   "mark": "65a769e5f212",
+   "picked": [],
+   "together": []
+  },
+  "music-26": {
+   "mark": "6e32f82a76c7",
+   "picked": [],
+   "together": []
+  },
+  "papers-01": {
+   "mark": "2bbd4b35fcaa",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "papers-02": {
+   "mark": "6d93e913e836",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "papers-03": {
+   "mark": "2111b62298bb",
+   "picked": [
+    null,
+    1
+   ],
+   "together": [
+    7,
+    1
+   ]
+  },
+  "papers-04": {
+   "mark": "25e9560b391b",
+   "picked": [
+    4
+   ],
+   "together": [
+    null
+   ]
+  },
+  "papers-05": {
+   "mark": "7f87909b2a18",
+   "picked": [
+    1
+   ],
+   "together": [
+    7
+   ]
+  },
+  "papers-06": {
+   "mark": "86f80e4933de",
+   "picked": [
+    1
+   ],
+   "together": [
+    null
+   ]
+  },
+  "papers-07": {
+   "mark": "45bdd67531b4",
+   "picked": [
+    1
+   ],
+   "together": [
+    6
+   ]
+  },
+  "papers-08": {
+   "mark": "673dda8ddf61",
+   "picked": [
+    4
+   ],
+   "together": [
+    null
+   ]
+  },
+  "papers-09": {
+   "mark": "050a1bb711e0",
+   "picked": [
+    3
+   ],
+   "together": [
+    2
+   ]
+  },
+  "papers-10": {
+   "mark": "de4294163fbc",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "papers-11": {
+   "mark": "b74444eb740d",
+   "picked": [
+    null,
+    4,
+    null
+   ],
+   "together": [
+    null,
+    5,
+    10
+   ]
+  },
+  "papers-12": {
+   "mark": "06a3b25dcaf7",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "papers-13": {
+   "mark": "a43aa0b7e9ed",
+   "picked": [
+    1
+   ],
+   "together": [
+    2
+   ]
+  },
+  "papers-14": {
+   "mark": "42fbf121ddef",
+   "picked": [
+    null
+   ],
+   "together": [
+    null
+   ],
+   "doubts": [
+    "traja.md: ### Recurrent Neural Networks In recent years, deep learning has transformed the field of machine learning. For example,",
+    "traja.md: It performs nonlinear optimisation with a Stochastic Gradient Descent-like algorithm. The `Trainer` class by default imp"
+   ]
+  },
+  "papers-15": {
+   "mark": "78fb20e82bff",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "papers-16": {
+   "mark": "60cbd4030383",
+   "picked": [
+    null
+   ],
+   "together": [
+    null
+   ],
+   "doubts": [
+    "pysindy-2.md: In order for this strategy to be successful, a reasonably accurate approximation of $\\mathbf{f}(\\mathbf{q})$ should exis"
+   ]
+  },
+  "papers-17": {
+   "mark": "d5120aad3e76",
+   "picked": [
+    null
+   ],
+   "together": [
+    null
+   ]
+  },
+  "papers-18": {
+   "mark": "9af6c00b62a0",
+   "picked": [
+    3
+   ],
+   "together": [
+    1
+   ]
+  },
+  "papers-19": {
+   "mark": "a048e0552044",
+   "picked": [
+    1
+   ],
+   "together": [
+    3
+   ]
+  },
+  "papers-20": {
+   "mark": "271a94c02ae7",
+   "picked": [
+    1
+   ],
+   "together": [
+    5
+   ]
+  },
+  "papers-25": {
+   "mark": "7d91d87dbfae",
+   "picked": [
+    null,
+    2
+   ],
+   "together": [
+    null,
+    2
+   ]
+  },
+  "papers-26": {
+   "mark": "9e219b4ec272",
+   "picked": [
+    null,
+    null
+   ],
+   "together": [
+    4,
+    null
+   ]
+  },
+  "papers-21": {
+   "mark": "6b41e91a1013",
+   "picked": [],
+   "together": []
+  },
+  "papers-22": {
+   "mark": "9a2e0500ed09",
+   "picked": [],
+   "together": []
+  },
+  "papers-23": {
+   "mark": "385dfe5f335a",
+   "picked": [],
+   "together": []
+  },
+  "papers-24": {
+   "mark": "6588efa10c6b",
+   "picked": [],
+   "together": []
+  },
+  "radio-01": {
+   "mark": "4c70fe16603b",
+   "picked": [
+    null
+   ],
+   "together": [
+    9
+   ]
+  },
+  "radio-02": {
+   "mark": "978679f0e3f2",
+   "picked": [
+    1
+   ],
+   "together": [
+    2
+   ]
+  },
+  "radio-03": {
+   "mark": "08a158336fc1",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "radio-04": {
+   "mark": "8c753c7c4abc",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-05": {
+   "mark": "0a404ac93b83",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-06": {
+   "mark": "6ebccdcc6db4",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-07": {
+   "mark": "46095ce81725",
+   "picked": [
+    8
+   ],
+   "together": [
+    7
+   ]
+  },
+  "radio-08": {
+   "mark": "5c8a396a99d3",
+   "picked": [
+    2,
+    null
+   ],
+   "together": [
+    8,
+    null
+   ]
+  },
+  "radio-09": {
+   "mark": "589a76e3190a",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-10": {
+   "mark": "a7c622c4e3d2",
+   "picked": [
+    5
+   ],
+   "together": [
+    7
+   ]
+  },
+  "radio-11": {
+   "mark": "767c4722259f",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-12": {
+   "mark": "0db6aa9afd4f",
+   "picked": [
+    7
+   ],
+   "together": [
+    9
+   ]
+  },
+  "radio-13": {
+   "mark": "7b32fed3ca39",
+   "picked": [
+    2
+   ],
+   "together": [
+    null
+   ]
+  },
+  "radio-14": {
+   "mark": "85ef49394381",
+   "picked": [
+    9,
+    9
+   ],
+   "together": [
+    9,
+    9
+   ]
+  },
+  "radio-15": {
+   "mark": "963d61d532f5",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-16": {
+   "mark": "c44bb8480089",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-17": {
+   "mark": "6fc03b8395ad",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-18": {
+   "mark": "0f83800fd6d1",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-19": {
+   "mark": "9c4d43c70562",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "radio-20": {
+   "mark": "c28176edd4fe",
+   "picked": [
+    4,
+    7
+   ],
+   "together": [
+    null,
+    3
+   ]
+  },
+  "radio-21": {
+   "mark": "e53ffdbb9f3d",
+   "picked": [],
+   "together": []
+  },
+  "radio-22": {
+   "mark": "f3023f6585be",
+   "picked": [],
+   "together": []
+  },
+  "radio-23": {
+   "mark": "f903a9c9e983",
+   "picked": [],
+   "together": []
+  },
+  "radio-24": {
+   "mark": "9b9d91b81ef4",
+   "picked": [],
+   "together": []
+  },
+  "science-01": {
+   "mark": "589b8a3f0968",
+   "picked": [
+    null
+   ],
+   "together": [
+    null
+   ],
+   "doubts": [
+    "eyes17.txt: Verify that the output is the sum of inputs The output is given by Vout = R1 Rf V1 + R2 Rf V2 + ... 3.10.3 Discussion Th",
+    "eyes17.txt: A wide range of sensors to measure tem- perature, pressure, velocity, acceleration, magnetic ﬁeld etc. are available in ",
+    "eyes17.txt: # 8 volt maximum 9.21 select_range(channel, range) The input range of A1 and A2 can be set from ±0.5V to ±16V fullscale,"
+   ]
+  },
+  "science-02": {
+   "mark": "d6c960d7162f",
+   "picked": [
+    null
+   ],
+   "together": [
+    null
+   ],
+   "doubts": [
+    "eyes17.txt: Exceeding these limits may result in damage to the equipment. To measure higher voltages, scale them down using resistiv",
+    "eyes17.txt: The frequency can be set from the GUI from 1Hz to 5kHz, but it can be programmed to generate 0.1Hz to 1MHz. SQ1 has a 10",
+    "eyes17.txt: This results in larger ripple and not suitable for higher current. A fullwave rectiﬁer solves this by providing output f",
+    "eyes17.txt: When SQR is selected, the output shifts to SQ2. There is also a menu to select the amplitude of WG output. The allowed v"
+   ]
+  },
+  "science-03": {
+   "mark": "002f9cf24b0c",
+   "picked": [
+    3
+   ],
+   "together": [
+    3
+   ]
+  },
+  "science-04": {
+   "mark": "81993ee909b2",
+   "picked": [
+    3
+   ],
+   "together": [
+    1
+   ]
+  },
+  "science-05": {
+   "mark": "002f5fa8a70e",
+   "picked": [
+    3
+   ],
+   "together": [
+    9
+   ]
+  },
+  "science-06": {
+   "mark": "1996e2e21e48",
+   "picked": [
+    2
+   ],
+   "together": [
+    1
+   ]
+  },
+  "science-07": {
+   "mark": "a7a5dbf8d8db",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "science-08": {
+   "mark": "364913a14f81",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "science-09": {
+   "mark": "b077ad6a413e",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "science-10": {
+   "mark": "5d8ef4b08c22",
+   "picked": [
+    1
+   ],
+   "together": [
+    3
+   ]
+  },
+  "science-11": {
+   "mark": "4205366d47c0",
+   "picked": [
+    5
+   ],
+   "together": [
+    2
+   ]
+  },
+  "science-12": {
+   "mark": "d71169a95e81",
+   "picked": [
+    1
+   ],
+   "together": [
+    3
+   ]
+  },
+  "science-13": {
+   "mark": "ca9b6e2aaf36",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "science-14": {
+   "mark": "7ed4ee46705a",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "science-15": {
+   "mark": "40cee7f96b6c",
+   "picked": [
+    3
+   ],
+   "together": [
+    2
+   ]
+  },
+  "science-16": {
+   "mark": "57e695f7912e",
+   "picked": [
+    2,
+    2
+   ],
+   "together": [
+    2,
+    2
+   ]
+  },
+  "science-17": {
+   "mark": "b461d5b3ff80",
+   "picked": [],
+   "together": []
+  },
+  "science-18": {
+   "mark": "5df2d2f97b87",
+   "picked": [],
+   "together": []
+  },
+  "science-19": {
+   "mark": "88a51de0ccb6",
+   "picked": [],
+   "together": []
+  },
+  "science-20": {
+   "mark": "58ea1610befc",
+   "picked": [],
+   "together": []
+  },
+  "synths-01": {
+   "mark": "60adbf0a17b5",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-02": {
+   "mark": "8f183fa76794",
+   "picked": [
+    4
+   ],
+   "together": [
+    3
+   ]
+  },
+  "synths-03": {
+   "mark": "6f060718d536",
+   "picked": [
+    3
+   ],
+   "together": [
+    2
+   ]
+  },
+  "synths-04": {
+   "mark": "b8fa68f6ef73",
+   "picked": [
+    3
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-05": {
+   "mark": "c64fab08f9b1",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-06": {
+   "mark": "48d09abbd055",
+   "picked": [
+    null
+   ],
+   "together": [
+    null
+   ]
+  },
+  "synths-07": {
+   "mark": "b7498a3d5cac",
+   "picked": [
+    4
+   ],
+   "together": [
+    6
+   ]
+  },
+  "synths-08": {
+   "mark": "141f39f2bf53",
+   "picked": [
+    2
+   ],
+   "together": [
+    4
+   ]
+  },
+  "synths-09": {
+   "mark": "d78413f31104",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-10": {
+   "mark": "047bc1cdc873",
+   "picked": [
+    5
+   ],
+   "together": [
+    5
+   ]
+  },
+  "synths-11": {
+   "mark": "d59821b715c1",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-12": {
+   "mark": "d2474f9d2283",
+   "picked": [
+    1,
+    1
+   ],
+   "together": [
+    1,
+    1
+   ]
+  },
+  "synths-13": {
+   "mark": "31caec86cec8",
+   "picked": [
+    1,
+    2
+   ],
+   "together": [
+    1,
+    1
+   ]
+  },
+  "synths-14": {
+   "mark": "55bb451a26ea",
+   "picked": [
+    1,
+    1
+   ],
+   "together": [
+    1,
+    1
+   ]
+  },
+  "synths-15": {
+   "mark": "d9f69af0d950",
+   "picked": [
+    1,
+    4,
+    3
+   ],
+   "together": [
+    2,
+    4,
+    3
+   ]
+  },
+  "synths-16": {
+   "mark": "6fcbf601c58e",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-17": {
+   "mark": "37b1f662ed03",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "synths-18": {
+   "mark": "65177f5bd0d7",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-19": {
+   "mark": "26477619cebd",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-20": {
+   "mark": "c7f345013f4d",
+   "picked": [
+    2
+   ],
+   "together": [
+    3
+   ]
+  },
+  "synths-21": {
+   "mark": "9fa0dfc72c27",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-22": {
+   "mark": "aeabd937cf46",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "synths-23": {
+   "mark": "0d0c8133da98",
+   "picked": [
+    6,
+    7,
+    4
+   ],
+   "together": [
+    4,
+    6,
+    1
+   ]
+  },
+  "synths-24": {
+   "mark": "a41d587d7aaa",
+   "picked": [
+    2,
+    3
+   ],
+   "together": [
+    4,
+    5
+   ]
+  },
+  "synths-25": {
+   "mark": "f38a872dc399",
+   "picked": [
+    1,
+    5
+   ],
+   "together": [
+    1,
+    4
+   ]
+  },
+  "synths-26": {
+   "mark": "bc2ae7e703da",
+   "picked": [
+    7,
+    null
+   ],
+   "together": [
+    4,
+    null
+   ]
+  },
+  "synths-27": {
+   "mark": "3dba5d756c23",
+   "picked": [
+    2,
+    1
+   ],
+   "together": [
+    2,
+    1
+   ]
+  },
+  "synths-28": {
+   "mark": "3554c621269a",
+   "picked": [],
+   "together": []
+  },
+  "synths-29": {
+   "mark": "ebeab0385c69",
+   "picked": [],
+   "together": []
+  },
+  "synths-30": {
+   "mark": "100261eac824",
+   "picked": [],
+   "together": []
+  },
+  "synths-31": {
+   "mark": "58560dba5c60",
+   "picked": [],
+   "together": []
+  },
+  "synths-32": {
+   "mark": "6ada80274502",
+   "picked": [],
+   "together": []
+  },
+  "synths-33": {
+   "mark": "0ae655fca565",
+   "picked": [],
+   "together": []
+  },
+  "videos-01": {
+   "mark": "a7d8523f5e65",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "videos-02": {
+   "mark": "b3b3aab1bd0f",
+   "picked": [
+    2
+   ],
+   "together": [
+    3
+   ]
+  },
+  "videos-03": {
+   "mark": "4ec95467b81b",
+   "picked": [
+    1
+   ],
+   "together": [
+    4
+   ]
+  },
+  "videos-04": {
+   "mark": "6130cc101018",
+   "picked": [
+    1
+   ],
+   "together": [
+    8
+   ]
+  },
+  "videos-05": {
+   "mark": "a82d034069c7",
+   "picked": [
+    1
+   ],
+   "together": [
+    2
+   ]
+  },
+  "videos-06": {
+   "mark": "3ab662bb5f5a",
+   "picked": [
+    5
+   ],
+   "together": [
+    4
+   ]
+  },
+  "videos-07": {
+   "mark": "25e0e0feeeb7",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "videos-08": {
+   "mark": "b2c03b3205db",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "videos-09": {
+   "mark": "b417c1a8e153",
+   "picked": [
+    1,
+    2
+   ],
+   "together": [
+    1,
+    6
+   ]
+  },
+  "videos-10": {
+   "mark": "ddb46ebb82ce",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "videos-11": {
+   "mark": "d4c92420722d",
+   "picked": [
+    1
+   ],
+   "together": [
+    5
+   ]
+  },
+  "videos-12": {
+   "mark": "f73ef3c85517",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "videos-13": {
+   "mark": "9bb4cf12f3fd",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "videos-14": {
+   "mark": "611ac4aff344",
+   "picked": [
+    1,
+    2
+   ],
+   "together": [
+    3,
+    7
+   ]
+  },
+  "videos-15": {
+   "mark": "0d74bc359b01",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "videos-16": {
+   "mark": "ae43825c55da",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "videos-17": {
+   "mark": "33d9b49ce680",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "videos-18": {
+   "mark": "c3ac25ca3511",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "videos-19": {
+   "mark": "1390b078b1f9",
+   "picked": [
+    1
+   ],
+   "together": [
+    null
+   ]
+  },
+  "videos-20": {
+   "mark": "a46820e0f410",
+   "picked": [
+    2,
+    2
+   ],
+   "together": [
+    2,
+    2
+   ]
+  },
+  "videos-21": {
+   "mark": "c90b77a951f0",
+   "picked": [
+    1,
+    2
+   ],
+   "together": [
+    1,
+    2
+   ]
+  },
+  "videos-22": {
+   "mark": "a27ca90de323",
+   "picked": [
+    1,
+    1
+   ],
+   "together": [
+    1,
+    1
+   ]
+  },
+  "videos-23": {
+   "mark": "bbd76527b215",
+   "picked": [],
+   "together": []
+  },
+  "videos-24": {
+   "mark": "ecb0be725541",
+   "picked": [],
+   "together": []
+  },
+  "videos-25": {
+   "mark": "eccdb3266449",
+   "picked": [],
+   "together": []
+  },
+  "videos-26": {
+   "mark": "a32addb6c3ee",
+   "picked": [],
+   "together": []
+  },
+  "videos-27": {
+   "mark": "096414115563",
+   "picked": [],
+   "together": []
+  },
+  "workshop-01": {
+   "mark": "5f8145fc3362",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-02": {
+   "mark": "a417833b065a",
+   "picked": [
+    2
+   ],
+   "together": [
+    3
+   ]
+  },
+  "workshop-03": {
+   "mark": "4764654a9049",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-04": {
+   "mark": "4f9e323e19c1",
+   "picked": [
+    4
+   ],
+   "together": [
+    4
+   ]
+  },
+  "workshop-05": {
+   "mark": "e207f1d24399",
+   "picked": [
+    6,
+    4
+   ],
+   "together": [
+    6,
+    3
+   ]
+  },
+  "workshop-06": {
+   "mark": "afdcebde3d30",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-07": {
+   "mark": "770838ac39aa",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-08": {
+   "mark": "b29b7a574385",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-09": {
+   "mark": "080e22c8e723",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-10": {
+   "mark": "addd58d822d8",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-11": {
+   "mark": "e8f0ca3e11b8",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-12": {
+   "mark": "4820e9225661",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-13": {
+   "mark": "43037de12d9e",
+   "picked": [
+    2,
+    1
+   ],
+   "together": [
+    2,
+    1
+   ]
+  },
+  "workshop-14": {
+   "mark": "972db507b0e1",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-15": {
+   "mark": "5773d020046b",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-16": {
+   "mark": "39b34210ae7c",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-17": {
+   "mark": "d551deaf697e",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-18": {
+   "mark": "0e8f2ca907a6",
+   "picked": [
+    5
+   ],
+   "together": [
+    3
+   ]
+  },
+  "workshop-19": {
+   "mark": "8ddd39b8e435",
+   "picked": [
+    1,
+    4,
+    2
+   ],
+   "together": [
+    2,
+    1,
+    3
+   ]
+  },
+  "workshop-20": {
+   "mark": "b810caca19ec",
+   "picked": [
+    1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "workshop-21": {
+   "mark": "7982dfc0c430",
+   "picked": [
+    6,
+    8
+   ],
+   "together": [
+    3,
+    4
+   ]
+  },
+  "workshop-22": {
+   "mark": "76adb9951d59",
+   "picked": [
+    1,
+    3
+   ],
+   "together": [
+    1,
+    3
+   ]
+  },
+  "workshop-23": {
+   "mark": "ed31a1c1e0db",
+   "picked": [
+    4,
+    1
+   ],
+   "together": [
+    3,
+    1
+   ]
+  },
+  "workshop-24": {
+   "mark": "2981a86932a0",
+   "picked": [
+    1,
+    4
+   ],
+   "together": [
+    1,
+    4
+   ]
+  },
+  "workshop-25": {
+   "mark": "fbe98ecea96c",
+   "picked": [],
+   "together": []
+  },
+  "workshop-26": {
+   "mark": "7207ea9d42b7",
+   "picked": [],
+   "together": []
+  },
+  "workshop-27": {
+   "mark": "c27eeecf93a7",
+   "picked": [],
+   "together": []
+  },
+  "workshop-28": {
+   "mark": "5b0a99c14d59",
+   "picked": [],
+   "together": []
+  },
+  "workshop-29": {
+   "mark": "ca8a66d8819b",
+   "picked": [],
+   "together": []
+  },
+  "workshop-30": {
+   "mark": "ae905c9ff65c",
+   "picked": [],
+   "together": []
+  }
+ },
+ "scores": {
+  "top 10, in the right collection": {
+   "score": 90.6,
+   "low": 86.1,
+   "high": 94.6,
+   "questions": 202,
+   "more_is_better": true
+  },
+  "top 3, in the right collection": {
+   "score": 73.8,
+   "low": 67.8,
+   "high": 79.2,
+   "questions": 202,
+   "more_is_better": true
+  },
+  "top 1, in the right collection": {
+   "score": 46.0,
+   "low": 39.1,
+   "high": 53.0,
+   "questions": 202,
+   "more_is_better": true
+  },
+  "top 10, in everything at once": {
+   "score": 88.6,
+   "low": 84.2,
+   "high": 93.1,
+   "questions": 202,
+   "more_is_better": true
+  },
+  "top 3, in everything at once": {
+   "score": 67.3,
+   "low": 60.9,
+   "high": 73.8,
+   "questions": 202,
+   "more_is_better": true
+  },
+  "top 1, in everything at once": {
+   "score": 42.1,
+   "low": 35.6,
+   "high": 49.0,
+   "questions": 202,
+   "more_is_better": true
+  },
+  "top 10, in everything at once: gear manuals": {
+   "score": 88.9,
+   "low": 81.0,
+   "high": 95.2,
+   "questions": 63,
+   "more_is_better": true
+  },
+  "top 10, in everything at once: software documents": {
+   "score": 93.5,
+   "low": 84.8,
+   "high": 100.0,
+   "questions": 46,
+   "more_is_better": true
+  },
+  "top 10, in everything at once: research papers": {
+   "score": 59.1,
+   "low": 40.9,
+   "high": 77.3,
+   "questions": 22,
+   "more_is_better": true
+  },
+  "top 10, in everything at once: household and work paperwork": {
+   "score": 93.9,
+   "low": 85.7,
+   "high": 100.0,
+   "questions": 49,
+   "more_is_better": true
+  },
+  "top 10, in everything at once: video": {
+   "score": 95.5,
+   "low": 86.4,
+   "high": 100.0,
+   "questions": 22,
+   "more_is_better": true
+  },
+  "top 10, in everything at once: needs several passages": {
+   "score": 76.6,
+   "low": 63.8,
+   "high": 87.2,
+   "questions": 47,
+   "more_is_better": true
+  }
+ }
+}

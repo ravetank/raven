@@ -405,6 +405,7 @@ def bench(raven, prepared, tmp_path, monkeypatch):
             (read / name / file).parent.mkdir(parents=True, exist_ok=True)
             (read / name / file).write_text(text, encoding="utf-8")
     monkeypatch.setattr(materials, "READ", read)
+    monkeypatch.setattr(materials, "HOME", tmp_path)
     monkeypatch.setattr(raven.ingest, "RAW_DIR", read)
     monkeypatch.setattr(run, "set_up", lambda changes: {})
     monkeypatch.setattr(command, "LATEST", tmp_path / "latest.json")

@@ -195,8 +195,9 @@ def prepare(only: list[str] | None = None) -> dict[str, int]:
     return counts
 
 
-def documents(root: Path = READ) -> dict[str, dict[str, str]]:
+def documents(root: Path | None = None) -> dict[str, dict[str, str]]:
     """The text of every prepared document, by collection and then by file name."""
+    root = root or READ
     if not root.is_dir():
         return {}
     return {
@@ -208,7 +209,7 @@ def documents(root: Path = READ) -> dict[str, dict[str, str]]:
     }
 
 
-def mark_of_documents(root: Path = READ) -> str:
+def mark_of_documents(root: Path | None = None) -> str:
     """Changes when any document does, or the way it is read."""
     digest = hashlib.sha256()
     for collection, files in documents(root).items():
