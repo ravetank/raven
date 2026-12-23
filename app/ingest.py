@@ -31,6 +31,7 @@ from llama_index.vector_stores.chroma import ChromaVectorStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
+    ALLOWED_FOLDERS,
     CHUNK_OVERLAP,
     CHUNK_SIZE,
     DATA_DIR,
@@ -71,8 +72,37 @@ def collection_for(corpus: str) -> str:
 
 # ── reading files ──────────────────────────────────────────────────────────────
 
+def source_folder(name: str) -> Path:
+    """
+    The folder under data/raw with this name. The name is looked up in the list
+    of folders, never made into a path, so "../elsewhere" is just a name that
+    doesn't exist.
+    """
+    folders = {folder.name: folder for folder in RAW_DIR.iterdir() if folder.is_dir()} if RAW_DIR.exists() else {}
+    if name not in folders:
+        known = f" Folders: {', '.join(sorted(folders))}." if folders else ""
+        raise RavenError(f"There is no folder named '{name}' under data/raw.{known}", 404, "corpus_not_found")
+    return folders[name]
+
+
+def is_allowed(path: Path) -> bool:
+    """Whether a path really is in data/raw or an allowed folder, once links are followed."""
+    real = path.resolve()
+    return any(real.is_relative_to(Path(folder).resolve()) for folder in (RAW_DIR, *ALLOWED_FOLDERS))
+
+
 def find_files(corpus_dir: Path) -> list[Path]:
-    return sorted([*corpus_dir.glob("*.md"), *corpus_dir.glob("*.txt")])
+    """
+    The documents in a folder. A downloaded folder can hold links to private
+    files elsewhere on the computer, so those are left out.
+    """
+    files = []
+    for path in sorted([*corpus_dir.glob("*.md"), *corpus_dir.glob("*.txt")]):
+        if is_allowed(path) and is_allowed(_sidecar(path)):
+            files.append(path)
+        else:
+            print(f"  ! {path.name} was skipped, because it is a link to somewhere outside data/raw")
+    return files
 
 
 def _sidecar(path: Path) -> Path:
@@ -293,6 +323,11 @@ def ingest_corpus(
     the old one's place once it is complete. Passages that came from other
     folders are carried over.
     """
+    if not is_allowed(corpus_dir):
+        raise RavenError(
+            f"The folder '{corpus_dir.name}' is outside data/raw. To use it, "
+            "add the place it leads to to ALLOWED_FOLDERS in config/settings.py.", 403, "folder_not_allowed",
+        )
     lock = FileLock(DATA_DIR / "ingest.lock")
     try:
         with lock.acquire(timeout=0):
@@ -354,9 +389,9 @@ def main():
     args = parser.parse_args()
 
     if args.corpus:
-        corpus_dirs = [RAW_DIR / args.corpus]
+        corpus_dirs = [source_folder(args.corpus)]
     else:
-        corpus_dirs = sorted(d for d in RAW_DIR.iterdir() if d.is_dir())
+        corpus_dirs = sorted(d for d in RAW_DIR.glob("*") if d.is_dir())
 
     if not corpus_dirs:
         print(f"No corpus directories found under {RAW_DIR}")
@@ -364,10 +399,6 @@ def main():
 
     totals: dict[str, int] = {}
     for corpus_dir in corpus_dirs:
-        if not corpus_dir.exists():
-            print(f"✗ Corpus directory not found: {corpus_dir}")
-            continue
-
         # derive collection name: use explicit arg only if single corpus
         if args.collection and len(corpus_dirs) == 1:
             collection_name = args.collection

@@ -1,0 +1,120 @@
+"""
+app/access.py
+Decides who may use Raven.
+
+Programs on this computer may, without a key. Everyone else needs the key:
+other computers, containers, and anything that reaches Raven through a
+forwarded port. Web pages are only let in from this computer, or from the
+sites in ALLOWED_ORIGINS, because any page open in the browser can send
+requests to programs on the same computer.
+"""
+
+import ipaddress
+import logging
+import os
+import re
+import secrets
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from fastapi.responses import JSONResponse
+
+from app.errors import RavenError
+from config.settings import ALLOWED_ORIGINS, API_KEY, DATA_DIR
+
+log = logging.getLogger("raven")
+
+KEY_FILE: Path = DATA_DIR / "api_key"
+
+# Pages served by this computer, and desktop apps that are built as web pages.
+LOCAL_ORIGINS = re.compile(
+    r"(https?|tauri|app|capacitor)://(localhost|127\.0\.0\.1|\[::1\]|tauri\.localhost)(:\d+)?"
+)
+PASSED_ON_BY = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "via")
+
+
+def is_this_computer(host: str | None) -> bool:
+    """Whether a name or address, without a port, can only mean this computer."""
+    if not host:
+        return False
+    host = host.strip("[]").lower()
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def get_key() -> str:
+    """The key from the settings, or one that Raven makes the first time and keeps."""
+    if API_KEY:
+        return API_KEY
+    KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        # Only the owner may read the file, from the moment it exists.
+        with open(os.open(KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="ascii") as file:
+            file.write(secrets.token_urlsafe(32))
+    except FileExistsError:
+        pass
+    key = KEY_FILE.read_text(encoding="utf-8").strip()
+    if not key:
+        raise RavenError(f"The key file {KEY_FILE} is empty. Delete it, and Raven makes a new key.", 500, "no_key")
+    return key
+
+
+def _needs_key(server: str | None, headers: dict[str, str]) -> bool:
+    """
+    Look at the address the request came in on, not the one it says it came
+    from, because a forwarded port hides where a request started. The host name
+    has to be local too. Otherwise a website could point its own name at this
+    computer and pass for a local page. A web server that passes requests on
+    from elsewhere usually says so.
+    """
+    name = urlsplit(f"//{headers.get('host', '')}").hostname
+    passed_on = any(header in headers for header in PASSED_ON_BY)
+    return bool(API_KEY) or passed_on or not (is_this_computer(server) and is_this_computer(name))
+
+
+def _refusal(scope) -> RavenError | None:
+    headers = {name.decode("latin-1").lower(): value.decode("latin-1") for name, value in scope["headers"]}
+    origin = headers.get("origin")
+    if origin and not (
+        LOCAL_ORIGINS.fullmatch(origin) or origin in ALLOWED_ORIGINS or urlsplit(origin).netloc == headers.get("host")
+    ):
+        log.warning("Refused a web page from %s. To let it in, add it to ALLOWED_ORIGINS in config/settings.py", origin)
+        return RavenError("This website may not use Raven.", 403, "origin_not_allowed")
+
+    if scope["path"] == "/health" and not scope.get("query_string"):
+        return None  # says only that Raven is up
+    if _needs_key((scope.get("server") or (None,))[0], headers):
+        key = get_key()  # made now if there is none, so that the message below points at a real file
+        scheme, _, sent = headers.get("authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not secrets.compare_digest(sent.strip().encode(), key.encode()):
+            return RavenError(
+                "Raven needs its key for this. Put it in the app as the API key. "
+                "It is in the file data/api_key, unless you chose your own.", 401, "key_needed",
+            )
+    return None
+
+
+class AccessCheck:
+    """Turns away requests that may not use Raven, before anything else sees them."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            try:
+                refused = _refusal(scope)
+            except RavenError as error:
+                refused = error
+            except ValueError:  # a host or origin that isn't an address at all
+                refused = RavenError("Raven can't read this request's address.", 400, "bad_request")
+            if refused and scope["type"] == "websocket":
+                return await send({"type": "websocket.close", "code": 1008})
+            if refused:
+                extra = {"WWW-Authenticate": "Bearer"} if refused.status == 401 else None
+                return await JSONResponse(refused.as_dict(), refused.status, extra)(scope, receive, send)
+        return await self.app(scope, receive, send)

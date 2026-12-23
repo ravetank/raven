@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
@@ -37,8 +38,19 @@ CHUNK_OVERLAP       = 150   # tokens
 # ── Cross-encoder re-ranker ────────────────────────────────────────────────────
 
 # ── FastAPI service ────────────────────────────────────────────────────────────
-API_HOST            = "0.0.0.0"
+# Only programs on this computer can reach Raven. "0.0.0.0" opens it to the network,
+# and Raven then asks for a key. RAVEN_HOST sets this without changing the file.
+API_HOST            = os.environ.get("RAVEN_HOST", "127.0.0.1")
 API_PORT            = 8765          # chosen to avoid conflicts with TabbyAPI/Ollama
+# Your own key, which is then always asked for. Without one, Raven makes a key for the
+# network and keeps it in data/api_key. Set RAVEN_API_KEY rather than writing it here,
+# because this file goes to GitHub.
+API_KEY             = os.environ.get("RAVEN_API_KEY", "")
+# Websites that may use Raven from a browser, such as "https://chat.example.com".
+# Pages served by this computer always may.
+ALLOWED_ORIGINS     = []
+# Folders outside data/raw that links inside it may lead to.
+ALLOWED_FOLDERS     = []
 
 # ── Generation parameters ──────────────────────────────────────────────────────
 MAX_NEW_TOKENS      = 4096

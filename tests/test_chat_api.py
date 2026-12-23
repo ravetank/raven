@@ -340,19 +340,16 @@ def test_any_chat_app_shows_the_sources(filled, stream):
 
 # ── who may call Raven ───────────────────────────────────────────────────────
 
-@fault(7, "fix/local-by-default")
 def test_raven_listens_only_on_this_computer(raven):
     assert raven.settings.API_HOST in ("127.0.0.1", "localhost")
 
 
-@fault(7, "fix/local-by-default")
 def test_another_website_cannot_read_from_raven(filled):
     with filled.client() as client:
         response = client.get("/v1/collections", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in response.headers
 
 
-@fault(7, "fix/local-by-default")
 @pytest.mark.parametrize("corpus", [
     "../outside",
     "{absolute}",

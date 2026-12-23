@@ -94,7 +94,7 @@ class Raven:
         """A client against the running service, startup and shutdown included."""
         from fastapi.testclient import TestClient
 
-        return TestClient(self.api.app)
+        return TestClient(self.api.app, base_url="http://localhost:8765")
 
     def ask(self, content, model: str = "risuai_docs", client=None, **extra):
         body = {"model": model, "messages": [{"role": "user", "content": content}], **extra}

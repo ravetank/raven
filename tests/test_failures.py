@@ -104,7 +104,7 @@ def test_a_surprise_inside_raven_is_still_reported(filled, monkeypatch):
         raise ZeroDivisionError
 
     monkeypatch.setattr(filled.api.QueryEngine, "query_with_sources", broken)
-    response = filled.ask("lorebook", client=TestClient(filled.api.app, raise_server_exceptions=False))
+    response = filled.ask("lorebook", client=TestClient(filled.api.app, base_url="http://localhost:8765", raise_server_exceptions=False))
     assert response.status_code == 500
     assert "ZeroDivisionError" in message(response)
 

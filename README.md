@@ -110,7 +110,7 @@ documentation from whatever corpus you're querying and cites it.
 
 **Networking (Windows ↔ WSL2):**
 ```
-Windows localhost:8765 ──portproxy──► WSL2 172.23.x.x:8765 (RAG service)
+Windows localhost:8765 ──WSL itself─► WSL2 localhost:8765 (RAG service)
 Windows localhost:3000 ──portproxy──► WSL2 172.23.x.x:3000 (Open WebUI)
 WSL2 localhost:5000    ──portproxy──► Windows 172.23.64.1:5000 (TabbyAPI)
 WSL2 localhost:11434   ──────────────► Ollama (systemd service, WSL2)
@@ -118,7 +118,8 @@ WSL2 localhost:11434   ──────────────► Ollama (sys
 
 Portproxies are managed by a Windows Task Scheduler task at logon
 (`C:\Scripts\update-wsl2-portproxy.ps1`) that reads the current WSL2 IP
-dynamically, since it changes on every restart.
+dynamically, since it changes on every restart. The RAG service doesn't need
+one, see [Who can reach Raven](#who-can-reach-raven).
 
 ---
 
@@ -484,12 +485,13 @@ Only the changed files are embedded again.
 
 All frontends connect to the RAG service as an OpenAI-compatible API:
 - **Base URL:** `http://localhost:8765/v1`
-- **API Key:** `rag` (or any non-empty string — not checked)
+- **API Key:** `rag`, or anything else, from this computer. From anywhere else, Raven's own key, see [Who can reach Raven](#who-can-reach-raven)
 - **Model:** select from the model list. Each collection is listed as a model, and the one you pick is the one searched
 
 ### Open WebUI
 Access at `http://localhost:3000`
-Connection is pre-configured via the Quadlet environment variables.
+Connection is pre-configured via the Quadlet environment variables. A container
+counts as another computer, so it needs the key and an open Raven.
 If models don't appear: check that `rag.service` is running, then refresh models.
 
 ### SillyTavern
@@ -540,8 +542,42 @@ MODEL_TIMEOUT       = 300  # seconds to wait for the model server
 HISTORY_MAX_TOKENS  = 4000 # earlier turns sent with a question
 
 # Service
+API_HOST            = "127.0.0.1"  # this computer only, see below
 API_PORT            = 8765
+API_KEY             = ""           # better set as RAVEN_API_KEY
+ALLOWED_ORIGINS     = []           # websites that may use Raven
+ALLOWED_FOLDERS     = []           # folders that links in data/raw may lead to
 ```
+
+---
+
+## Who can reach Raven
+
+**Out of the box, only programs on this computer.** They need no key, so apps that
+send `rag` or anything else keep working.
+
+**From other computers, phones and containers:** start Raven with `RAVEN_HOST=0.0.0.0`.
+Under systemd, add `Environment=RAVEN_HOST=0.0.0.0` with `sudo systemctl edit rag.service`.
+Raven then writes a key to `data/api_key`. Put it in each app as the API key. To choose
+your own, set `RAVEN_API_KEY`, which every program then has to send, local ones too.
+Traffic isn't encrypted, so only do this on a network you trust.
+
+**Behind a web server such as nginx or Caddy:** always set `RAVEN_API_KEY`, because
+requests that the web server passes on can look as if they started on this computer.
+
+**Web pages:** a page open in your browser can't use Raven unless it is served by this
+computer. To let a site in, add its address to `ALLOWED_ORIGINS`.
+
+**Files:** Raven reads only what is in `data/raw/`. Links that lead elsewhere are skipped,
+unless the place is listed in `ALLOWED_FOLDERS`.
+
+> **Coming from an older Raven?** It listened to the whole network without a key.
+> If you use a portproxy for port 8765, apps can't connect until you do one of these:
+>
+> - Remove it, in elevated PowerShell. WSL then links `localhost:8765` by itself.
+>   `netsh interface portproxy delete v4tov4 listenport=8765 listenaddress=0.0.0.0`
+>   Also take port 8765 out of the script that makes the rules, and out of the firewall.
+> - Or keep it, set `RAVEN_HOST=0.0.0.0` and put the key in your apps.
 
 ---
 
@@ -572,7 +608,8 @@ ip addr show eth0 | grep 'inet ' | awk '{print $2}' | cut -d/ -f1
 ```
 
 ### Firewall Rules
-Inbound rules exist for ports 8765, 3000, 5000. If a new service port needs
+Inbound rules exist for ports 8765, 3000, 5000. The one for 8765 is only needed
+when other computers use Raven. If a new service port needs
 Windows access, add a firewall rule in elevated PowerShell:
 ```powershell
 New-NetFirewallRule -DisplayName "Service Name" -Direction Inbound -Protocol TCP -LocalPort PORT -Action Allow
@@ -628,9 +665,14 @@ If that hangs, the portproxy for port 5000 is missing. Add it in elevated PowerS
 netsh interface portproxy add v4tov4 listenport=5000 listenaddress=172.23.64.1 connectport=5000 connectaddress=127.0.0.1
 ```
 
+### An app says "Raven needs its key for this"
+The app isn't on this computer, or runs in a container, or uses a network address
+where `localhost` would do. Give it the key from `data/api_key`.
+
 ### Open WebUI shows 401 error
-Usually a stale browser session. Hard refresh (Ctrl+Shift+R) or open in
-incognito. If the issue persists, clear cookies for localhost in your browser.
+First check the key, as above. Otherwise it is usually a stale browser session.
+Hard refresh (Ctrl+Shift+R) or open in incognito. If the issue persists, clear
+cookies for localhost in your browser.
 
 ### Ollama not finding models after moving to F:\
 Check OLLAMA_MODELS in the systemd override:

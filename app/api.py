@@ -28,12 +28,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
+    ALLOWED_ORIGINS,
     DEFAULT_COLLECTION,
     GENERATION_MODEL,
-    RAW_DIR,
     RERANK_TOP_N,
 )
-from app import embedder, model_server, store
+from app import access, embedder, model_server, store
 from app.errors import RavenError
 from app.query import QueryEngine
 
@@ -82,10 +82,12 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# Allow all origins — this is a local service, CORS is not a security concern
+app.add_middleware(access.AccessCheck)
+# Added last, so it runs first. It tells a browser which pages may read the replies.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=access.LOCAL_ORIGINS.pattern,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -402,10 +404,7 @@ def ingest_corpus(request: IngestRequest):
     """
     from app import ingest
 
-    corpus_dir = RAW_DIR / request.corpus
-    if not corpus_dir.exists():
-        raise RavenError(f"There is no folder named '{request.corpus}' under data/raw.", 404, "corpus_not_found")
-
+    corpus_dir = ingest.source_folder(request.corpus)
     collection_name = ingest.collection_for(request.corpus)
     count = ingest.ingest_corpus(corpus_dir, collection_name, reset=request.reset)
     return {"collection": collection_name, "vectors": count, "status": "ok"}
