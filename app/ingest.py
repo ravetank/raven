@@ -55,6 +55,9 @@ PIPELINE_VERSION = 1
 SOURCE, FILE, VERSION, PARTS = "raven_source", "raven_file", "raven_version", "raven_parts"
 OWN_NOTES = [SOURCE, FILE, VERSION, PARTS]
 
+READABLE = {".md", ".txt"}
+COLLECTOR_NOTES = (".meta.json", ".captions.json")  # what the collectors save beside a document
+
 EMBED_AT_ONCE = 64    # passages collected before a round of embedding
 WRITE_AT_ONCE = 1000  # passages per database write
 
@@ -93,15 +96,26 @@ def is_allowed(path: Path) -> bool:
 
 def find_files(corpus_dir: Path) -> list[Path]:
     """
-    The documents in a folder. A downloaded folder can hold links to private
-    files elsewhere on the computer, so those are left out.
+    The documents in a folder and the folders in it, apart from hidden ones.
+    A downloaded folder can hold links to private files elsewhere on the
+    computer, so those are left out. Files Raven can't read are named.
     """
-    files = []
-    for path in sorted([*corpus_dir.glob("*.md"), *corpus_dir.glob("*.txt")]):
-        if is_allowed(path) and is_allowed(_sidecar(path)):
+    files, unreadable = [], []
+    for path in sorted(corpus_dir.rglob("*")):
+        name = path.relative_to(corpus_dir)
+        if any(part.startswith(".") for part in name.parts) or not path.is_file():
+            continue
+        if path.suffix.lower() not in READABLE:
+            if not path.name.endswith(COLLECTOR_NOTES):
+                unreadable.append(name.as_posix())
+        elif is_allowed(path) and is_allowed(_sidecar(path)):
             files.append(path)
         else:
-            print(f"  ! {path.name} was skipped, because it is a link to somewhere outside data/raw")
+            print(f"  ! {name.as_posix()} was skipped, because it is a link to somewhere outside data/raw")
+    if unreadable:
+        print(f"  ! Raven can't read {len(unreadable)} of the files here: {', '.join(unreadable[:20])}"
+              f"{' and more' if len(unreadable) > 20 else ''}")
+        print("    preprocess.py turns PDF and PNG files into text. Other files have to be saved as .md or .txt first.")
     return files
 
 
@@ -155,11 +169,12 @@ def _count_tokens(text: str) -> int:
     return len(tiktoken.get_encoding("cl100k_base").encode(text, disallowed_special=()))
 
 
-def split_file(path: Path, source: str) -> list[TextNode]:
+def split_file(path: Path, source: str, file: str) -> list[TextNode]:
     """
     Split one document at its headings, then by length where a section is still
     too long. Each passage gets an id made from its place and the file's
-    version, so the same file always gives the same ids.
+    version, so the same file always gives the same ids. `file` is its path
+    inside the source folder.
     """
     version = version_of(path)  # first, so that an edit made meanwhile is seen next time
     documents = SimpleDirectoryReader(input_files=[str(path)], encoding="utf-8").load_data()
@@ -182,9 +197,9 @@ def split_file(path: Path, source: str) -> list[TextNode]:
     passages = [passage for passage in passages if passage.text.strip()]
 
     for number, passage in enumerate(passages):
-        name = f"{source}/{path.name}#{number}@{version}"
+        name = f"{source}/{file}#{number}@{version}"
         passage.id_ = hashlib.sha256(name.encode()).hexdigest()[:32]
-        passage.metadata.update({SOURCE: source, FILE: path.name, VERSION: version, PARTS: len(passages)})
+        passage.metadata.update({SOURCE: source, FILE: file, VERSION: version, PARTS: len(passages)})
         passage.excluded_embed_metadata_keys = [*passage.excluded_embed_metadata_keys, *OWN_NOTES]
         passage.excluded_llm_metadata_keys = [*passage.excluded_llm_metadata_keys, *OWN_NOTES]
     return passages
@@ -272,10 +287,13 @@ def _write(collection: chromadb.Collection, embedder, waiting: list[tuple[list[T
     _delete(collection, [i for i in outdated if i not in fresh])
 
 
-def _bring_up_to_date(collection: chromadb.Collection, files: list[Path], source: str) -> None:
-    """Make a collection hold exactly these files from this source."""
+def _bring_up_to_date(collection: chromadb.Collection, files: dict[str, Path], source: str) -> None:
+    """
+    Make a collection hold exactly these files from this source. The files are
+    listed by their path inside the source folder.
+    """
     stored = _stored(collection, source)
-    wanted = {path.name: version_of(path) for path in files}
+    wanted = {file: version_of(path) for file, path in files.items()}
     if {name: list(versions) for name, versions in stored.items()} == {n: [v] for n, v in wanted.items()}:
         print(f"  Nothing changed in {len(files)} files")
         return
@@ -284,17 +302,17 @@ def _bring_up_to_date(collection: chromadb.Collection, files: list[Path], source
     counts = {"new": 0, "changed": 0, "unchanged": 0}
     waiting: list[tuple[list[TextNode], list[str]]] = []
 
-    for number, path in enumerate(files, 1):
-        versions = stored.pop(path.name, {})
-        current = wanted[path.name]
+    for number, (file, path) in enumerate(files.items(), 1):
+        versions = stored.pop(file, {})
+        current = wanted[file]
         if current in versions:
             counts["unchanged"] += 1
             leftovers = [i for version, ids in versions.items() if version != current for i in ids]
             _delete(collection, leftovers)
             continue
-        passages = split_file(path, source)
+        passages = split_file(path, source, file)
         counts["changed" if versions else "new"] += 1
-        print(f"  [{number}/{len(files)}] {path.name}: {len(passages)} passages")
+        print(f"  [{number}/{len(files)}] {file}: {len(passages)} passages")
         waiting.append((passages, [i for ids in versions.values() for i in ids]))
         if sum(len(file_passages) for file_passages, _ in waiting) >= EMBED_AT_ONCE:
             _write(collection, embedder, waiting)
@@ -341,7 +359,7 @@ def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
     print(f"\nIngesting corpus: {corpus_dir.name}")
     print(f"  → collection: {collection_name}")
 
-    files = find_files(corpus_dir)
+    files = {path.relative_to(corpus_dir).as_posix(): path for path in find_files(corpus_dir)}
     if not files:
         # An emptied folder is more likely a mistake than a wish to lose everything.
         print("  ✗ No .md or .txt files here, so nothing was changed")

@@ -12,7 +12,6 @@ Usage:
 """
 
 import argparse
-import json
 import os
 import re
 import sys
@@ -22,6 +21,7 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from app.collecting import save_document
 from config.settings import RAW_DIR
 
 # ── constants ──────────────────────────────────────────────────────────────────
@@ -48,9 +48,39 @@ def _get_headers(token: str | None) -> dict:
     return headers
 
 
+def _author(entry: dict, field: str = "author") -> str:
+    """Who wrote something. GitHub sends nothing for an account that was deleted."""
+    return (entry.get(field) or {}).get("login") or "deleted account"
+
+
+def _check(resp: httpx.Response) -> httpx.Response:
+    """Stop with an explanation when GitHub refuses, rather than saving half a page."""
+    if resp.status_code in (403, 429) and resp.headers.get("x-ratelimit-remaining") == "0":
+        reset = time.strftime("%H:%M", time.localtime(int(resp.headers.get("x-ratelimit-reset", 0))))
+        sys.exit(
+            f"\n✗ GitHub's hourly limit is used up until {reset}. What was saved so far is kept. "
+            "Set GITHUB_TOKEN for a higher limit, then run this again."
+        )
+    if resp.status_code == 401:
+        sys.exit("\n✗ GitHub doesn't accept this GITHUB_TOKEN. Discussions need one, the rest works without.")
+    resp.raise_for_status()
+    return resp
+
+
+def _pages(client: httpx.Client, headers: dict, url: str, **params):
+    """Every item of a list that GitHub sends a hundred at a time."""
+    page = 1
+    while items := _check(client.get(url, headers=headers, params={"per_page": 100, "page": page, **params})).json():
+        yield from items
+        if len(items) < 100:
+            return
+        page += 1
+        time.sleep(REQUEST_DELAY)
+
+
 def _check_rate_limit(client: httpx.Client, headers: dict) -> None:
     resp = client.get(f"{GITHUB_API}/rate_limit", headers=headers)
-    data = resp.json()
+    data = _check(resp).json()
     remaining = data["resources"]["core"]["remaining"]
     graphql_remaining = data["resources"]["graphql"]["remaining"]
     print(f"  Rate limit: REST {remaining} remaining, GraphQL {graphql_remaining} remaining")
@@ -88,8 +118,7 @@ def scrape_issues(
                 "direction": "desc",
             },
         )
-        resp.raise_for_status()
-        issues = resp.json()
+        issues = _check(resp).json()
 
         if not issues:
             break
@@ -124,17 +153,10 @@ def scrape_issues(
             comment_texts = []
             if comments > 0:
                 time.sleep(REQUEST_DELAY)
-                cresp = client.get(
-                    f"{GITHUB_API}/repos/{owner}/{repo}/issues/{number}/comments",
-                    headers=headers,
-                    params={"per_page": 100},
-                )
-                if cresp.status_code == 200:
-                    for c in cresp.json():
-                        author = c.get("user", {}).get("login", "unknown")
-                        cbody  = c.get("body") or ""
-                        if cbody.strip():
-                            comment_texts.append(f"**{author}:** {cbody.strip()}")
+                for c in _pages(client, headers, f"{GITHUB_API}/repos/{owner}/{repo}/issues/{number}/comments"):
+                    cbody = c.get("body") or ""
+                    if cbody.strip():
+                        comment_texts.append(f"**{_author(c, 'user')}:** {cbody.strip()}")
 
             # build markdown document
             label_str = ", ".join(labels) if labels else "none"
@@ -155,17 +177,16 @@ def scrape_issues(
 
             slug     = f"issue_{number}_{_slugify(title[:50])}"
             md_path  = out_dir / f"{slug}.md"
-            meta_path = out_dir / f"{slug}.meta.json"
 
-            md_path.write_text(md, encoding="utf-8")
-            meta_path.write_text(json.dumps({
-                "title":        f"Issue #{number}: {title}",
-                "url":          url,
-                "source_type":  "issue",
-                "issue_number": number,
-                "state":        state,
-                "labels":       labels,
-            }, indent=2), encoding="utf-8")
+            save_document(
+                md_path, md,
+                title=f"Issue #{number}: {title}",
+                url=url,
+                source_type="issue",
+                issue_number=number,
+                state=state,
+                labels=labels,
+            )
 
             saved += 1
             time.sleep(REQUEST_DELAY)
@@ -179,10 +200,22 @@ def scrape_issues(
 
 # ── Discussions ────────────────────────────────────────────────────────────────
 
+COMMENT_FIELDS = """
+fragment comments on DiscussionCommentConnection {
+  pageInfo { hasNextPage endCursor }
+  nodes {
+    body
+    author { login }
+    upvoteCount
+    replies(first: 100) { totalCount nodes { body author { login } } }
+  }
+}
+"""
+
 DISCUSSIONS_QUERY = """
 query($owner: String!, $repo: String!, $cursor: String) {
   repository(owner: $owner, name: $repo) {
-    discussions(first: 50, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+    discussions(first: 25, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
         number
@@ -192,21 +225,40 @@ query($owner: String!, $repo: String!, $cursor: String) {
         category { name }
         upvoteCount
         answer { body author { login } }
-        comments(first: 20) {
-          nodes {
-            body
-            author { login }
-            upvoteCount
-            replies(first: 10) {
-              nodes { body author { login } }
-            }
-          }
-        }
+        comments(first: 100) { ...comments }
       }
     }
   }
 }
-"""
+""" + COMMENT_FIELDS
+
+# The rest of the comments, for a discussion with more than a hundred
+MORE_COMMENTS_QUERY = """
+query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+  repository(owner: $owner, name: $repo) {
+    discussion(number: $number) { comments(first: 100, after: $cursor) { ...comments } }
+  }
+}
+""" + COMMENT_FIELDS
+
+
+def _all_comments(client: httpx.Client, headers: dict, owner: str, repo: str, disc: dict) -> list[dict]:
+    found = disc.get("comments") or {}
+    comments = list(found.get("nodes", []))
+    while (found.get("pageInfo") or {}).get("hasNextPage"):
+        time.sleep(REQUEST_DELAY)
+        resp = client.post(GITHUB_GRAPHQL, headers=headers, json={
+            "query": MORE_COMMENTS_QUERY,
+            "variables": {
+                "owner": owner, "repo": repo, "number": disc["number"], "cursor": found["pageInfo"]["endCursor"],
+            },
+        })
+        data = _check(resp).json()
+        if "errors" in data:
+            sys.exit(f"\n✗ GitHub couldn't send all comments of discussion {disc['number']}: {data['errors']}")
+        found = data["data"]["repository"]["discussion"]["comments"]
+        comments += found["nodes"]
+    return comments
 
 
 def scrape_discussions(
@@ -237,8 +289,7 @@ def scrape_discussions(
                 "variables": {"owner": owner, "repo": repo, "cursor": cursor},
             },
         )
-        resp.raise_for_status()
-        data = resp.json()
+        data = _check(resp).json()
 
         if "errors" in data:
             print(f"  GraphQL error: {data['errors']}")
@@ -259,7 +310,7 @@ def scrape_discussions(
             title    = disc.get("title", "")
             body     = disc.get("body") or ""
             url      = disc.get("url", "")
-            category = disc.get("category", {}).get("name", "")
+            category = (disc.get("category") or {}).get("name", "")
             upvotes  = disc.get("upvoteCount", 0)
             answer   = disc.get("answer")
 
@@ -282,39 +333,40 @@ def scrape_discussions(
 {body.strip()}
 """
             if answer:
-                author = answer.get("author", {}).get("login", "unknown")
-                md += f"\n## ✅ Accepted Answer (by {author})\n\n{answer['body'].strip()}\n"
+                md += f"\n## ✅ Accepted Answer (by {_author(answer)})\n\n{(answer.get('body') or '').strip()}\n"
 
-            comments = disc.get("comments", {}).get("nodes", [])
+            comments = _all_comments(client, graphql_headers, owner, repo, disc)
             if comments:
                 md += "\n## Discussion\n\n"
                 for c in comments:
-                    cauthor  = c.get("author", {}).get("login", "unknown")
+                    cauthor  = _author(c)
                     cbody    = c.get("body") or ""
                     cupvotes = c.get("upvoteCount", 0)
                     if cbody.strip():
                         md += f"**{cauthor}** (👍 {cupvotes}):\n{cbody.strip()}\n\n"
 
-                    for reply in c.get("replies", {}).get("nodes", []):
-                        rauthor = reply.get("author", {}).get("login", "unknown")
+                    replies = c.get("replies") or {}
+                    if replies.get("totalCount", 0) > 100:
+                        print(f"    ! Only the first 100 of {replies['totalCount']} replies to a comment were saved")
+                    for reply in replies.get("nodes", []):
+                        rauthor = _author(reply)
                         rbody   = reply.get("body") or ""
                         if rbody.strip():
                             md += f"↳ **{rauthor}:** {rbody.strip()}\n\n"
 
             slug      = f"discussion_{number}_{_slugify(title[:50])}"
             md_path   = out_dir / f"{slug}.md"
-            meta_path = out_dir / f"{slug}.meta.json"
 
-            md_path.write_text(md, encoding="utf-8")
-            meta_path.write_text(json.dumps({
-                "title":             f"Discussion #{number}: {title}",
-                "url":               url,
-                "source_type":       "discussion",
-                "discussion_number": number,
-                "category":          category,
-                "upvotes":           upvotes,
-                "has_answer":        answer is not None,
-            }, indent=2), encoding="utf-8")
+            save_document(
+                md_path, md,
+                title=f"Discussion #{number}: {title}",
+                url=url,
+                source_type="discussion",
+                discussion_number=number,
+                category=category,
+                upvotes=upvotes,
+                has_answer=answer is not None,
+            )
 
             saved += 1
 
@@ -349,8 +401,7 @@ def scrape_releases(
             headers=headers,
             params={"per_page": 100, "page": page},
         )
-        resp.raise_for_status()
-        releases = resp.json()
+        releases = _check(resp).json()
 
         if not releases:
             break
@@ -362,7 +413,7 @@ def scrape_releases(
             url     = release.get("html_url", "")
             draft   = release.get("draft", False)
             prerel  = release.get("prerelease", False)
-            date    = release.get("published_at", "")[:10]
+            date    = (release.get("published_at") or "")[:10]
 
             if draft:
                 continue
@@ -387,17 +438,16 @@ def scrape_releases(
 """
             slug      = f"release_{_slugify(tag)}"
             md_path   = out_dir / f"{slug}.md"
-            meta_path = out_dir / f"{slug}.meta.json"
 
-            md_path.write_text(md, encoding="utf-8")
-            meta_path.write_text(json.dumps({
-                "title":      f"Release {tag}: {name}",
-                "url":        url,
-                "source_type": "release",
-                "tag":        tag,
-                "date":       date,
-                "prerelease": prerel,
-            }, indent=2), encoding="utf-8")
+            save_document(
+                md_path, md,
+                title=f"Release {tag}: {name}",
+                url=url,
+                source_type="release",
+                tag=tag,
+                date=date,
+                prerelease=prerel,
+            )
 
             saved += 1
 
@@ -423,7 +473,9 @@ def main():
     parser.add_argument("--dry-run",     action="store_true")
     args = parser.parse_args()
 
-    owner, repo = args.repo.split("/", 1)
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo):
+        parser.error("--repo has to look like owner/repo, for example kwaroran/RisuAI")
+    owner, repo = args.repo.split("/")
     token = os.environ.get("GITHUB_TOKEN")
 
     if not token:
@@ -449,7 +501,9 @@ def main():
             total += scrape_issues(client, headers, owner, repo, out_dir,
                                    max_items=args.max_issues, dry_run=args.dry_run)
 
-        if "discussions" in args.what:
+        if "discussions" in args.what and not token:
+            print("\n  ! Discussions were skipped, because GitHub only sends them with a GITHUB_TOKEN")
+        elif "discussions" in args.what:
             total += scrape_discussions(client, headers, owner, repo, out_dir,
                                         max_items=args.max_discussions, dry_run=args.dry_run)
 

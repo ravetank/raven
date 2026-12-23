@@ -16,11 +16,13 @@ The script is smart about PDFs:
 """
 
 import argparse
+import functools
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from app.collecting import save_document
 
 # ── constants ──────────────────────────────────────────────────────────────────
 # Minimum characters on a PDF page to consider it "has a text layer"
@@ -35,6 +37,19 @@ PDF_RENDER_DPI = 200
 def _slugify(name: str) -> str:
     name = re.sub(r"[^\w\-]", "_", name)
     return re.sub(r"_+", "_", name).strip("_")
+
+
+def _file_names(files: list[Path], root: Path) -> dict[Path, str]:
+    """
+    The name of each file's text, without its ending. Files that would share a
+    name, such as one manual.pdf in two folders, get their folder and type in it.
+    """
+    short = {file: _slugify(file.stem) for file in files}
+    often = [name.lower() for name in short.values()]
+    return {
+        file: name if often.count(name.lower()) == 1 else _slugify(str(file.relative_to(root)))
+        for file, name in short.items()
+    }
 
 
 def _get_surya_predictor():
@@ -79,7 +94,7 @@ def _ocr_pil_image(img, det, rec) -> str:
 
 # ── PDF processing ─────────────────────────────────────────────────────────────
 
-def process_pdf(pdf_path: Path, out_dir: Path, det, rec) -> Path | None:
+def process_pdf(pdf_path: Path, out_path: Path, get_ocr, dpi: int = PDF_RENDER_DPI) -> Path | None:
     """
     Extract text from a PDF, using OCR for image-only pages.
     Returns path to the output .txt file.
@@ -102,15 +117,16 @@ def process_pdf(pdf_path: Path, out_dir: Path, det, rec) -> Path | None:
             text_pages += 1
         else:
             # image page or sparse text — rasterize and OCR
-            mat = fitz.Matrix(PDF_RENDER_DPI / 72, PDF_RENDER_DPI / 72)
+            mat = fitz.Matrix(dpi / 72, dpi / 72)
             pix = page.get_pixmap(matrix=mat)
             img_bytes = pix.tobytes("png")
 
-            ocr_text = _ocr_image_bytes(img_bytes, det, rec)
+            ocr_text = _ocr_image_bytes(img_bytes, *get_ocr())
             if ocr_text.strip():
                 all_text.append(f"--- Page {page_num + 1} (OCR) ---\n{ocr_text}")
             ocr_pages += 1
 
+    pages = len(doc)
     doc.close()
 
     if not all_text:
@@ -118,15 +134,14 @@ def process_pdf(pdf_path: Path, out_dir: Path, det, rec) -> Path | None:
         return None
 
     combined = "\n\n".join(all_text)
-    out_path = out_dir / f"{_slugify(pdf_path.stem)}.txt"
-    out_path.write_text(combined, encoding="utf-8")
+    save_document(out_path, combined, title=pdf_path.stem, source_type="pdf", original=pdf_path.name, pages=pages)
     print(f"    ✓ {text_pages} text pages + {ocr_pages} OCR pages → {out_path.name}")
     return out_path
 
 
 # ── PNG processing ─────────────────────────────────────────────────────────────
 
-def process_png(png_path: Path, out_dir: Path, det, rec) -> Path | None:
+def process_png(png_path: Path, out_path: Path, get_ocr) -> Path | None:
     """
     OCR a PNG image and save extracted text.
     Returns path to the output .txt file.
@@ -135,14 +150,13 @@ def process_png(png_path: Path, out_dir: Path, det, rec) -> Path | None:
 
     print(f"  Processing PNG: {png_path.name}")
     img = Image.open(str(png_path))
-    text = _ocr_pil_image(img, det, rec)
+    text = _ocr_pil_image(img, *get_ocr())
 
     if not text.strip():
         print("    ✗ No text extracted")
         return None
 
-    out_path = out_dir / f"{_slugify(png_path.stem)}.txt"
-    out_path.write_text(text, encoding="utf-8")
+    save_document(out_path, text, title=png_path.stem, source_type="picture", original=png_path.name)
     word_count = len(text.split())
     print(f"    ✓ {word_count} words → {out_path.name}")
     return out_path
@@ -176,6 +190,8 @@ def main():
         "--dpi",
         type=int,
         default=PDF_RENDER_DPI,
+        choices=range(72, 601),
+        metavar="72-600",
         help=f"DPI for PDF page rasterization (default: {PDF_RENDER_DPI})",
     )
     args = parser.parse_args()
@@ -190,13 +206,8 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # collect files
-    files = []
-    if not args.png_only:
-        files += sorted(input_dir.rglob("*.pdf"))
-        files += sorted(input_dir.rglob("*.PDF"))
-    if not args.pdf_only:
-        files += sorted(input_dir.rglob("*.png"))
-        files += sorted(input_dir.rglob("*.PNG"))
+    wanted = {".pdf"} if args.pdf_only else {".png"} if args.png_only else {".pdf", ".png"}
+    files = sorted(file for file in input_dir.rglob("*") if file.suffix.lower() in wanted and file.is_file())
 
     if not files:
         print(f"No PDF or PNG files found in {input_dir}")
@@ -205,19 +216,23 @@ def main():
     print(f"Found {len(files)} files to process")
     print(f"Output → {out_dir}\n")
 
-    # load surya once for all files
-    det, rec = _get_surya_predictor()
+    # Loaded once for all files, and only when a page needs it
+    get_ocr = functools.cache(_get_surya_predictor)
 
     processed = 0
     skipped   = 0
+    failed    = []
 
-    for f in files:
-        suffix = f.suffix.lower()
-        if suffix == ".pdf":
-            result = process_pdf(f, out_dir, det, rec)
-        elif suffix == ".png":
-            result = process_png(f, out_dir, det, rec)
-        else:
+    for f, name in _file_names(files, input_dir).items():
+        out_path = out_dir / f"{name}.txt"
+        try:
+            if f.suffix.lower() == ".pdf":
+                result = process_pdf(f, out_path, get_ocr, args.dpi)
+            else:
+                result = process_png(f, out_path, get_ocr)
+        except Exception as error:  # one damaged file must not stop the rest
+            print(f"    ✗ {f.name} can't be read: {error}")
+            failed.append(f)
             continue
 
         if result:
@@ -227,6 +242,8 @@ def main():
 
     print(f"\n{'─'*60}")
     print(f"Done. Processed: {processed}  Skipped (no text): {skipped}")
+    if failed:
+        print(f"Couldn't be read: {', '.join(str(f.relative_to(input_dir)) for f in failed)}")
     print("\nNext step:")
     print(f"  uv run python -m app.ingest --corpus {out_dir.name}")
 

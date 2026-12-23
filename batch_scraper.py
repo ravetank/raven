@@ -23,6 +23,7 @@ Usage:
 """
 
 import argparse
+import copy
 import re
 import sys
 import time
@@ -31,9 +32,9 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
-from markdownify import markdownify
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from app.collecting import page_text, page_title, read_text, save_document
 from config.settings import RAW_DIR
 
 # ── constants ──────────────────────────────────────────────────────────────────
@@ -60,22 +61,6 @@ def _slugify(text: str) -> str:
     return re.sub(r"_+", "_", text).strip("_").lower()
 
 
-def _extract_text(soup: BeautifulSoup, url: str) -> str:
-    """Extract main content from a page as clean markdown."""
-    article = (
-        soup.find("article")
-        or soup.find("main")
-        or soup.find("div", class_=re.compile(r"content|message|resource", re.I))
-        or soup.body
-    )
-    if not article:
-        return ""
-    for tag in article.find_all(["nav", "header", "footer", "aside", "script", "style"]):
-        tag.decompose()
-    raw = markdownify(str(article), heading_style="ATX", bullets="-")
-    return re.sub(r"\n{3,}", "\n\n", raw).strip()
-
-
 def _find_discussion_link(soup: BeautifulSoup, base_url: str) -> str | None:
     """
     Look for the discussion thread link on an OBS forum resource page.
@@ -97,31 +82,24 @@ def _find_discussion_link(soup: BeautifulSoup, base_url: str) -> str | None:
     return None
 
 
-def _scrape_page(client: httpx.Client, url: str, label: str) -> tuple[str, str]:
-    """
-    Fetch a single URL and return (title, markdown_body).
-    Returns ("", "") on failure.
-    """
+def _fetch(client: httpx.Client, url: str, label: str) -> BeautifulSoup | None:
     try:
-        resp = client.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT,
-                          follow_redirects=True)
+        resp = client.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT, follow_redirects=True)
         resp.raise_for_status()
-    except Exception as e:
+    except httpx.HTTPError as e:
         print(f"    ✗ {label}: {e}")
-        return "", ""
+        return None
+    return BeautifulSoup(resp.text, "html.parser")
 
-    soup  = BeautifulSoup(resp.text, "html.parser")
-    h1    = soup.find("h1")
-    title = h1.get_text(strip=True) if h1 else label
-    body  = _extract_text(soup, url)
 
-    if not body.strip():
-        print(f"    ✗ {label}: no content extracted")
-        return "", ""
-
-    word_count = len(body.split())
-    print(f"    ✓ {label}: {word_count} words")
-    return title, body
+def _next_page(soup: BeautifulSoup, current: str) -> str | None:
+    for a in soup.find_all("a", href=True):
+        named_next = a.get_text(strip=True).lower() in ("next", "next page", "›", "»")
+        if named_next or "next" in (a.get("rel") or []):
+            candidate = urljoin(current, a["href"])
+            if "/forum/threads/" in candidate:
+                return candidate
+    return None
 
 
 def _scrape_discussion_thread(
@@ -133,41 +111,24 @@ def _scrape_discussion_thread(
     Scrape a paginated forum discussion thread.
     Returns combined markdown of all pages.
     """
-    pages_text = []
-    current    = url
-    page_num   = 1
+    pages_text: list[str] = []
+    seen: set[str] = set()
+    current: str | None = url
 
-    while current and page_num <= max_pages:
-        try:
-            resp = client.get(current, headers=HEADERS, timeout=REQUEST_TIMEOUT,
-                              follow_redirects=True)
-            resp.raise_for_status()
-        except Exception as e:
-            print(f"      ✗ Discussion page {page_num}: {e}")
+    while current and current not in seen:
+        if len(seen) >= max_pages:
+            print(f"      ! Stopped after {max_pages} pages, but the discussion goes on")
             break
-
-        soup = BeautifulSoup(resp.text, "html.parser")
-        body = _extract_text(soup, current)
-        if body.strip():
-            pages_text.append(f"<!-- page {page_num} -->\n{body}")
-
-        # find next page link
-        next_link = None
-        for a in soup.find_all("a", href=True):
-            text = a.get_text(strip=True).lower()
-            if text in ("next", "next page", "›", "»") or re.match(r"^page \d+$", text):
-                candidate = urljoin(current, a["href"])
-                if candidate != current and "/forum/threads/" in candidate:
-                    next_link = candidate
-                    break
-
-        word_count = len(body.split())
-        print(f"      ✓ Discussion page {page_num}: {word_count} words")
-
-        if not next_link or next_link == current:
+        seen.add(current)
+        soup = _fetch(client, current, f"discussion page {len(seen)}")
+        if soup is None:
             break
-        current = next_link
-        page_num += 1
+        following = _next_page(soup, current)  # before page_text removes the menus
+        body = page_text(soup)
+        if body:
+            pages_text.append(f"<!-- page {len(seen)} -->\n{body}")
+        print(f"      ✓ Discussion page {len(seen)}: {len(body.split())} words")
+        current = following
         time.sleep(CRAWL_DELAY)
 
     return "\n\n---\n\n".join(pages_text)
@@ -185,7 +146,7 @@ def _parse_input_file(path: Path) -> list[dict]:
     current  = None
     url_re   = re.compile(r"https?://\S+")
 
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in read_text(path).splitlines():
         line = line.strip()
         if not line or line.startswith("//") or line.startswith("<!--"):
             continue
@@ -194,8 +155,11 @@ def _parse_input_file(path: Path) -> list[dict]:
         if line.startswith("#"):
             name = line.lstrip("#").strip()
             if name:
-                current = {"name": name, "urls": []}
-                plugins.append(current)
+                # A plugin that is listed twice is still one plugin
+                current = next((p for p in plugins if _slugify(p["name"]) == _slugify(name)), None)
+                if current is None:
+                    current = {"name": name, "urls": []}
+                    plugins.append(current)
             continue
 
         # extract URLs from the line
@@ -222,6 +186,28 @@ def _parse_input_file(path: Path) -> list[dict]:
 
 # ── main plugin scraper ────────────────────────────────────────────────────────
 
+def _labels(urls: list[str]) -> dict[str, str]:
+    """
+    A short name for each link, used in the file name. A second link of the
+    same kind gets its own path in the name, so that no file replaces another.
+    """
+    labels: dict[str, str] = {}
+    for url in urls:
+        place = urlparse(url)
+        if "obsproject.com/forum/resources/" in url:
+            label = ""
+        elif place.netloc.removeprefix("www.") == "github.com":
+            label = "github"
+        else:
+            label = _slugify(place.netloc)
+        if label in labels.values():
+            label = "_".join(filter(None, (label, _slugify(f"{place.path}_{place.query}"))))
+        while label in labels.values():
+            label += "_2"
+        labels[url] = label
+    return labels
+
+
 def scrape_plugin(
     client: httpx.Client,
     plugin: dict,
@@ -231,138 +217,77 @@ def scrape_plugin(
 ) -> int:
     """
     Scrape all content for one plugin. Returns number of files saved.
+    Each file is saved as soon as it is read, so that --resume can carry on.
     """
     name  = plugin["name"]
-    urls  = plugin["urls"]
     slug  = _slugify(name)
     saved = 0
 
+    def file_for(label: str) -> Path:
+        return out_dir / f"{slug}_{label}.md"
+
+    def save(label: str, title: str, body: str, url: str) -> None:
+        nonlocal saved
+        text = f"# {title}\n\n<!-- plugin: {name} -->\n<!-- source: {url} -->\n<!-- section: {label} -->\n\n{body}"
+        save_document(file_for(label), text, title=title, url=url, source_type="plugin", plugin=name, section=label)
+        saved += 1
+
+    def scrape(label: str, url: str) -> BeautifulSoup | None:
+        """Save one page, and return it as it was."""
+        time.sleep(CRAWL_DELAY)
+        soup = _fetch(client, url, label)
+        if soup is None:
+            return None
+        title = page_title(soup, fallback=f"{name}: {label}")
+        body = page_text(copy.copy(soup))
+        if body:
+            print(f"    ✓ {label}: {len(body.split())} words")
+            save(label, title, body, url)
+        else:
+            print(f"    ✗ {label}: no content extracted")
+        return soup
+
     print(f"\n  [{name}]")
-
-    # separate URL types
-    resource_urls = []
-    github_urls   = []
-    other_urls    = []
-
-    for url in urls:
-        if "obsproject.com/forum/resources/" in url:
-            resource_urls.append(url)
-        elif "github.com/" in url:
-            github_urls.append(url)
-        elif "youtube.com" in url or "youtu.be" in url:
+    urls = []
+    for url in plugin["urls"]:
+        if "youtube.com" in url or "youtu.be" in url:
             print(f"    ⊘ Skipping YouTube: {url}")
         else:
-            other_urls.append(url)
+            urls.append(url)
 
-    all_content = []
+    for url, kind in _labels(urls).items():
+        forum = "obsproject.com/forum/resources/" in url
+        base_url = url.rstrip("/") + "/"
+        prefix = f"{kind}_" if forum and kind else ""
+        pages = [(f"{prefix}main", base_url)] + [(f"{prefix}{sub}", base_url + sub) for sub in RESOURCE_SUBPAGES] \
+            if forum else [(kind, url)]
 
-    # ── OBS forum resource pages ───────────────────────────────────────────────
-    for base_url in resource_urls:
-        base_url = base_url.rstrip("/") + "/"
+        if dry_run:
+            for label, page_url in pages:
+                print(f"    → Would scrape [{label}]: {page_url}")
+            saved += len(pages)
+            continue
 
-        # auto-generate sub-pages
-        to_scrape = [("main", base_url)]
-        for sub in RESOURCE_SUBPAGES:
-            to_scrape.append((sub, base_url + sub))
-
-        discussion_found = None
-
-        for label, url in to_scrape:
-            if resume and (out_dir / f"{slug}_{label}.md").exists():
+        main_page = None
+        for label, page_url in pages:
+            if resume and file_for(label).exists():
                 print(f"    ↷ {label}: already scraped, skipping")
                 continue
-
-            if dry_run:
-                print(f"    → Would scrape [{label}]: {url}")
-                saved += 1
-                continue
-
-            time.sleep(CRAWL_DELAY)
-            title, body = _scrape_page(client, url, label)
-
-            if not body:
-                continue
-
-            # try to find discussion link from the main resource page
-            if label == "main" and not discussion_found:
-                try:
-                    resp = client.get(base_url, headers=HEADERS, timeout=REQUEST_TIMEOUT,
-                                      follow_redirects=True)
-                    disc_link = _find_discussion_link(
-                        BeautifulSoup(resp.text, "html.parser"), base_url
-                    )
-                    if disc_link:
-                        discussion_found = disc_link
-                        print(f"    → Found discussion: {disc_link}")
-                except Exception:
-                    pass
-
-            all_content.append({
-                "label": label,
-                "title": title,
-                "body":  body,
-                "url":   url,
-            })
-            saved += 1
+            soup = scrape(label, page_url)
+            if label == f"{prefix}main":
+                main_page = soup
 
         # ── discussion thread ──────────────────────────────────────────────────
-        if discussion_found and not dry_run:
-            disc_file = out_dir / f"{slug}_discussion.md"
-            if resume and disc_file.exists():
-                print("    ↷ discussion: already scraped, skipping")
-            else:
-                print("    Scraping discussion thread ...")
-                disc_text = _scrape_discussion_thread(client, discussion_found)
-                if disc_text.strip():
-                    all_content.append({
-                        "label": "discussion",
-                        "title": f"{name} — Discussion",
-                        "body":  disc_text,
-                        "url":   discussion_found,
-                    })
-                    saved += 1
-
-    # ── GitHub README ──────────────────────────────────────────────────────────
-    for gh_url in github_urls:
-        if dry_run:
-            print(f"    → Would scrape [github]: {gh_url}")
-            saved += 1
+        label = f"{prefix}discussion"
+        if not forum or (resume and file_for(label).exists()):
             continue
-        if resume and (out_dir / f"{slug}_github.md").exists():
-            print("    ↷ github: already scraped, skipping")
-            continue
-        time.sleep(CRAWL_DELAY)
-        title, body = _scrape_page(client, gh_url, "github")
-        if body:
-            all_content.append({"label": "github", "title": title, "body": body, "url": gh_url})
-            saved += 1
-
-    # ── other URLs ─────────────────────────────────────────────────────────────
-    for url in other_urls:
-        label = _slugify(urlparse(url).netloc)
-        if dry_run:
-            print(f"    → Would scrape [{label}]: {url}")
-            saved += 1
-            continue
-        time.sleep(CRAWL_DELAY)
-        title, body = _scrape_page(client, url, label)
-        if body:
-            all_content.append({"label": label, "title": title, "body": body, "url": url})
-            saved += 1
-
-    # ── write files ────────────────────────────────────────────────────────────
-    if not dry_run:
-        for item in all_content:
-            label    = item["label"]
-            filename = out_dir / f"{slug}_{label}.md"
-            content  = (
-                f"# {item['title']}\n\n"
-                f"<!-- plugin: {name} -->\n"
-                f"<!-- source: {item['url']} -->\n"
-                f"<!-- section: {label} -->\n\n"
-                f"{item['body']}"
-            )
-            filename.write_text(content, encoding="utf-8")
+        main_page = main_page or _fetch(client, base_url, f"{prefix}main")
+        link = _find_discussion_link(main_page, base_url) if main_page else None
+        if link:
+            print(f"    Scraping discussion thread: {link}")
+            text = _scrape_discussion_thread(client, link)
+            if text:
+                save(label, f"{name}: discussion", text, link)
 
     return saved
 
@@ -406,7 +331,7 @@ def main():
     print(f"Done. Total files saved: {total}")
     if not args.dry_run:
         print("\nNext step:")
-        print("  uv run python -m app.ingest --corpus obs_plugins")
+        print(f"  uv run python -m app.ingest --corpus {out_dir.name}")
 
 
 if __name__ == "__main__":

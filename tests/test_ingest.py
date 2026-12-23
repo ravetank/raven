@@ -2,7 +2,6 @@
 
 import pytest
 
-from tests.faults import fault
 
 
 def stored(raven, collection):
@@ -81,7 +80,6 @@ def test_a_rebuild_shows_up_without_a_restart(raven):
     assert "ninety" in raven.model.last_text
 
 
-@fault(19, "fix/collectors")
 def test_files_raven_cannot_read_are_named(raven, capsys):
     raven.write("notes", "a.md", "# A\n\nalpha")
     raven.write("notes", "manual.pdf", "%PDF-1.4")
@@ -91,7 +89,6 @@ def test_files_raven_cannot_read_are_named(raven, capsys):
     assert "manual.pdf" in printed and "page.html" in printed
 
 
-@fault(19, "fix/collectors")
 def test_subfolders_are_read(raven):
     raven.write("notes", "top.md", "# A\n\nalpha")
     raven.write("notes", "chapter one/page.md", "# B\n\nbravo")

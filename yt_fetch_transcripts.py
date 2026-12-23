@@ -27,13 +27,14 @@ import difflib
 import html
 import json
 import re
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from app.collecting import read_text, save_document
 from config.settings import RAW_DIR
+from yt_fetch_metadata import run_yt_dlp
 
 
 # ── captions ───────────────────────────────────────────────────────────────────
@@ -158,77 +159,62 @@ def _match_titles(
     curated: list[str],
     metadata: list[dict],
     threshold: int = 90,
-) -> list[tuple[str, dict]]:
+) -> tuple[list[dict], list[str]]:
     """
-    Fuzzy match curated titles against metadata.
-    Returns list of (curated_title, video_dict) for matches above threshold.
+    Fuzzy match curated titles against metadata. Returns the videos, each one
+    once, and the titles that match none. Videos that share a title all count.
     """
-    matched   = []
+    by_title: dict[str, list[dict]] = {}
+    for video in metadata:
+        by_title.setdefault(_normalize(video["title"]), []).append(video)
+
+    matched: dict[str, dict] = {}
     unmatched = []
-
-    meta_normalized = {_normalize(v["title"]): v for v in metadata}
-    meta_titles     = list(meta_normalized.keys())
-
     for title in curated:
         norm = _normalize(title)
         if not norm:
             continue
-
-        # try exact match first
-        if norm in meta_normalized:
-            matched.append((title, meta_normalized[norm]))
-            continue
-
-        # fuzzy match
-        close = difflib.get_close_matches(norm, meta_titles, n=1, cutoff=threshold / 100)
+        close = [norm] if norm in by_title else \
+            difflib.get_close_matches(norm, by_title, n=1, cutoff=threshold / 100)
         if close:
-            matched.append((title, meta_normalized[close[0]]))
+            matched.update({video["id"]: video for video in by_title[close[0]]})
         else:
             unmatched.append(title)
 
-    return matched, unmatched
+    return list(matched.values()), unmatched
 
 
 # ── transcript download ────────────────────────────────────────────────────────
 
-def _download_transcript(video_id: str, prefer_manual: bool = True) -> list[tuple[float, str]] | None:
+# What to ask yt-dlp for, best first. Captions in any kind of English that a
+# person wrote come before automatic ones. "en-orig" is the track as spoken.
+# YouTube refuses most requests for automatic translations.
+WRITTEN = ["--write-subs", "--sub-langs", "en.*"]
+AUTOMATIC = ["--write-auto-subs", "--sub-langs", "en-orig,en"]
+
+
+def _download_transcript(video_id: str, automatic: bool = True) -> list[tuple[float, str]]:
     """
-    Download transcript for a YouTube video via yt-dlp.
-    Returns each line with its second, or None if no transcript available.
-    Prefers manual captions over auto-generated.
+    Download the captions of a YouTube video via yt-dlp.
+    Returns each line with its second, or nothing if there are no captions.
+    Raises RuntimeError with yt-dlp's own words when it fails.
     """
-    url = f"https://www.youtube.com/watch?v={video_id}"
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        cmd = [
-            "yt-dlp",
-            "--skip-download",
-            "--no-warnings",
-            "--convert-subs", "vtt",
-            "-o", f"{tmpdir}/%(id)s.%(ext)s",
-        ]
-
-        if prefer_manual:
-            # try manual subs first, fall back to auto
-            cmd += ["--write-subs", "--write-auto-subs", "--sub-langs", "en"]
-        else:
-            cmd += ["--write-auto-subs", "--sub-langs", "en"]
-
-        cmd.append(url)
-
-        subprocess.run(cmd, capture_output=True, text=True)
-
-        # find the VTT file
-        vtt_files = list(Path(tmpdir).glob("*.vtt"))
-        if not vtt_files:
-            return None
-
-        # prefer manual captions (no 'auto' in filename)
-        manual = [f for f in vtt_files if "auto" not in f.name.lower()]
-        vtt_file = manual[0] if manual else vtt_files[0]
-
-        vtt_text = vtt_file.read_text(encoding="utf-8", errors="replace")
-        return _spoken_lines(vtt_text)
+    problem = ""
+    for wanted in [WRITTEN, AUTOMATIC] if automatic else [WRITTEN]:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            result = run_yt_dlp([
+                "--skip-download", "--no-warnings", *wanted, "--sub-format", "vtt", "--convert-subs", "vtt",
+                "-o", f"{tmpdir}/%(id)s.%(ext)s", f"https://www.youtube.com/watch?v={video_id}",
+            ])
+            files = sorted(Path(tmpdir).glob("*.vtt"), key=lambda file: ("orig" not in file.name, len(file.name)))
+            for file in files:
+                if spoken := _spoken_lines(file.read_text(encoding="utf-8", errors="replace")):
+                    return spoken
+            if result.returncode != 0:
+                problem = ((result.stderr or "").strip().splitlines() or ["yt-dlp failed without saying why"])[-1]
+    if problem:
+        raise RuntimeError(problem)
+    return []
 
 
 # ── main ───────────────────────────────────────────────────────────────────────
@@ -260,9 +246,9 @@ def main():
         print(f"ERROR: titles file not found: {titles_path}")
         sys.exit(1)
 
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    curated  = [line.strip() for line in titles_path.read_text(encoding="latin-1").splitlines()
-                if line.strip() and not line.startswith("#")]
+    metadata = json.loads(read_text(metadata_path))
+    curated  = [line.strip() for line in read_text(titles_path).splitlines()
+                if line.strip() and not line.startswith("# ")]
 
     print(f"Curated titles:  {len(curated)}")
     print(f"Channel videos:  {len(metadata)}")
@@ -282,7 +268,7 @@ def main():
 
     if args.dry_run:
         print("\nMatched videos:")
-        for _title, video in matched[:20]:
+        for video in matched[:20]:
             print(f"  ✓ {video['title']} [{video['id']}]")
         if len(matched) > 20:
             print(f"  ... and {len(matched) - 20} more")
@@ -303,8 +289,10 @@ def main():
     skipped = 0
     failed  = 0
 
-    for i, (_title, video) in enumerate(matched, 1):
-        slug     = _slugify(video["title"])
+    names = [_slugify(video["title"]) for video in matched]
+    for i, (video, slug) in enumerate(zip(matched, names, strict=True), 1):
+        if not slug or names.count(slug) > 1:  # no usable title, or two videos that share one
+            slug = f"{slug}_{video['id']}".strip("_")
         out_file = out_dir / f"{slug}.md"
 
         if args.resume and out_file.exists():
@@ -314,18 +302,19 @@ def main():
 
         print(f"[{i}/{len(matched)}] {video['title'][:60]}", end=" ... ", flush=True)
 
-        spoken = _download_transcript(
-            video["id"],
-            prefer_manual=not args.no_auto_subs,
-        )
-        transcript = _paragraphs(spoken or [])
-
-        if not transcript or len(transcript.split()) < 50:
-            print("✗ no transcript")
+        try:
+            spoken = _download_transcript(video["id"], automatic=not args.no_auto_subs)
+        except RuntimeError as error:
+            print(f"✗ {error}")
+            failed += 1
+            continue
+        transcript = _paragraphs(spoken)
+        word_count = len(transcript.split())
+        if word_count < 50:
+            print(f"✗ only {word_count} words, skipped" if word_count else "✗ no English captions")
             failed += 1
             continue
 
-        word_count = len(transcript.split())
         print(f"✓ {word_count} words")
 
         # build markdown with metadata header
@@ -343,14 +332,17 @@ def main():
 
 {transcript}
 """
-        out_file.write_text(md, encoding="utf-8")
         # When each line was said, so that an answer can link to the moment
         times = {"url": video["url"], "lines": spoken}
         (out_dir / f"{slug}.captions.json").write_text(json.dumps(times, ensure_ascii=False), encoding="utf-8")
+        save_document(
+            out_file, md, title=video["title"], url=video["url"], source_type="youtube_transcript",
+            channel=channel, date=date_fmt, video_id=video["id"],
+        )
         saved += 1
 
     print(f"\n{'─'*60}")
-    print(f"Done. Saved: {saved}  Skipped: {skipped}  Failed (no transcript): {failed}")
+    print(f"Done. Saved: {saved}  Skipped: {skipped}  Without a transcript: {failed}")
     if saved > 0:
         corpus_name = out_dir.name
         print("\nNext step:")

@@ -8,7 +8,6 @@ import pytest
 
 import yt_fetch_metadata
 import yt_fetch_transcripts as transcripts
-from tests.faults import fault
 
 FACTS = [f"step {n} sets dial {n} to {n * 11} percent" for n in range(20)]
 
@@ -168,13 +167,13 @@ class FakeYtDlp:
 def collect(tmp_path, monkeypatch):
     """Run the caption collector on one video and return its output folder."""
 
-    def run(yt_dlp, title="Compressor basics", wanted=None, options=()):
-        monkeypatch.setattr(transcripts.subprocess, "run", yt_dlp)
+    def run(yt_dlp, title="Compressor basics", wanted=None, options=(), ids=("abc",), encoding="utf-8"):
+        monkeypatch.setattr(yt_fetch_metadata.subprocess, "run", yt_dlp)
         (tmp_path / "list.json").write_text(json.dumps([{
-            "title": title, "id": "abc", "url": "https://www.youtube.com/watch?v=abc",
+            "title": title, "id": id, "url": f"https://www.youtube.com/watch?v={id}",
             "channel": "Studio", "upload_date": "20260102",
-        }], ensure_ascii=False), encoding="utf-8")
-        (tmp_path / "titles.txt").write_text((wanted or title) + "\n", encoding="utf-8")
+        } for id in ids], ensure_ascii=False), encoding="utf-8")
+        (tmp_path / "titles.txt").write_text((wanted or title) + "\n", encoding=encoding)
         out = tmp_path / "out"
         monkeypatch.setattr("sys.argv", [
             "yt_fetch_transcripts.py", "--metadata", str(tmp_path / "list.json"),
@@ -200,7 +199,6 @@ def test_the_moments_are_saved_too(collect):
     assert saved["lines"][7] == [21.0, FACTS[7]]
 
 
-@fault(9, "fix/collectors")
 def test_a_video_has_a_title_file(collect):
     out = collect(FakeYtDlp(human_captions(FACTS), None))
     meta = json.loads((out / "compressor_basics.meta.json").read_text(encoding="utf-8"))
@@ -208,7 +206,6 @@ def test_a_video_has_a_title_file(collect):
     assert meta["url"] == "https://www.youtube.com/watch?v=abc"
 
 
-@fault(14, "fix/collectors")
 def test_no_auto_subs_skips_automatic_captions(collect):
     yt_dlp = FakeYtDlp(None, rolling_captions(FACTS))
     out = collect(yt_dlp, options=["--no-auto-subs"])
@@ -216,14 +213,12 @@ def test_no_auto_subs_skips_automatic_captions(collect):
     assert list(out.glob("*.md")) == []
 
 
-@fault(21, "fix/collectors")
 def test_a_title_with_accents_is_matched(collect):
     title = "Beyoncé à la française: crème de la mix"
     out = collect(FakeYtDlp(human_captions(FACTS), None), title=title)
     assert len(list(out.glob("*.md"))) == 1
 
 
-@fault(17, "fix/collectors")
 def test_the_documented_list_command_writes_its_file(tmp_path, monkeypatch, capsys):
     video = json.dumps({"title": "Compressor basics", "id": "abc"})
     monkeypatch.setattr(
@@ -238,3 +233,35 @@ def test_the_documented_list_command_writes_its_file(tmp_path, monkeypatch, caps
     yt_fetch_metadata.main()
     assert "Compressor basics" in capsys.readouterr().out
     assert json.loads(out.read_text(encoding="utf-8"))[0]["id"] == "abc"
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "cp1252"])
+def test_the_title_list_may_be_saved_in_any_usual_way(collect, encoding):
+    """PowerShell 5 saves "> titles.txt" as UTF-16."""
+    out = collect(FakeYtDlp(human_captions(FACTS), None), title="#1 Crème de la mix", encoding=encoding)
+    assert len(list(out.glob("*.md"))) == 1
+
+
+def test_videos_with_the_same_title_or_none_are_all_kept(collect):
+    assert len(list(collect(FakeYtDlp(human_captions(FACTS), None), ids=("a1", "b2")).glob("*.md"))) == 2
+
+
+def test_written_captions_win_over_automatic_ones(collect):
+    out = collect(FakeYtDlp(human_captions(FACTS), rolling_captions(["wrong words"] * 40)))
+    assert "wrong words" not in next(out.glob("*.md")).read_text(encoding="utf-8")
+
+
+def test_a_failing_yt_dlp_is_quoted(collect, capsys):
+    def refused(command, **kwargs):
+        return subprocess.CompletedProcess(command, 1, "", "WARNING: x\nERROR: [youtube] abc: Sign in to confirm")
+
+    collect(refused)
+    assert "✗ ERROR: [youtube] abc: Sign in to confirm" in capsys.readouterr().out
+
+
+def test_a_missing_yt_dlp_is_explained(collect):
+    def missing(command, **kwargs):
+        raise FileNotFoundError(command[0])
+
+    with pytest.raises(SystemExit, match="uv tool install yt-dlp"):
+        collect(missing)

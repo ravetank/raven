@@ -16,6 +16,17 @@ import sys
 from pathlib import Path
 
 
+def run_yt_dlp(options: list[str]) -> subprocess.CompletedProcess:
+    try:
+        # Its output is UTF-8 because of --encoding, whatever Windows would pick
+        return subprocess.run(
+            ["yt-dlp", "--encoding", "utf-8", *options],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+    except FileNotFoundError:
+        sys.exit("ERROR: yt-dlp isn't installed. Install it with: uv tool install yt-dlp")
+
+
 def fetch_metadata(channel_url: str) -> list[dict]:
     """
     Run yt-dlp --flat-playlist -j to get all video metadata.
@@ -24,11 +35,7 @@ def fetch_metadata(channel_url: str) -> list[dict]:
     print(f"Fetching metadata from: {channel_url}", file=sys.stderr)
     print("This may take a minute for large channels...", file=sys.stderr)
 
-    result = subprocess.run(
-        ["yt-dlp", "--flat-playlist", "-j", "--no-warnings", channel_url],
-        capture_output=True,
-        text=True,
-    )
+    result = run_yt_dlp(["--flat-playlist", "-j", "--no-warnings", channel_url])
 
     if result.returncode != 0 and not result.stdout.strip():
         print(f"ERROR: yt-dlp failed: {result.stderr}", file=sys.stderr)
@@ -67,9 +74,13 @@ def main():
     videos = fetch_metadata(args.channel)
 
     if args.print_titles:
+        # Titles hold any character, which the Windows console encoding doesn't
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")
         for v in videos:
-            print(v["title"])
-        return
+            print(" ".join(v["title"].split()))
+        if not args.out:
+            return
 
     # default output filename from channel URL
     if args.out:

@@ -219,7 +219,8 @@ uv run python scraper.py --url https://forum.example.com --out corpus --max-page
 
 ### `github_scraper.py` — GitHub Issues/Discussions/Releases
 Fetches GitHub issues, discussions, and release notes via the GitHub API.
-Requires `GITHUB_TOKEN` env var for 5000 req/hour (vs 60 without).
+Set the `GITHUB_TOKEN` env var for 5000 requests an hour instead of 60. Discussions
+are only sent with a token.
 
 ```bash
 # scrape everything
@@ -382,6 +383,9 @@ twice are kept twice. The moment of each line is saved in `<title>.captions.json
 
 **Standard flow for any YouTube channel:**
 ```bash
+# 0. install yt-dlp once, and update it whenever YouTube stops working
+uv tool install yt-dlp        # later: uv tool upgrade yt-dlp
+
 # 1. get all titles
 uv run python yt_fetch_metadata.py --channel "URL" --out channel_metadata.json
 
@@ -447,18 +451,25 @@ uv run python github_scraper.py --repo owner/repo --out corpus_name
 uv run python -m app.ingest --corpus corpus_name --collection collection_name
 ```
 
-### Local Files (PDFs, PNGs, TXT, HTML)
+### Local Files
 Files on Windows drives are accessible via `/mnt/c/`, `/mnt/f/` etc.
 ```bash
-# text-only PDFs / HTML / TXT — no OCR needed
+# .md and .txt files, subfolders included
 mkdir -p data/raw/corpus_name
-cp /mnt/f/path/to/files/* data/raw/corpus_name/
+cp -r /mnt/f/path/to/files/* data/raw/corpus_name/
 uv run python -m app.ingest --corpus corpus_name
 
-# image-heavy PDFs / PNG screenshots — OCR needed
+# PDFs and PNG screenshots. OCR is only used for pages without text
 uv run python preprocess.py --input /mnt/f/path/to/files --out data/raw/corpus_name
 uv run python -m app.ingest --corpus corpus_name
 ```
+Raven names every file it can't read, such as HTML or Word files. Save those as
+`.md` or `.txt` first.
+
+> **Collected with a Raven from before December 2026?** Collect it again, then ingest
+> as usual. Forum discussions held only the first post of each page, long GitHub
+> issues only 100 comments, GitHub discussions only 20, and files with the same name
+> replaced each other. Videos, plugins and PDFs also had no title or link to cite.
 
 ### YouTube Channel
 ```bash
@@ -734,6 +745,5 @@ issue labels) are automatically converted to comma-separated strings by the
 - [ ] Ableton 11 Suite manual PDF
 - [ ] Reaper user guide PDF
 - [ ] YouTube transcript corpora — Ableton, OBS, Roland channels
-- [ ] Recursive ingest (subdirectories) — currently flat only
 - [ ] Source metadata display in Open WebUI — surface which docs answered a query
 - [ ] Corpus quality dashboard — per-collection stats, chunk distribution
