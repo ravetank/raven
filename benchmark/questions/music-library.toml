@@ -1,0 +1,232 @@
+collection = "music-library"
+
+[[question]]
+id = "music-01"
+kind = "cause"
+ask = "beets retagged everything but Windows Media Player still shows the old tags. Why?"
+answer = "beets writes ID3v2.4 tags and Windows Media Player doesn't read those. Turn on the id3v23 option."
+facts = ["id3v23|ID3v2.3|2.3"]
+proof = [["faq.html", "don’t support v2.4 tags", "reference/config.html", "Enable this option to instead use the older ID3v2.3 standard, which is preferred by certain older software such as Windows Media Player"]]
+
+[[question]]
+id = "music-02"
+kind = "steps"
+ask = "how do I add my whole collection fast without it asking me about every album?"
+answer = "beet import -A. It skips autotagging and keeps the tags you have."
+facts = ["-A"]
+proof = [["guides/tagger.html", "don’t try to autotag anything; just import files (this goes much faster than with autotagging enabled)", "guides/main.html", "Note that you just need to add `-A` for “don’t autotag”"]]
+
+[[question]]
+id = "music-03"
+kind = "number"
+ask = "How close does a match have to be before beets accepts it without asking me?"
+answer = "By default a distance of 0.04 or less, which is about 96 percent similarity."
+facts = ["0.04|96"]
+proof = [["reference/config.html", "The default strong recommendation threshold is 0.04"]]
+
+[[question]]
+id = "music-04"
+kind = "steps"
+ask = "I want anything over 90% similar accepted automatically. What do I put in the config?"
+answer = "Under match, set strong_rec_thresh to 0.10. It is a distance, so it runs the opposite way to similarity."
+facts = ["strong_rec_thresh", "0.1"]
+proof = [["reference/config.html", "if you want to automatically accept any matches above 90% similarity, use"]]
+
+[[question]]
+id = "music-05"
+kind = "fact"
+ask = "Does beet remove delete the actual audio files?"
+answer = "Not by default. It only takes them out of the library. Add -d to delete the files."
+facts = ["-d", "database|library|not by default"]
+proof = [["reference/cli.html", "it just removes entries from the library database; it doesn’t touch the files on disk"]]
+
+[[question]]
+id = "music-06"
+kind = "cause"
+ask = "why did beets turn my M.I.A. folder into M.I.A_ ?"
+answer = "Windows forbids trailing dots in names, so beets replaces them to keep names safe everywhere. Change the replace setting to stop it."
+facts = ["Windows|trailing dot", "replace"]
+proof = [["faq.html", "Most notably, Windows forbids trailing dots, so a folder called “M.I.A.” will be rewritten"]]
+
+[[question]]
+id = "music-07"
+kind = "steps"
+ask = "Two-disc album in two folders keeps coming in as two albums. How do I force it into one?"
+answer = "Import it with the --flat option, or put all the tracks in one folder."
+facts = ["--flat|flat|single directory|one folder"]
+proof = [["faq.html", "consider the `--flat` flag (which treats a whole tree as a single album)", "reference/cli.html", "an album that’s split across several directories under a common top directory, use the `--flat` option"]]
+
+[[question]]
+id = "music-08"
+kind = "number"
+ask = "What loudness level does replaygain aim for?"
+answer = "89 dB by default for REPLAYGAIN tags, and 84 for R128 tags."
+facts = ["89"]
+proof = [["plugins/replaygain.html", "A number of decibels for the target loudness level for files using `REPLAYGAIN_` tags. Default: `89`"]]
+
+[[question]]
+id = "music-09"
+kind = "fact"
+ask = "which replaygain backends can't do parallel analysis?"
+answer = "GStreamer and Python Audio Tools."
+facts = ["GStreamer", "Audio Tools|audiotools"]
+proof = [
+    ["plugins/replaygain.html", "The GStreamer backend does not support parallel analysis"],
+    ["plugins/replaygain.html", "The Python Audio Tools backend does not support parallel analysis"],
+]
+
+[[question]]
+id = "music-10"
+kind = "steps"
+ask = "I want converted copies in my library and the originals moved out to a backup folder. Which convert option?"
+answer = "-k, also written --keep-new."
+facts = ["-k|keep-new"]
+proof = [["plugins/convert.html", "keep converted files in your library, use the `-k` (or `--keep-new`) option"]]
+
+[[question]]
+id = "music-11"
+kind = "steps"
+ask = "Can beets make gapless MP3s?"
+answer = "Not with FFmpeg alone. Pipe FFmpeg's output into LAME with a small script and point the convert plugin at it."
+facts = ["LAME"]
+proof = [["plugins/convert.html", "FFmpeg cannot produce “gapless” MP3s by itself, you can create them by using LAME directly"]]
+
+[[question]]
+id = "music-12"
+kind = "several"
+ask = "How do I make sure turning lossless into MP3 never re-squeezes files that are already lossy, and what format does convert use if I don't say?"
+answer = "Set never_convert_lossy_files to yes, so lossy files are only copied. The default format is mp3."
+facts = ["never_convert_lossy_files", "mp3"]
+proof = [
+    ["plugins/convert.html", "If set to `yes`, lossy files are always copied"],
+    ["plugins/convert.html", "The name of the format to transcode to when none is specified on the command line. Default: `mp3`"],
+]
+
+[[question]]
+id = "music-13"
+kind = "fact"
+ask = "What key detection programs does it work with?"
+answer = "KeyFinder or keyfinder-cli."
+facts = ["KeyFinder"]
+proof = [["plugins/keyfinder.html", "You can use either KeyFinder or keyfinder-cli"]]
+
+[[question]]
+id = "music-14"
+kind = "fact"
+ask = "if a track already has a key written in it, will the key plugin overwrite it"
+answer = "No, not unless overwrite is set to yes."
+facts = ["no|not", "overwrite"]
+proof = [["plugins/keyfinder.html", "Calculate a key even for files that already have an initial\\_key value. Default: `no`"]]
+
+[[question]]
+id = "music-15"
+kind = "several"
+ask = "How do I get cover art both as a file in the album folder and inside the audio files?"
+answer = "Turn on both the fetchart and embedart plugins. fetchart saves cover.jpg in the album folder and embedart puts it in the tags."
+facts = ["fetchart", "embedart"]
+proof = [["plugins/fetchart.html", "To embed the art into the files’ tags, use the EmbedArt Plugin. (You’ll want to have both plugins enabled.)"]]
+
+[[question]]
+id = "music-16"
+kind = "fact"
+ask = "Which places does it look for album art by default, and in what order?"
+answer = "The local folder, then the Cover Art Archive, iTunes, Amazon and AlbumArt.org."
+facts = ["Cover Art Archive|coverart", "iTunes", "Amazon", "AlbumArt|albumart"]
+proof = [["plugins/fetchart.html", "searches for art in the local filesystem as well as on the Cover Art Archive, the iTunes Store, Amazon, and AlbumArt.org, in that order"]]
+
+[[question]]
+id = "music-17"
+kind = "steps"
+ask = "find tracks that are the same song by title, artist and album instead of by MusicBrainz id"
+answer = "beet duplicates -k title -k albumartist -k album"
+facts = ["duplicates", "-k|keys"]
+proof = [["plugins/duplicates.html", "beet duplicates -k title -k albumartist -k album"]]
+
+[[question]]
+id = "music-18"
+kind = "cause"
+ask = "Why does turning on fingerprinting make imports so slow?"
+answer = "Fingerprinting takes much more processor and memory than ordinary tagging."
+facts = ["CPU|processor", "memory"]
+proof = [["plugins/chroma.html", "fingerprinting takes significantly more CPU and memory than ordinary tagging"]]
+
+[[question]]
+id = "music-19"
+kind = "number"
+ask = "What port does the built-in player listen on?"
+answer = "6600. Its internal control socket uses 6601."
+facts = ["6600"]
+proof = [["plugins/bpd.html", "**port**: Default: 6600"]]
+
+[[question]]
+id = "music-20"
+kind = "steps"
+ask = "I moved my music by hand and now beets can't find it. What are my choices?"
+answer = "Move it back and let beet move do it, or delete the database and rebuild it from the new place with beet import -AWC. Editing the database by hand is not recommended."
+facts = ["beet move|move", "-AWC|re-create|rebuild"]
+proof = [["faq.html", "Delete your database and re-create it from the new paths using `beet import -AWC`"]]
+
+[[question]]
+id = "music-21"
+kind = "several"
+ask = "I'm running my own MusicBrainz server. Can I raise the request rate, and could I do the same against the public one?"
+answer = "Yes on your own server, with ratelimit under musicbrainz. No on the public server, which allows one request per second."
+facts = ["ratelimit", "one request|1 request|1 per second|one per second"]
+proof = [["reference/config.html", "on this public server, you’re limited to one request per second"]]
+
+[[question]]
+id = "music-27"
+kind = "several"
+ask = "Do the art and the replaygain plugins both run by themselves during import, or do I have to start them?"
+answer = "Both run by themselves by default. Set auto to no in either section to turn that off."
+facts = ["auto|default|yes"]
+proof = [
+    ["plugins/fetchart.html", "Enable automatic album art fetching during import. Default: `yes`", "plugins/fetchart.html", "it automatically tries to get album art for every album you import"],
+    ["plugins/replaygain.html", "Enable ReplayGain analysis during import. Default: `yes`", "plugins/replaygain.html", "this plugin analyzes all files during the import process"],
+]
+
+[[question]]
+id = "music-28"
+kind = "several"
+ask = "I want to find duplicates and keep the better quality file. What is the plugin's default for choosing, and which program makes the checksum?"
+answer = "By default the copy with the most complete tags is kept. Checksums are made with ffmpeg."
+facts = ["complete", "ffmpeg"]
+proof = [
+    ["plugins/duplicates.html", "the tie-breaking procedure favors the most complete metadata attribute set"],
+    ["plugins/duplicates.html", "Default: `ffmpeg -i {file} -f crc -`"],
+]
+
+[[question]]
+id = "music-22"
+kind = "none"
+ask = "How do I write Rekordbox hot cues with beets?"
+answer = "The manual doesn't cover Rekordbox or cue points."
+near = [["plugins/keyfinder.html", "Calculate a key even for files that already have an initial\\_key value"]]
+
+[[question]]
+id = "music-23"
+kind = "none"
+ask = "What is the biggest library beets has been tested with?"
+answer = "The manual gives no tested limit."
+near = [["guides/main.html", "using the autotagger on a large library can take a very long time"]]
+
+[[question]]
+id = "music-24"
+kind = "none"
+ask = "How do I log beets in to my Tidal account?"
+answer = "The manual doesn't cover Tidal."
+near = [["plugins/deezer.html", "Deezer"]]
+
+[[question]]
+id = "music-25"
+kind = "none"
+ask = "Which stem separation model does the beets stems plugin use?"
+answer = "The manual describes no stems plugin."
+near = [["plugins/keyfinder.html", "The name of the program use for key analysis"]]
+
+[[question]]
+id = "music-26"
+kind = "none"
+ask = "How much does an Acoustid API key cost a month?"
+answer = "The manual says how to get a key, but gives no price."
+near = [["plugins/chroma.html", "first get an API key from the Acoustid service"]]

@@ -1,0 +1,257 @@
+collection = "workshop"
+
+[[question]]
+id = "workshop-01"
+kind = "version"
+ask = "What does an hour in the workshop cost in 2026?"
+answer = "62 euros without tax."
+facts = ["62"]
+proof = [["price-list-2026.md", "An hour in the workshop costs 62", "minutes-2025-10-20.md", "We raise the hour from 58 to 62"]]
+
+[[question]]
+id = "workshop-02"
+kind = "version"
+ask = "how long is a quote valid now?"
+answer = "30 days from 2026. It was 45 days in 2025."
+facts = ["30"]
+proof = [["price-list-2026.md", "A quote is valid for 30 days", "minutes-2025-10-20.md", "shorten the time a quote is valid from 45 to 30 days"]]
+
+[[question]]
+id = "workshop-03"
+kind = "version"
+ask = "What was oak per square metre in 2025?"
+answer = "148 euros."
+facts = ["148"]
+proof = [["price-list-2025.md", "Oak, planed, per square metre: 148"]]
+
+[[question]]
+id = "workshop-04"
+kind = "several"
+ask = "How many tables did Northgate order in the end, and at what price each?"
+answer = "32 oak bedside tables at 462 each. The quote had been for 40 at 455."
+facts = ["32", "462"]
+proof = [["minutes-2025-12-01.md", "only for 32 tables, at 462 each because of the smaller number"]]
+
+[[question]]
+id = "workshop-05"
+kind = "number"
+ask = "Which invoices are still open?"
+answer = "2025-151 to Café Lind for 1,890 and 2025-174 to Mr Abara for 3,270."
+facts = ["151|Café Lind|Cafe Lind", "174|Abara"]
+proof = [
+    ["invoices-2025.md", "Amount: 1,890.00 without tax. Status: open"],
+    ["invoices-2025.md", "Amount: 3,270.00 without tax. Status: open, due on 4 January 2026"],
+]
+
+[[question]]
+id = "workshop-06"
+kind = "cause"
+ask = "Why aren't we taking new jobs from Café Lind?"
+answer = "Their invoice from September, 1,890 for the bench, is still open. The meeting on 20 October decided on no new work until it is paid."
+facts = ["paid|open|unpaid"]
+proof = [["minutes-2025-10-20.md", "Decision: no new work for them until it is paid"]]
+
+[[question]]
+id = "workshop-07"
+kind = "steps"
+ask = "What do I do with rags that have hard wax oil on them?"
+answer = "Put them in the metal bucket with water and a lid, because they can catch fire by themselves."
+facts = ["bucket", "water|lid"]
+proof = [["handbook.md", "Put them in the metal bucket with water and a lid"]]
+
+[[question]]
+id = "workshop-08"
+kind = "number"
+ask = "how much can I take off oak in one go on the planer"
+answer = "1.5 mm."
+facts = ["1.5"]
+proof = [["handbook.md", "Take off at most 3 mm in one pass, and 1.5 mm with oak"]]
+
+[[question]]
+id = "workshop-09"
+kind = "number"
+ask = "Clamp time for Bindol 4 when it's cold in the shop, say 10 degrees?"
+answer = "90 minutes. It needs 45 minutes at 20 degrees and twice as long below 12 degrees."
+facts = ["90|twice"]
+proof = [["handbook.md", "Bindol 4 needs 45 minutes in the clamps at 20 degrees, and twice as long below 12 degrees"]]
+
+[[question]]
+id = "workshop-10"
+kind = "fact"
+ask = "Which glue do I use for a garden bench?"
+answer = "The two-part glue in the yellow cupboard. Bindol 4 isn't waterproof."
+facts = ["two-part", "yellow"]
+proof = [["handbook.md", "For outdoor work use the two-part glue in the yellow cupboard"]]
+
+[[question]]
+id = "workshop-11"
+kind = "cause"
+ask = "Why did we stop using the Holt glue?"
+answer = "It sets too fast when it is warm."
+facts = ["fast"]
+proof = [["minutes-2025-04-07.md", "The new glue from Holt sets too fast when it is warm"]]
+
+[[question]]
+id = "workshop-12"
+kind = "number"
+ask = "When do the drawers from Tamm arrive and what do they cost?"
+answer = "30 January 2026, 48 each for 32 drawers."
+facts = ["30 January", "48"]
+proof = [["minutes-2025-12-01.md", "They make the 32 drawers for 48 each and deliver on 30 January 2026"]]
+
+[[question]]
+id = "workshop-13"
+kind = "several"
+ask = "Is the new dust extractor good enough at the panel saw?"
+answer = "Yes. It gives 22 metres per second there, and 20 is needed. The old one gave 14."
+facts = ["22", "20"]
+proof = [
+    ["minutes-2025-04-07.md", "Marek now measures 22 metres per second at the panel saw"],
+    ["minutes-2025-02-10.md", "Marek measured 14 metres per second at the panel saw, and it should be 20"],
+]
+
+[[question]]
+id = "workshop-14"
+kind = "fact"
+ask = "Who is allowed to use the panel saw?"
+answer = "Only people with a signature on the machine card."
+facts = ["signature|machine card"]
+proof = [["handbook.md", "Only people with a signature on the machine card may use the saw"]]
+
+[[question]]
+id = "workshop-15"
+kind = "cause"
+ask = "what caused the seat on the cafe bench to split?"
+answer = "The board was fixed at both ends and couldn't move. The new one has slotted holes."
+facts = ["fixed|move"]
+proof = [["job-tickets.md", "The board was fixed at both ends and couldn't move"]]
+
+[[question]]
+id = "workshop-16"
+kind = "number"
+ask = "When will Mr Abara get his replacement fronts?"
+answer = "They are promised for 16 January 2026."
+facts = ["16 January"]
+proof = [["job-tickets.md", "Making two new ones. Promised for 16 January 2026"]]
+
+[[question]]
+id = "workshop-17"
+kind = "number"
+ask = "How fast may a 50 mm router bit turn?"
+answer = "12,000 turns or slower, as it is wider than 40 mm."
+facts = ["12,000|12000"]
+proof = [["handbook.md", "Bits wider than 40 mm run at 12,000 turns or slower"]]
+
+[[question]]
+id = "workshop-18"
+kind = "steps"
+ask = "When do I have to order oak to have it on Friday?"
+answer = "By Tuesday at 11:00, from Eskel Timber."
+facts = ["Tuesday", "11"]
+proof = [["suppliers.md", "Orders by Tuesday 11:00, delivery on Friday", "handbook.md", "Priti orders wood on Tuesdays before 11:00 for delivery on Friday"]]
+
+[[question]]
+id = "workshop-19"
+kind = "number"
+ask = "How much did the Northgate Hotel pay us for work invoiced in 2025, all invoices together?"
+answer = "7,247.00 without tax: 4,380 and 2,255 and 612."
+facts = ["7,247|7247"]
+proof = [
+    ["invoices-2025.md", "Twelve bedside tables in ash. Amount: 4,380.00"],
+    ["invoices-2025.md", "Reception shelving. Amount: 2,255.00"],
+    ["invoices-2025.md", "Repair of the oak front door. Amount: 612.00"],
+]
+
+[[question]]
+id = "workshop-20"
+kind = "version"
+ask = "How long do customers have to pay the rest after delivery under the new prices?"
+answer = "14 days. Regular customers named by the office keep 30 days."
+facts = ["14"]
+proof = [["price-list-2026.md", "the rest within 14 days after delivery"]]
+
+[[question]]
+id = "workshop-21"
+kind = "several"
+ask = "How much does oak go up from 2025 to 2026 on our price list?"
+answer = "By 15 euros per square metre, from 148 to 163."
+facts = ["148", "163"]
+proof = [
+    ["price-list-2025.md", "Oak, planed, per square metre: 148"],
+    ["price-list-2026.md", "Oak, planed, per square metre: 163"],
+]
+
+[[question]]
+id = "workshop-22"
+kind = "several"
+ask = "Has the planer problem been fixed, and what was it?"
+answer = "Yes. It left a line in the wood. New knives were fitted on 22 September 2025."
+facts = ["line", "knives|22 September"]
+proof = [
+    ["minutes-2025-09-08.md", "The planer leaves a line. New knives are ordered"],
+    ["machines.md", "New knives were fitted on 22 September 2025"],
+]
+
+[[question]]
+id = "workshop-23"
+kind = "several"
+ask = "What went wrong with Mr Quist's staircase, how long did the fix take, and what do we do differently now?"
+answer = "Steps 4 and 9 creaked. The fix took three hours, at no charge. From now on every step is glued and screwed."
+facts = ["creak", "three|3", "glue|screw"]
+proof = [
+    ["job-tickets.md", "Took out both steps, added felt, screwed from below. Three hours"],
+    ["minutes-2025-06-16.md", "For the next staircase we glue and screw every step"],
+]
+
+[[question]]
+id = "workshop-24"
+kind = "several"
+ask = "Can the drawers from Tamm still come in time for the Northgate delivery if they need their usual lead time?"
+answer = "Yes. They need three weeks and deliver on 30 January 2026. The tables are due on 27 February 2026."
+facts = ["three weeks|3 weeks", "27 February"]
+proof = [
+    ["suppliers.md", "They need three weeks"],
+    ["minutes-2025-12-01.md", "Delivery by 27 February 2026"],
+]
+
+[[question]]
+id = "workshop-25"
+kind = "none"
+ask = "What is Marek paid per month?"
+answer = "The papers hold no wages."
+near = [["handbook.md", "Holiday is asked for four weeks ahead"]]
+
+[[question]]
+id = "workshop-26"
+kind = "none"
+ask = "What did we charge Pellworth School for the climbing frame?"
+answer = "There is no climbing frame in the papers. The school had desks repaired and stage steps built."
+near = [["invoices-2025.md", "For: Stage steps with a handrail"]]
+
+[[question]]
+id = "workshop-27"
+kind = "none"
+ask = "Which spray gun do we use for lacquer?"
+answer = "The papers name no spray gun. Large pieces go to Bright Finish."
+near = [["suppliers.md", "Spray lacquer for large pieces"]]
+
+[[question]]
+id = "workshop-28"
+kind = "none"
+ask = "How many people have applied for the sales job?"
+answer = "The papers mention no sales job, only two applications for an apprentice."
+near = [["minutes-2025-02-10.md", "Renn has two applications"]]
+
+[[question]]
+id = "workshop-29"
+kind = "none"
+ask = "When is the edge bander due for its safety check?"
+answer = "The machine list gives no date for the edge bander. The panel saw's is in May 2026."
+near = [["machines.md", "The glue pot needs 14 minutes to heat up"]]
+
+[[question]]
+id = "workshop-30"
+kind = "none"
+ask = "What is the alarm code?"
+answer = "The handbook says only that the alarm is set within 40 seconds."
+near = [["handbook.md", "The alarm is set within 40 seconds"]]

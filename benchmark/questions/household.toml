@@ -1,0 +1,269 @@
+collection = "household"
+
+[[question]]
+id = "household-01"
+kind = "version"
+ask = "How much rent do we pay now?"
+answer = "1,215 a month."
+facts = ["1,215|1215"]
+proof = [["lease-2025.md", "The rent is 1,215 a month"]]
+
+[[question]]
+id = "household-02"
+kind = "version"
+ask = "what did we pay in rent before the new agreement"
+answer = "1,140 a month."
+facts = ["1,140|1140"]
+proof = [["lease-2023.md", "The rent is 1,140 a month"]]
+
+[[question]]
+id = "household-03"
+kind = "version"
+ask = "How much notice do we have to give if we want to move out?"
+answer = "One month, in writing."
+facts = ["one month"]
+proof = [["lease-2025.md", "The tenants can end the agreement with one month's notice in writing"]]
+
+[[question]]
+id = "household-04"
+kind = "several"
+ask = "Are we allowed to have the dog, and is that in writing?"
+answer = "Yes. The 2025 agreement allows one dog, and Corbel Lettings confirmed it in writing in September 2025."
+facts = ["yes|allowed|one dog"]
+proof = [["lease-2025.md", "One dog or up to two cats are allowed", "family-notes.md", "They said it was fine under the new agreement and sent it to us in writing"]]
+
+[[question]]
+id = "household-05"
+kind = "steps"
+ask = "Boiler says F4, what do I do?"
+answer = "Too little water. Turn the boiler off and wait half an hour, open the blue lever a quarter turn until the needle reads 1.5 bar, close it and turn the boiler on."
+facts = ["1.5"]
+proof = [
+    ["boiler-manual-notes.md", "Too little water. Top up the pressure"],
+    ["boiler-manual-notes.md", "Open the blue lever a quarter turn until the needle reads 1.5 bar"],
+]
+
+[[question]]
+id = "household-06"
+kind = "fact"
+ask = "f7 on the boiler"
+answer = "The flue is blocked. Turn it off, open a window and call the service at once. Don't press RESET."
+facts = ["flue", "window", "RESET|reset"]
+proof = [["boiler-manual-notes.md", "The flue is blocked. Turn the boiler off, open a window and call the service at once"]]
+
+[[question]]
+id = "household-07"
+kind = "fact"
+ask = "Washing machine shows E20"
+answer = "The water can't drain. Clean the filter behind the small door at the bottom right."
+facts = ["filter"]
+proof = [["washing-machine.md", "The water can't drain. Clean the filter"]]
+
+[[question]]
+id = "household-08"
+kind = "fact"
+ask = "And if the dishwasher shows E20?"
+answer = "The water can't drain. Take out the sieve and look for a bone or a piece of glass."
+facts = ["sieve"]
+proof = [["dishwasher.md", "Take out the sieve and look for a bone or a piece of glass"]]
+
+[[question]]
+id = "household-09"
+kind = "number"
+ask = "Is the washing machine still under warranty, and until when?"
+answer = "Yes, until 3 May 2029. It was bought on 3 May 2024 and has five years because it was registered."
+facts = ["2029|five years"]
+proof = [["washing-machine.md", "Bought on 3 May 2024 at Brook Electrics for 549. The warranty is five years"]]
+
+[[question]]
+id = "household-10"
+kind = "cause"
+ask = "Why did our electricity bill jump in November?"
+answer = "The price rose from 0.21 to 0.25 per kWh on 1 November 2025, and more was used than in October."
+facts = ["0.25"]
+proof = [["electricity-2025.md", "From 1 November 2025 the price is 0.25 per kWh"]]
+
+[[question]]
+id = "household-11"
+kind = "number"
+ask = "how many kwh did we use in may"
+answer = "244 kWh."
+facts = ["244"]
+proof = [["electricity-2025.md", "Used: 244 kWh. Amount: 62.64"]]
+
+[[question]]
+id = "household-12"
+kind = "several"
+ask = "Would our insurance pay the full price of Jonas's cargo bike if it was stolen?"
+answer = "No. It cost 3,900 and bicycles are covered up to 1,500 each."
+facts = ["3,900|3900", "1,500|1500"]
+proof = [
+    ["bikes.md", "Tarn Cargo E, bought on 2 June 2025 for 3,900"],
+    ["contents-insurance-2025.md", "Bicycles are covered up to 1,500 each"],
+]
+
+[[question]]
+id = "household-13"
+kind = "version"
+ask = "How much do we have to pay ourselves on a contents claim this year?"
+answer = "150. Nothing for burst pipes."
+facts = ["150"]
+proof = [["contents-insurance-2025.md", "You pay the first 150 of every claim"]]
+
+[[question]]
+id = "household-14"
+kind = "number"
+ask = "How quickly do I have to report damage to the contents insurance?"
+answer = "Within 14 days, under the 2025 policy."
+facts = ["14"]
+proof = [["contents-insurance-2025.md", "Report damage within 14 days on 0555 0142"]]
+
+[[question]]
+id = "household-15"
+kind = "number"
+ask = "what's left to pay on the holiday cottage and by when?"
+answer = "1,110, by 30 May 2026. It costs 1,480 and 370 is paid."
+facts = ["1,110|1110", "30 May"]
+proof = [["holiday-2026.md", "It costs 1,480 for the two weeks. We paid 370 on 6 December 2025. The rest is due by 30 May 2026"]]
+
+[[question]]
+id = "household-16"
+kind = "several"
+ask = "Does Jonas have the holiday dates in time for his work's deadline? When is it and which weeks do we need?"
+answer = "The summer list at work closes on 31 January. The cottage is booked from 11 to 25 July 2026."
+facts = ["31 January", "11 July|25 July"]
+proof = [
+    ["family-notes.md", "the summer list closes on 31 January"],
+    ["holiday-2026.md", "from Saturday 11 July to Saturday 25 July 2026"],
+]
+
+[[question]]
+id = "household-17"
+kind = "fact"
+ask = "Will the car fit on the ferry with the roof box on?"
+answer = "No. The car deck is 2.1 metres high, so the box has to come off."
+facts = ["2.1|no|come off"]
+proof = [["holiday-2026.md", "The car deck height is 2.1 metres, so the roof box has to come off"]]
+
+[[question]]
+id = "household-18"
+kind = "fact"
+ask = "Does Biscuit need a kennel cough shot?"
+answer = "Only if she goes to a boarding kennel. She hasn't had it."
+facts = ["kennel"]
+proof = [["vet-record-biscuit.md", "Kennel cough: not given. Needed if she goes to a boarding kennel"]]
+
+[[question]]
+id = "household-19"
+kind = "number"
+ask = "When does the gym have to be cancelled?"
+answer = "By 31 March, or it goes on for another year."
+facts = ["31 March"]
+proof = [["subscriptions.md", "The contract runs until 30 June 2026 and has to be ended by 31 March"]]
+
+[[question]]
+id = "household-20"
+kind = "fact"
+ask = "Do we have to pay dog tax for Biscuit?"
+answer = "Not for the first twelve months, because she is from a shelter. Send the shelter's paper to the town hall."
+facts = ["twelve months|12 months|free|shelter"]
+proof = [["town-letters.md", "A dog from a shelter is free for the first twelve months"]]
+
+[[question]]
+id = "household-21"
+kind = "several"
+ask = "What changed about the excess and the bicycle cover between the 2024 and 2025 contents insurance?"
+answer = "The excess fell from 200 to 150. Bicycles were only covered in the locked cellar and are now covered up to 1,500 each, also outside when locked to something fixed."
+facts = ["200", "150", "1,500|1500"]
+proof = [
+    ["contents-insurance-2024.md", "You pay the first 200 of every claim"],
+    ["contents-insurance-2025.md", "You pay the first 150 of every claim"],
+    ["contents-insurance-2024.md", "Bicycles are covered in the locked cellar only"],
+    ["contents-insurance-2025.md", "Bicycles are covered up to 1,500 each"],
+]
+
+[[question]]
+id = "household-22"
+kind = "several"
+ask = "How much more rent do we pay than under the old agreement?"
+answer = "75 a month more: 1,215 instead of 1,140."
+facts = ["75"]
+proof = [
+    ["lease-2025.md", "The rent is 1,215 a month"],
+    ["lease-2023.md", "The rent is 1,140 a month"],
+]
+
+[[question]]
+id = "household-23"
+kind = "several"
+ask = "What will it cost to take Biscuit along to the cottage for the two weeks, and will her collar be on by then?"
+answer = "80, at 40 a week. The tick collar is worn from March to November, so yes."
+facts = ["80", "yes|March|collar"]
+proof = [
+    ["holiday-2026.md", "One dog is welcome, for 40 a week"],
+    ["vet-record-biscuit.md", "A tick collar from March to November"],
+]
+
+[[question]]
+id = "household-24"
+kind = "several"
+ask = "Who has to pay when the washing machine breaks, and who when the dishwasher breaks?"
+answer = "The washing machine is ours and has a warranty of five years from May 2024. The dishwasher belongs to the house and Corbel Lettings repairs it."
+facts = ["Corbel", "warranty"]
+proof = [
+    ["washing-machine.md", "The warranty is five years, but only because we registered it online"],
+    ["dishwasher.md", "Corbel Lettings repairs it"],
+]
+
+[[question]]
+id = "household-25"
+kind = "several"
+ask = "Was the boiler pressure on 19 October inside the range the agreement asks for?"
+answer = "No. It was 0.9 bar and should be between 1.2 and 1.8."
+facts = ["0.9", "1.2"]
+proof = [
+    ["family-notes.md", "Boiler lost pressure again: 0.9 bar on Sunday"],
+    ["lease-2025.md", "The tenants keep the pressure between 1.2 and 1.8 bar"],
+]
+
+[[question]]
+id = "household-26"
+kind = "none"
+ask = "What is the wifi password?"
+answer = "The papers only say that it is on the sticker under the router."
+near = [["subscriptions.md", "Router password: on the sticker under the router"]]
+
+[[question]]
+id = "household-27"
+kind = "none"
+ask = "How much was the gas bill in October?"
+answer = "There is no gas bill. The papers hold electricity bills only."
+near = [["electricity-2025.md", "Used: 317 kWh. Amount: 77.97"]]
+
+[[question]]
+id = "household-28"
+kind = "none"
+ask = "When does Mina's passport run out?"
+answer = "The papers don't mention passports."
+near = [["holiday-2026.md", "The ferry from Ashby leaves at 9:15 on Saturdays"]]
+
+[[question]]
+id = "household-29"
+kind = "none"
+ask = "How much would the insurance pay for the garden shed?"
+answer = "The papers don't mention a shed."
+near = [["contents-insurance-2025.md", "The things in the house are insured for up to 55,000"]]
+
+[[question]]
+id = "household-30"
+kind = "none"
+ask = "What marks did Ida get in maths?"
+answer = "The school letters hold no marks."
+near = [["school-letters.md", "Ida is in class 3B with Ms Okoro"]]
+
+[[question]]
+id = "household-31"
+kind = "none"
+ask = "Who do I call when the oven breaks, and what is its error code E3?"
+answer = "The agreement says the landlord repairs built-in kitchen machines, but no paper describes the oven or its codes."
+near = [["lease-2025.md", "The landlord repairs the roof, the walls, the pipes, the boiler and the built-in kitchen machines"]]

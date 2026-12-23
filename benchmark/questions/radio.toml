@@ -1,0 +1,189 @@
+collection = "radio"
+
+[[question]]
+id = "radio-01"
+kind = "fact"
+ask = "how strong a signal can I feed into the HackRF One before I fry it?"
+answer = "-5 dBm is the maximum. More can damage it permanently."
+facts = ["-5 dBm"]
+proof = [["faq.html", "The maximum RX power of HackRF One is -5 dBm. Exceeding -5 dBm can result in permanent damage!"]]
+
+[[question]]
+id = "radio-02"
+kind = "fact"
+ask = "Can one HackRF send and receive at the same time?"
+answer = "No, it is half-duplex. It can transmit or receive, but not both at once."
+facts = ["half-duplex|not both|no"]
+proof = [["faq.html", "This means that it can transmit or receive but not both at the same time.", "hackrf_one.html", "half-duplex transceiver"]]
+
+[[question]]
+id = "radio-03"
+kind = "cause"
+ask = "There's always a big spike in the middle of my waterfall no matter what I tune to. Is that a real station?"
+answer = "No. It is a DC offset, an artifact of how the device measures, and all quadrature sampling systems have it."
+facts = ["DC offset|DC bias|DC spike|DC component"]
+proof = [["faq.html", "It’s an artifact of the measurement system, not an indication of a received radio signal.", "faq.html", "regardless of the frequenecy you are tuned to, you are seeing a DC offset"]]
+
+[[question]]
+id = "radio-04"
+kind = "steps"
+ask = "what's the best way to work around the DC spike without losing signal near the centre"
+answer = "Use offset tuning: tune to a nearby frequency so the signal sits away from 0 Hz, and shift it back digitally if needed."
+facts = ["offset tuning|nearby frequency"]
+proof = [["faq.html", "The best way to handle DC offset for most applications is to use offset tuning"]]
+
+[[question]]
+id = "radio-05"
+kind = "number"
+ask = "What steps does the LNA gain move in, and how high does it go?"
+answer = "0 to 40 dB in steps of 8 dB."
+facts = ["40", "8"]
+proof = [["faq.html", "IF (“lna”, 0 to 40 dB in 8 dB steps)", "hackrf_tools.html", "RX LNA (IF) gain, 0-40dB, 8dB steps"]]
+
+[[question]]
+id = "radio-06"
+kind = "fact"
+ask = "good starting gain settings for receiving?"
+answer = "RF 0 (off), IF 16, baseband 16."
+facts = ["16"]
+proof = [["setting_gain.html", "A good default setting to start with is RF=0 (off), IF=16, baseband=16."]]
+
+[[question]]
+id = "radio-07"
+kind = "version"
+ask = "What is the lowest frequency the old Jawbreaker board covers?"
+answer = "30 MHz. The HackRF One goes down to 1 MHz."
+facts = ["30 MHz"]
+proof = [["jawbreaker.html", "operating freq: 30 MHz to 6 GHz"]]
+
+[[question]]
+id = "radio-08"
+kind = "several"
+ask = "Compare the lowest supported sample rate of the Jawbreaker with that of the HackRF One."
+answer = "8 Msps on Jawbreaker, 2 Msps on HackRF One."
+facts = ["8 Msps|8 million", "2 Msps|2 million"]
+proof = [["jawbreaker.html", "supported sample rates: 8 Msps to 20 Msps (quadrature)"], ["hackrf_one.html", "supported sample rates: 2 Msps to 20 Msps (quadrature)"]]
+
+[[question]]
+id = "radio-09"
+kind = "version"
+ask = "Which chip replaced the MAX2837, and in which HackRF One revision?"
+answer = "The MAX2839, in revision r9."
+facts = ["MAX2839", "r9"]
+proof = [["list_of_hardware_revisions.html", "MAX2837 was replaced by MAX2839."]]
+
+[[question]]
+id = "radio-10"
+kind = "version"
+ask = "my hackrf one was made in 2021 and has the SKY13350 switches, which revision is it"
+answer = "r7."
+facts = ["r7"]
+proof = [["list_of_hardware_revisions.html", "SKY13453 RF switches were reverted to SKY13350."]]
+
+[[question]]
+id = "radio-11"
+kind = "steps"
+ask = "How do I get a HackRF One into DFU mode?"
+answer = "Hold the DFU button while powering it on or while pressing and releasing RESET, then let go once the 3V3 light is on. The 1V8 light stays off."
+facts = ["hold", "DFU button", "RESET|power"]
+proof = [["updating_firmware.html", "To start up HackRF One in DFU mode, hold down the DFU button while powering it on or while pressing and releasing the RESET button.", "hackrfs_buttons.html", "Press and hold the DFU button. While holding the DFU button, reset the HackRF One"]]
+
+[[question]]
+id = "radio-12"
+kind = "version"
+ask = "How do you put a Jawbreaker in DFU mode? It has no button."
+answer = "Short pins 1 and 2 of header P32 while power is first supplied."
+facts = ["P32", "1 and 2|1 & 2|1-2|pins 1"]
+proof = [["updating_firmware.html", "The pins that must be shorted are pins 1 and 2 of header P32 on Jawbreaker."]]
+
+[[question]]
+id = "radio-13"
+kind = "fact"
+ask = "Do I flash the .bin or the .dfu file when I use hackrf_spiflash?"
+answer = "The .bin file. The .dfu file is only for DFU mode."
+facts = [".bin|bin"]
+proof = [["updating_firmware.html", "When writing a firmware image to SPI flash, be sure to select firmware with a filename ending in “.bin”."]]
+
+[[question]]
+id = "radio-14"
+kind = "several"
+ask = "I'm triggering one HackRF One from another. Which two pins do I join, and what cable keeps their clocks in step?"
+answer = "Trigger output, pin 15 of P28, to trigger input, pin 16 of P28 on the other. An SMA cable from CLKOUT to CLKIN shares the clock."
+facts = ["15", "16", "CLKOUT|CLKIN|SMA"]
+proof = [["hardware_triggering.html", "Next use a jumper wire to connect P28 pin 15 (trigger output) on one HackRF One to P28 pin 16 (trigger input)"], ["external_clock_interface.html", "You may directly connect the CLKOUT port of one HackRF One to the CLKIN port of another HackRF One.", "hardware_triggering.html", "This may be accomplished by connecting one’s CLKIN to the other’s CLKOUT"]]
+
+[[question]]
+id = "radio-15"
+kind = "number"
+ask = "what frequency and voltage does the clock input want"
+answer = "A 10 MHz square wave at 3.3 V."
+facts = ["10 MHz", "3.3 V|3.3V"]
+proof = [["external_clock_interface.html", "The CLKIN port on HackRF One is a high impedance input that expects 3.3 V square wave at 10 MHz."]]
+
+[[question]]
+id = "radio-16"
+kind = "fact"
+ask = "Which jumpers do I fit on an Opera Cake to give it address 6?"
+answer = "A2 and A1, but not A0."
+facts = ["A2", "A1"]
+proof = [["opera_cake_board_addressing.html", "| 6 | Yes | Yes | No |"]]
+
+[[question]]
+id = "radio-17"
+kind = "fact"
+ask = "In Opera Cake frequency mode, what happens when I tune above every band I listed?"
+answer = "The last band listed is the default, so its port is used."
+facts = ["last"]
+proof = [["opera_cake_modes_of_operation.html", "The final band specified will be used for frequencies not covered by the other bands specified."]]
+
+[[question]]
+id = "radio-18"
+kind = "number"
+ask = "how many antenna switch boards can I pile on one HackRF"
+answer = "Up to eight Opera Cakes, each with its own address."
+facts = ["eight|8"]
+proof = [["opera_cake.html", "Up to eight Opera Cakes may be stacked onto a single HackRF One"]]
+
+[[question]]
+id = "radio-19"
+kind = "cause"
+ask = "Computer doesn't see my HackRF at all when I plug it in. What should I try first?"
+answer = "Try other USB cables. Many carry too little power or no data."
+facts = ["cable"]
+proof = [["usb_cables.html", "it is very possible that your Micro USB cable is not meeting HackRF One’s requirements"]]
+
+[[question]]
+id = "radio-20"
+kind = "several"
+ask = "How much current does the HackRF draw from USB, and how much can it pass on to a powered antenna?"
+answer = "It needs 500 mA at 5 V from USB. It supplies at most 50 mA at 3.0 to 3.3 V on the antenna port."
+facts = ["500 mA", "50 mA"]
+proof = [["hackrf_minimum_requirements.html", "HackRF requires you to supply 500 mA at 5 V DC to your HackRF via the USB port."], ["hackrf_one.html", "software-controlled antenna port power (max 50 mA at 3.0 to 3.3 V)", "jawbreaker.html", "HackRF One can supply up to 50 mA at 3.0 to 3.3 V DC on the antenna port"]]
+
+[[question]]
+id = "radio-21"
+kind = "none"
+ask = "What is the maximum transmit power of the HackRF One at 7 GHz?"
+answer = "The manual doesn't say. It only covers up to 6 GHz."
+near = [["faq.html", "4000 MHz to 6000 MHz: -10 dBm to 0 dBm, generally decreasing as frequency increases"]]
+
+[[question]]
+id = "radio-22"
+kind = "none"
+ask = "How long is the warranty on a HackRF One?"
+answer = "The manual doesn't mention a warranty."
+near = [["faq.html", "HackRF is designed and manufactured by Great Scott Gadgets."]]
+
+[[question]]
+id = "radio-23"
+kind = "none"
+ask = "Which RF switch chip is used in the HackRF One r10?"
+answer = "The manual's list of revisions stops at r9."
+near = [["list_of_hardware_revisions.html", "MAX2837 was replaced by MAX2839."]]
+
+[[question]]
+id = "radio-24"
+kind = "none"
+ask = "how many hours does the hackrf one run on its internal battery"
+answer = "The manual describes no battery. It is powered over USB."
+near = [["hackrf_one.html", "power supply: USB bus power"]]

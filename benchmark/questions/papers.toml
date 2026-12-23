@@ -1,0 +1,218 @@
+collection = "papers"
+
+[[question]]
+id = "papers-01"
+kind = "number"
+ask = "How much faster is climpred than MurCSS at checking a global 5 degree climate forecast?"
+answer = "8 seconds against 8 minutes, about 60 times faster, though climpred works on data that is already prepared."
+facts = ["8 seconds", "8 minutes"]
+proof = [["climpred.md", "predictions in 8 seconds, compared to the 8 minutes required by `MurCSS`"]]
+
+[[question]]
+id = "papers-02"
+kind = "fact"
+ask = "which file formats does cellpy read straight from the battery tester?"
+answer = "Those of Arbin, Maccor, PEC, Neware and BioLogic testers. Others can be described in a YAML file."
+facts = ["Arbin", "Maccor", "PEC", "Neware", "BioLogic"]
+proof = [["cellpy.md", "can directly parse the data from most common commercial battery testers"]]
+
+[[question]]
+id = "papers-03"
+kind = "several"
+ask = "One package reads battery test results and another simulates whole battery packs. Which is which, and what is the pack one built on?"
+answer = "cellpy reads and analyses battery test data. liionpack simulates packs and builds on PyBaMM."
+facts = ["cellpy", "liionpack", "PyBaMM"]
+proof = [
+    ["cellpy.md", "library for processing and analysis of battery testing data"],
+    ["liionpack.md", "a PyBaMM-affiliated Python package for simulating large systems of batteries connected in series and parallel"],
+]
+
+[[question]]
+id = "papers-04"
+kind = "number"
+ask = "How far off is liionpack from a plain PyBaMM run for a single battery?"
+answer = "Less than 0.01 percent, when the busbar resistance is negligible."
+facts = ["0.01"]
+proof = [["liionpack.md", "deviates by less than 0.01% from a pure `PyBaMM` simulation"]]
+
+[[question]]
+id = "papers-05"
+kind = "several"
+ask = "Which solver should I pick in liionpack for one workstation, and which for a cluster?"
+answer = "Casadi for a single workstation, ray or dask for clusters."
+facts = ["Casadi", "ray|dask"]
+proof = [["liionpack.md", "uses multi-threading and works well for single workstations"]]
+
+[[question]]
+id = "papers-06"
+kind = "version"
+ask = "what can emcee 3 do that the original couldn't?"
+answer = "Its main new feature is the moves interface, with several ensemble moves and custom proposals. It can also save samples to disk as it runs."
+facts = ["moves"]
+proof = [["emcee.md", "The most important new feature included in the version 3.0 release of ``emcee`` is the new ``moves`` interface"]]
+
+[[question]]
+id = "papers-07"
+kind = "fact"
+ask = "Can emcee write its results to disk while it's sampling?"
+answer = "Yes, with the HDFBackend class. By default it keeps them in memory."
+facts = ["HDF"]
+proof = [["emcee.md", "it now also includes a ``HDFBackend`` class that serializes the chain to disk"]]
+
+[[question]]
+id = "papers-08"
+kind = "version"
+ask = "When did the very first Parcels come out?"
+answer = "July 2017."
+facts = ["July 2017|2017"]
+proof = [["parcels.md", "The first release of Parcels was in July 2017"]]
+
+[[question]]
+id = "papers-09"
+kind = "version"
+ask = "What did Parcels 4 change about how it takes in data?"
+answer = "It works directly on Xarray datasets and supports unstructured grids."
+facts = ["Xarray", "unstructured"]
+proof = [["parcels.md", "overhauls the software internals to natively leverage Xarray [@Hoyer2017] dataset objects, and adds support for simulating particles on unstructured grids"]]
+
+[[question]]
+id = "papers-10"
+kind = "fact"
+ask = "Which drift tracking tool do they recommend for search and rescue?"
+answer = "OpenDrift."
+facts = ["OpenDrift"]
+proof = [["parcels.md", "OpenDrift is very good for Search-and-Rescue simulations and operational forecasting"]]
+
+[[question]]
+id = "papers-11"
+kind = "several"
+ask = "Which of these ocean and climate packages are built on xarray?"
+answer = "xgcm, climpred and version 4 of Parcels."
+facts = ["xgcm", "climpred", "Parcels"]
+proof = [
+    ["xgcm.md", "Xgcm augments xarray with an understanding of these staggered grids"],
+    ["climpred.md", "leverages `xarray` [@Hoyer:2017] to anticipate core prediction ensemble dimensions"],
+    ["parcels.md", "overhauls the software internals to natively leverage Xarray", "parcels.md", "version 4 of Parcels assumes data (i.e., the field data and mesh data) is all contained in a single Xarray Dataset object"],
+]
+
+[[question]]
+id = "papers-12"
+kind = "cause"
+ask = "why can't plain xarray deal with staggered model grids?"
+answer = "Its data model has no idea of a cell's centre or faces, and different variables sit at different places on the cell."
+facts = ["center|centre", "face"]
+proof = [["xgcm.md", "Xarray has no concept of a grid cell center, face, etc. in its data model"]]
+
+[[question]]
+id = "papers-13"
+kind = "number"
+ask = "how many tiles is the ECCOv4 grid made of"
+answer = "13."
+facts = ["13|thirteen"]
+proof = [["xgcm.md", "is made up of 13 connected tiles"]]
+
+[[question]]
+id = "papers-14"
+kind = "fact"
+ask = "What does NeuroDiffEq use underneath, PyTorch or TensorFlow?"
+answer = "PyTorch. The two similar packages, DeepXDE and PyDEns, use TensorFlow."
+facts = ["PyTorch"]
+proof = [["neurodiffeq.md", "is a Python package built with ``PyTorch``"]]
+
+[[question]]
+id = "papers-15"
+kind = "number"
+ask = "How many spatial dimensions can NeuroDiffEq solve a PDE in?"
+answer = "Up to two. The authors were working on three."
+facts = ["two|2"]
+proof = [["neurodiffeq.md", "equation in a Cartesian domain with up to two spatial dimensions"]]
+
+[[question]]
+id = "papers-16"
+kind = "several"
+ask = "What does the second PySINDy paper add on top of the first one?"
+answer = "The first covers traditional SINDy for ordinary differential equations. The second adds partial and implicit differential equations, systems with control inputs, and integral and ensemble forms that cope with noise."
+facts = ["partial|PDE", "implicit|integral|ensembl"]
+proof = [["pysindy-2.md", "extended for the identification of actuated systems, partial differential equations (PDEs), and implicit differential equations"]]
+
+[[question]]
+id = "papers-17"
+kind = "fact"
+ask = "What was PySINDy forked from?"
+answer = "sparsereg."
+facts = ["sparsereg"]
+proof = [["pysindy-1.md", "This project is a fork of [`sparsereg`]", "pysindy-2.md", "`PySINDy` is a fork of [`sparsereg`]"]]
+
+[[question]]
+id = "papers-18"
+kind = "fact"
+ask = "I count people per district. Is that an intensive or extensive variable for areal interpolation, and do I sum or average it?"
+answer = "Extensive, so it is summed. Rates and percentages are intensive and are averaged."
+facts = ["extensive", "sum"]
+proof = [["tobler.md", "whereas extensive variables are things like counts that must be summed during aggregation"]]
+
+[[question]]
+id = "papers-19"
+kind = "fact"
+ask = "Which readability scores can TextDescriptives work out?"
+answer = "Gunning-Fog, SMOG, Flesch reading ease, Flesch-Kincaid grade, Automated Readability Index, Coleman-Liau, Lix and Rix."
+facts = ["Flesch", "SMOG", "Coleman-Liau"]
+proof = [["textdescriptives.md", "Calculates the Gunning-Fog index, the SMOG index, Flesch reading ease, Flesch-Kincaid grade"]]
+
+[[question]]
+id = "papers-20"
+kind = "steps"
+ask = "best way to install momepy without dependency headaches?"
+answer = "conda install -c conda-forge momepy"
+facts = ["conda"]
+proof = [["momepy.md", "the recommended installation uses the community-led conda-forge channel of conda"]]
+
+[[question]]
+id = "papers-25"
+kind = "several"
+ask = "Which two Python map and geography tools are part of the PySAL family?"
+answer = "spaghetti, for networks such as streets, and tobler, for moving data between areas that don't line up. momepy uses PySAL but isn't part of it."
+facts = ["spaghetti", "tobler"]
+proof = [
+    ["spaghetti.md", "a sub-module embedded in the wider [PySAL](https://pysal.org) ecosystem"],
+    ["tobler.md", "As part of the Python Spatial Analysis Library (PySAL) ecosystem", "tobler.md", "`tobler` is a component of the PySAL ecosystem"],
+]
+
+[[question]]
+id = "papers-26"
+kind = "several"
+ask = "I want to work with animal tracks. And a friend works with ocean particles. Which package is for each of us?"
+answer = "Traja for animal trajectories, Parcels for particles in the ocean."
+facts = ["Traja", "Parcels"]
+proof = [
+    ["traja.md", "Traja is a Python package for statistical analysis and computational modelling of trajectories"],
+    ["parcels.md", "is a highly customisable Lagrangian simulation framework"],
+]
+
+[[question]]
+id = "papers-21"
+kind = "none"
+ask = "What accuracy did NeuroDiffEq reach on the Navier-Stokes equations?"
+answer = "The papers give no such result."
+near = [["neurodiffeq.md", "can solve a variety of canonical PDEs including the heat equation and Poisson equation"]]
+
+[[question]]
+id = "papers-22"
+kind = "none"
+ask = "How many battery cells were physically tested to validate liionpack?"
+answer = "The paper reports no physical tests. It compares against PyBaMM."
+near = [["liionpack.md", "deviates by less than 0.01% from a pure `PyBaMM` simulation"]]
+
+[[question]]
+id = "papers-23"
+kind = "none"
+ask = "What did the leafmap author pay for the Google Earth Engine licence?"
+answer = "The paper doesn't say. It only says that not everyone has access to that platform."
+near = [["leafmap.md", "not everyone in the geospatial community has access to the GEE cloud computing platform"]]
+
+[[question]]
+id = "papers-24"
+kind = "none"
+ask = "Which GPU was used to benchmark PyWavelets?"
+answer = "The paper mentions no graphics card. Its transforms are written in C."
+near = [["pywavelets.md", "up/downsampling convolutions are implemented in C for good performance"]]

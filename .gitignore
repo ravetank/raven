@@ -60,3 +60,6 @@ config/settings\ *.py
 .coverage
 htmlcov/
 .scan-requirements.txt
+
+# The benchmark's own captions belong in the repository
+!benchmark/documents/**/*.vtt

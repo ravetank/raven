@@ -1,0 +1,157 @@
+collection = "science-kit"
+
+[[question]]
+id = "science-01"
+kind = "number"
+ask = "What voltage can I safely put on inputs A1 and A2?"
+answer = "Within plus or minus 16 volts."
+facts = ["16"]
+proof = [["eyes17", "Inputs A1 and A2 must be within ±16 volts range"]]
+
+[[question]]
+id = "science-02"
+kind = "number"
+ask = "is it ok to connect 5 V to IN1?"
+answer = "No. IN1 and IN2 must stay between 0 and 3.3 V, or the equipment can be damaged."
+facts = ["3.3"]
+proof = [["eyes17", "Inputs IN1 and IN2 must be in 0 to 3.3V range"]]
+
+[[question]]
+id = "science-03"
+kind = "fact"
+ask = "Can I run the sine wave output and SQ2 together?"
+answer = "No. SQ2 is not available while the waveform generator is active."
+facts = ["no|not available|cannot|can't|only one"]
+proof = [["eyes17", "SQR2 is not available when WG is active", "eyes17", "You cannot have sine/triangular and SQ2 at the same time", "eyes17", "SQ2 is available as an option of WG, means only one is available at a time"]]
+
+[[question]]
+id = "science-04"
+kind = "fact"
+ask = "why can I plug an LED straight into SQ1 without a resistor"
+answer = "SQ1 already has a 100 ohm resistor in series inside."
+facts = ["100"]
+proof = [["eyes17", "SQR1 output has a 100 Ωseries resistor inside so that it can drive LEDs directly", "eyes17", "SQ1 has a 100Ωseries resistor so that LEDs can be directly connected"]]
+
+[[question]]
+id = "science-05"
+kind = "number"
+ask = "At what pitch does the piezo buzzer sound loudest?"
+answer = "Around 3500 Hz, its resonant frequency."
+facts = ["3500"]
+proof = [["eyes17", "The intensity is maximum near 3500 Hz, due to resonance", "eyes17", "The amplitude is maximum around 3500 Hz", "eyes17", "Resonant frequency is around 3500 Hz"]]
+
+[[question]]
+id = "science-06"
+kind = "number"
+ask = "Over what range of resistor values does the SEN terminal give a sensible reading?"
+answer = "About 100 ohms to 100 kilohms."
+facts = ["100"]
+proof = [["eyes17", "A resonable range is from 100 Ωto 100 kΩ", "eyes17", "it should be between 100 Ohm and 100k for reasonable accuracy"]]
+
+[[question]]
+id = "science-07"
+kind = "cause"
+ask = "How come my body conducts better on AC than on DC?"
+answer = "The skin acts like the dielectric of a capacitor between the wire and the blood, and AC can pass through that."
+facts = ["skin", "capacitor|dielectric"]
+proof = [["eyes17", "The resistance is due to our skin and AC can pass through this, like it passes through the dielectric material of a capacitor"]]
+
+[[question]]
+id = "science-08"
+kind = "cause"
+ask = "Readings of water resistance keep drifting. What should I change?"
+answer = "Measure with AC. With DC the resistance changes with time, and AC gives a steady reading."
+facts = ["AC"]
+proof = [["eyes17", "With DC, the resistance of the liquid changes with time, but AC gives a steady reading"]]
+
+[[question]]
+id = "science-09"
+kind = "number"
+ask = "What speed of sound did the example in the manual work out to, and at which frequency was it measured?"
+answer = "34054 cm/s, at 3500 Hz."
+facts = ["34054|340", "3500"]
+proof = [["eyes17", "At 3500 Hz, for a 2 cm change in distance the phase changed from 176 to 102"]]
+
+[[question]]
+id = "science-10"
+kind = "steps"
+ask = "how do i make a spinning disk look like it's standing still"
+answer = "Light it with an LED flashing at the disk's frequency: adjust SQ1 until the disk appears stationary, in a dark place."
+facts = ["SQ1|frequency", "dark|flash"]
+proof = [["eyes17", "Adjust the frequency of SQ1, to make the disk appear stationary"]]
+
+[[question]]
+id = "science-11"
+kind = "fact"
+ask = "Which chip and module are used for the distance measurement with sound, and what frequency does it use?"
+answer = "The HY-SR04 module, with a 40 kHz piezo transmitter and receiver."
+facts = ["SR04", "40"]
+proof = [["eyes17", "Hy-SR04 is such a module, that uses a 40kHz Piezo transmitter and receiver combination"]]
+
+[[question]]
+id = "science-12"
+kind = "number"
+ask = "gain on A3 if I put a 1k resistor from Rg to ground?"
+answer = "11."
+facts = ["11"]
+proof = [["eyes17", "For example connecting a 1 kΩresistor gives a gain of 11", "eyes17", "The input to A3 is ampliﬁed 11 times by connecting 1 kΩresistor from Rg to Ground"]]
+
+[[question]]
+id = "science-13"
+kind = "number"
+ask = "What is the most samples I can take in one go with capture1, and what is the shortest gap between them?"
+answer = "Up to 10000 samples, at least 2 microseconds apart."
+facts = ["10000|10,000", "2"]
+proof = [["eyes17", "The number of samples could be upto 10000. The time gap between two consecutive samples id given in microseconds (range 2 to 1000 usec)"]]
+
+[[question]]
+id = "science-14"
+kind = "steps"
+ask = "Which Python call sets the sine generator to its biggest amplitude?"
+answer = "p.set_sine_amp(2), which gives 3 V."
+facts = ["set_sine_amp(2)|set_sine_amp"]
+proof = [["eyes17", "The amplitude can be set to 3 pre-deﬁned values of the peak voltage ( 0-> 80mV, 1-> 1V, 2-> 3V)"]]
+
+[[question]]
+id = "science-15"
+kind = "cause"
+ask = "In the falling ball experiment, what makes the measured gravity slightly wrong?"
+answer = "The program assumes the ball lets go the moment the coil is switched off, but there is a small delay."
+facts = ["delay"]
+proof = [["eyes17", "The program assumes that there is no delay between the removal of the voltage applied to the coil and the detachment of the ball"]]
+
+[[question]]
+id = "science-16"
+kind = "several"
+ask = "What sensor does the magnetic hysteresis experiment need, and which one does the light logging experiment need?"
+answer = "An MPU925x magnetometer for hysteresis and a TSL2561 for light, both on the I2C port."
+facts = ["MPU925", "TSL2561"]
+proof = [["eyes17", "a MPU925x magnetometer con- nected to the I2C port"], ["eyes17", "Connect the light sensor(TSL2561) to the I2C port"]]
+
+[[question]]
+id = "science-17"
+kind = "none"
+ask = "How do I connect the ExpEYES-17 over Bluetooth?"
+answer = "The manual describes only a USB connection."
+near = [["eyes17", "ExpEYES can run on any computer having a USB port and a Python Interpreter"]]
+
+[[question]]
+id = "science-18"
+kind = "none"
+ask = "What does the kit cost for schools?"
+answer = "The manual gives no price."
+near = [["eyes17", "To get started, a set of accessories are provided with expEYES"]]
+
+[[question]]
+id = "science-19"
+kind = "none"
+ask = "What is the highest voltage input A4 accepts?"
+answer = "There is no input A4. The manual describes A1, A2 and A3."
+near = [["eyes17", "The four channels A1, A2, A3 and MIC can be selected for display"]]
+
+[[question]]
+id = "science-20"
+kind = "none"
+ask = "which macOS versions does the eyes17 installer support"
+answer = "The manual covers Linux and Windows, not macOS."
+near = [["eyes17", "This has been tested on Win- dows10"]]

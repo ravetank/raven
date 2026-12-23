@@ -1,0 +1,238 @@
+collection = "backups"
+
+[[question]]
+id = "backups-01"
+kind = "number"
+ask = "if my backup gets cut off halfway, how much do I have to send again?"
+answer = "Only what was sent since the last checkpoint. Checkpoints are saved every 30 minutes by default."
+facts = ["checkpoint", "30"]
+proof = [
+    ["faq.html", "you only need to retransfer the data since the last checkpoint"],
+    ["faq.html", "saved every checkpoint interval (the default value for this is 30 minutes)"],
+]
+
+[[question]]
+id = "backups-02"
+kind = "cause"
+ask = "I deleted a pile of old archives and the disk is just as full as before. What gives?"
+answer = "Deleting an archive does not free the space. Run borg compact afterwards."
+facts = ["borg compact|compact"]
+proof = [["usage/compact.html", "only compaction will really free repository space", "changes.html", "freeing repository space only happens when “borg compact” is invoked", "quickstart.html", "please note that this does **not** free repo disk space"]]
+
+[[question]]
+id = "backups-03"
+kind = "fact"
+ask = "Which compression does Borg use if I don't choose one?"
+answer = "lz4."
+facts = ["lz4"]
+proof = [["quickstart.html", "The default is lz4 (very fast, but low compression ratio)"]]
+
+[[question]]
+id = "backups-04"
+kind = "number"
+ask = "what range of levels can zstd compression take?"
+answer = "1 to 22. Low numbers are fast, high numbers compress more."
+facts = ["1", "22"]
+proof = [["quickstart.html", "compression) using N=1 to high compression (and lower speed) using N=22"]]
+
+[[question]]
+id = "backups-05"
+kind = "version"
+ask = "How old can the Borg on my other machine be and still read zstd archives?"
+answer = "1.1.4 or newer. Older versions did not have zstd."
+facts = ["1.1.4"]
+proof = [["quickstart.html", "older borg versions (< 1.1.4) that did not yet offer zstd"]]
+
+[[question]]
+id = "backups-06"
+kind = "several"
+ask = "Where does the encryption key live in repokey mode compared with keyfile mode?"
+answer = "In repokey mode the key is inside the repository. In keyfile mode it is in the home directory of the user who made the backup, under .config/borg/keys."
+facts = ["repository|repo", "home|.config/borg"]
+proof = [
+    ["faq.html", "borg repokey keys are stored inside the repository", "quickstart.html", "in the repository (**repokey** mode)"],
+    ["quickstart.html", "in the home directory of the user who did the backup (**keyfile** mode)", "faq.html", "All your borg keyfile keys are stored in this directory"],
+]
+
+[[question]]
+id = "backups-07"
+kind = "fact"
+ask = "Can Borg cap how fast it uploads?"
+answer = "Yes, with the --remote-ratelimit option. It limits uploads only, not downloads."
+facts = ["remote-ratelimit"]
+proof = [["faq.html", "To limit upload (i.e. borg create) bandwidth, use the `--remote-ratelimit` option"]]
+
+[[question]]
+id = "backups-08"
+kind = "cause"
+ask = "I back up 26 different folders one after another every day and it re-reads everything each time. Why?"
+answer = "Borg forgets a file after 20 backups that did not include it. Raise BORG_FILES_CACHE_TTL to at least 26."
+facts = ["BORG_FILES_CACHE_TTL", "20|26"]
+proof = [["faq.html", "BORG\\_FILES\\_CACHE\\_TTL to at least 26 (or maybe even a small multiple of that)", "faq.html", "“maximum time to live” which is set via the environment variable BORG\\_FILES\\_CACHE\\_TTL (and defaults to 20)"]]
+
+[[question]]
+id = "backups-09"
+kind = "fact"
+ask = "Can it add spare data so a few bad sectors don't ruin my backup?"
+answer = "No. Use RAID, a filesystem with redundant storage, or back up to different places."
+facts = ["no|can't|cannot", "RAID|redundant|different locations|different hardware"]
+proof = [["faq.html", "consider RAID or a filesystem that offers redundant storage or just make backups to different locations / different hardware"]]
+
+[[question]]
+id = "backups-10"
+kind = "steps"
+ask = "My repo is corrupt but I have an older good copy. How do I put it back safely?"
+answer = "Delete the corrupted repository with borg delete --keep-security-info, then copy the working one to the same place."
+facts = ["keep-security-info"]
+proof = [["faq.html", "delete the corrupted repository, but keep its security info, and then copy the working repository to the same location"]]
+
+[[question]]
+id = "backups-11"
+kind = "cause"
+ask = "getting operation not permitted when I back up over sshfs"
+answer = "sshfs does not rename files the standard way by default. Mount it with -o workaround=rename."
+facts = ["workaround=rename"]
+proof = [["faq.html", "sshfs -o workaround=rename user@host:dir /mnt/dir"]]
+
+[[question]]
+id = "backups-12"
+kind = "fact"
+ask = "Is it a good idea to have several servers back up into the same repository?"
+answer = "It works, but it is not recommended for security reasons, and it is slower because each machine has to rebuild its cache."
+facts = ["not recommended|security"]
+proof = [["faq.html", "*not recommended* from the security perspective"]]
+
+[[question]]
+id = "backups-13"
+kind = "steps"
+ask = "how do I get rid of one specific file from backups I already made?"
+answer = "Run borg recreate with an --exclude pattern for it, then borg compact with --threshold 0."
+facts = ["recreate", "compact"]
+proof = [
+    ["faq.html", "to rewrite all archives with a different `--exclude` pattern"],
+    ["faq.html", "with the `--threshold 0` option to delete the data chunks from the repository"],
+]
+
+[[question]]
+id = "backups-14"
+kind = "fact"
+ask = "Will changing the compression setting mess up deduplication?"
+answer = "No. Chunk hashes are worked out before compression, and new settings only apply to new chunks."
+facts = ["no|safe|don't affect|does not affect", "before compression|new chunks"]
+proof = [["faq.html", "The compression level and algorithm don’t affect deduplication"]]
+
+[[question]]
+id = "backups-15"
+kind = "number"
+ask = "at what percent of wasted space does compact bother with a segment?"
+answer = "10 percent, unless --threshold says otherwise."
+facts = ["10"]
+proof = [["usage/compact.html", "If omitted, a threshold of 10% is used"]]
+
+[[question]]
+id = "backups-16"
+kind = "several"
+ask = "I only have an hour a night to check a huge repository. How do I split the check, and what do I give up by doing that?"
+answer = "Run borg check --repository-only --max-duration=3600. Partial checks only test non-cryptographic checksums, and can't check archives or repair."
+facts = ["max-duration", "repository-only|checksum|archive checks|repair"]
+proof = [
+    ["usage/check.html", "option can be used to split a long-running repository check into multiple partial checks"],
+    ["usage/check.html", "can only perform non-cryptographic checksum checks on the segment files"],
+]
+
+[[question]]
+id = "backups-17"
+kind = "steps"
+ask = "What should I do before moving from Borg 1.1 to 1.2?"
+answer = "Update to a recent 1.1.x first, run a create, prune and check with it, fix anything the check reports, and only then upgrade."
+facts = ["1.1", "check"]
+proof = [["changes.html", "run at least one borg create (your normal backup), prune and especially a check to see everything is in a good state"]]
+
+[[question]]
+id = "backups-18"
+kind = "version"
+ask = "Which Python does Borg 1.2 need at least?"
+answer = "Python 3.8."
+facts = ["3.8"]
+proof = [["changes.html", "minimum requirement is 3.8"]]
+
+[[question]]
+id = "backups-19"
+kind = "fact"
+ask = "Can someone who breaks into my backup server read my files?"
+answer = "Not if the repository is encrypted, because data is encrypted before it leaves your machine. They could still delete the backups."
+facts = ["encrypt"]
+proof = [["quickstart.html", "all data is encrypted on the client before being written to the repository", "faq.html", "all your files/dirs data and metadata are stored in their encrypted form into the repository", "faq.html", "data is locally encrypted, before leaving the local machine"]]
+
+[[question]]
+id = "backups-20"
+kind = "fact"
+ask = "mount or extract, which one do I want for restoring a really big pile of files?"
+answer = "borg extract. It is fastest for large volumes and keeps the most file details."
+facts = ["extract"]
+proof = [["quickstart.html", "you need a high volume of files restored (best speed)"]]
+
+[[question]]
+id = "backups-21"
+kind = "several"
+ask = "I want 7 days of log backups but 30 days of everything else. How?"
+answer = "Back up /var/log and the rest under different archive names, then run prune twice with a different --glob-archives pattern for each."
+facts = ["glob-archives|different archive names|names"]
+proof = [["faq.html", "implement different prune policies for different --glob-archives matching patterns", "faq.html", "This will keep 7 days of logs and 30 days of everything else"]]
+
+[[question]]
+id = "backups-27"
+kind = "several"
+ask = "If a thief steals my encrypted backup disk, can they read it? And if I lose the key myself, can I?"
+answer = "Neither. The data is encrypted before it is written, and without the key and its passphrase nobody can read it, so keep a copy of the key."
+facts = ["key", "passphrase|encrypt"]
+proof = [
+    ["quickstart.html", "all data is encrypted on the client before being written to the repository", "faq.html", "all your files/dirs data and metadata are stored in their encrypted form"],
+    ["quickstart.html", "The repository data is totally inaccessible without the key and the key passphrase", "faq.html", "otherwise you cannot access your backups anymore if you lose them"],
+]
+
+[[question]]
+id = "backups-28"
+kind = "several"
+ask = "My backup disk is full and prune didn't help. What is the right order of commands, and which one really frees the space?"
+answer = "Run prune or delete to drop old archives, then compact. Only compact frees the space."
+facts = ["prune|delete", "compact"]
+proof = [
+    ["faq.html", "to delete archives that you do not need anymore, and then run `borg compact` again", "quickstart.html", "use prune and compact regularly"],
+    ["usage/compact.html", "only compaction will really free repository space", "changes.html", "freeing repository space only happens when “borg compact” is invoked"],
+]
+
+[[question]]
+id = "backups-22"
+kind = "none"
+ask = "How do I set Borg to email me when a backup fails?"
+answer = "The manual doesn't say. Its example script only prints messages and sets an exit code."
+near = [["quickstart.html", "Backup, Prune, and/or Compact finished with errors"]]
+
+[[question]]
+id = "backups-23"
+kind = "none"
+ask = "What does the paid business support plan for Borg cost per year?"
+answer = "The manual doesn't give a price."
+near = [["introduction.html", "You can also give monetary support to the project"]]
+
+[[question]]
+id = "backups-24"
+kind = "none"
+ask = "I forgot my passphrase. How do I reset it without the old one?"
+answer = "The manual gives no way. It says the data can't be reached without the key and its passphrase."
+near = [["quickstart.html", "The repository data is totally inaccessible without the key and the key passphrase"]]
+
+[[question]]
+id = "backups-25"
+kind = "none"
+ask = "How many minutes does Borg take for a first full backup of 4 TB over gigabit?"
+answer = "The manual gives no such figure. It says a first backup depends on too many things to give numbers."
+near = [["faq.html", "Performance here depends on a lot of factors, so it is hard to give specific numbers"]]
+
+[[question]]
+id = "backups-26"
+kind = "none"
+ask = "Which menu in the Windows app do I use to schedule a nightly backup?"
+answer = "The manual describes no Windows app with menus."
+near = [["introduction.html", "For a graphical frontend refer to our complementary project"]]

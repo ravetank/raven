@@ -1,0 +1,288 @@
+collection = "synths"
+
+[[question]]
+id = "synths-01"
+kind = "version"
+ask = "How many notes can the Tern 2 play at once?"
+answer = "16."
+facts = ["16"]
+proof = [["tern-2-manual.md", "The Tern 2 can sound 16 notes at the same time", "tern-2-manual.md", "It plays up to 16 notes at once", "tern-2-manual.md", "- Notes at once: 16"]]
+
+[[question]]
+id = "synths-02"
+kind = "version"
+ask = "polyphony on the tern 3?"
+answer = "32 notes, since system version 3.0."
+facts = ["32"]
+proof = [["tern-3-manual.md", "The Tern 3 can sound 32 notes at the same time", "tern-3-manual.md", "It plays up to 32 notes at once", "tern-3-manual.md", "- Notes at once: 32", "tern-release-notes.md", "Raised the number of notes from 24 to 32"]]
+
+[[question]]
+id = "synths-03"
+kind = "version"
+ask = "What power supply does the original Tern need?"
+answer = "9 V DC, 1.5 A, centre negative."
+facts = ["9 V", "negative"]
+proof = [["tern-1-manual.md", "The Tern 1 needs 9 V DC, 1.5 A, centre negative", "tern-1-manual.md", "- Power: 9 V DC, 1.5 A, centre negative"]]
+
+[[question]]
+id = "synths-04"
+kind = "steps"
+ask = "How do I wipe a Tern 3 back to factory?"
+answer = "Turn it off, then hold HOME for five seconds while connecting power, and keep holding until the display says RESET. It erases your own patches and patterns."
+facts = ["HOME"]
+proof = [["tern-3-manual.md", "turn the Tern 3 off, hold HOME for five seconds while connecting power"]]
+
+[[question]]
+id = "synths-05"
+kind = "steps"
+ask = "factory reset buttons for the Tern 2"
+answer = "Turn it off, hold SHIFT and MENU, and turn it on. Keep holding until the display says RESET."
+facts = ["SHIFT", "MENU"]
+proof = [["tern-2-manual.md", "turn the Tern 2 off, hold SHIFT and MENU, and turn it on"]]
+
+[[question]]
+id = "synths-06"
+kind = "cause"
+ask = "My Tern 1 says E01 every time I turn it on. What's wrong and can I fix it myself?"
+answer = "The memory battery is low. It is soldered in, so a service centre has to replace it. Copy your patches to a computer first."
+facts = ["battery", "service|solder"]
+proof = [["tern-1-manual.md", "The memory battery is low. Copy your patches to a computer and have the battery replaced by a service centre"]]
+
+[[question]]
+id = "synths-07"
+kind = "version"
+ask = "What does E01 mean on the Tern 3?"
+answer = "The clock lost the time because it was without power for more than 14 days. No sounds are lost."
+facts = ["clock|time", "14"]
+proof = [["tern-3-manual.md", "The clock has lost the time, because the Tern 3 was without power for more than 14 days"]]
+
+[[question]]
+id = "synths-08"
+kind = "cause"
+ask = "Tern 2 says E09"
+answer = "The power supply gives too little current. Use the one that came with it."
+facts = ["power supply|supply"]
+proof = [["tern-2-manual.md", "The power supply gives too little current. Use the supply that came with the instrument"]]
+
+[[question]]
+id = "synths-09"
+kind = "number"
+ask = "longest delay time on the Tern 2"
+answer = "1.4 seconds."
+facts = ["1.4"]
+proof = [["tern-2-manual.md", "The longest delay time is 1.4 seconds"]]
+
+[[question]]
+id = "synths-10"
+kind = "steps"
+ask = "How do I update the Tern 1?"
+answer = "Send the file TERN1.SYS to it as a system exclusive message from a computer. It takes about eleven minutes."
+facts = ["TERN1.SYS|system exclusive|sysex|SysEx"]
+proof = [["tern-1-manual.md", "The Tern 1 is updated as a MIDI system exclusive file sent from a computer at the normal speed"]]
+
+[[question]]
+id = "synths-11"
+kind = "cause"
+ask = "My Tern 2 hums in the headphones whenever USB is plugged in. Serial number T2-04417. Do I have to pay for the repair?"
+answer = "No. That serial number is in the affected range and the repair is free, also after the warranty. Ask for part HS-221."
+facts = ["free", "HS-221|ground strap"]
+proof = [["service-bulletins.md", "Tern 2 instruments with serial numbers from T2-04000 to T2-05250 can hum in the headphones"]]
+
+[[question]]
+id = "synths-12"
+kind = "several"
+ask = "Can I run the Sandpiper from a Tern power supply?"
+answer = "From a Tern 2 supply, yes. Never from a Tern 1 supply: its polarity is reversed and it blows the fuse."
+facts = ["Tern 2", "Tern 1", "fuse|polarity|reversed"]
+proof = [
+    ["sandpiper-manual.md", "A Tern 2 supply fits and is strong enough"],
+    ["sandpiper-manual.md", "its polarity is reversed and it will blow the Sandpiper's fuse"],
+]
+
+[[question]]
+id = "synths-13"
+kind = "several"
+ask = "I set the Tern 2 clock to 48 and it runs at half speed behind the Sandpiper. Which one do I change?"
+answer = "Set the Tern 2 to 24. The Sandpiper's clock output can send 1, 2, 4 or 24 pulses, not 48."
+facts = ["24"]
+proof = [
+    ["studio-notes.md", "Tern 2 is set to 24, not 48", "tern-2-manual.md", "The analogue clock input accepts 24 or 48 pulses per quarter note"],
+    ["sandpiper-manual.md", "The clock output can send 1, 2, 4 or 24", "studio-notes.md", "It sends 24 pulses on its clock output"],
+]
+
+[[question]]
+id = "synths-14"
+kind = "several"
+ask = "Will the Tern 3's outputs overload line inputs 3 and 4 on the Dunlin?"
+answer = "No. The Tern 3 puts out +18 dBu at most and the Dunlin's line inputs take +20 dBu."
+facts = ["18", "20"]
+proof = [
+    ["tern-3-manual.md", "The highest output level is +18 dBu", "tern-3-manual.md", "- Highest output level: +18 dBu", "studio-notes.md", "The Tern 3 can put out +18 dBu and the Dunlin takes +20 dBu"],
+    ["dunlin-4-manual.md", "- Highest line input: +20 dBu", "studio-notes.md", "The Tern 3 can put out +18 dBu and the Dunlin takes +20 dBu"],
+]
+
+[[question]]
+id = "synths-15"
+kind = "several"
+ask = "Which of the three Terns has the shortest delay from key to sound, and what is it?"
+answer = "The Tern 3, at 1.9 ms. The Tern 2 has 3.1 ms and the Tern 1 has 4.8 ms."
+facts = ["Tern 3", "1.9"]
+proof = [
+    ["tern-3-manual.md", "is 1.9 ms, measured at the main output"],
+    ["tern-2-manual.md", "is 3.1 ms, measured at the main output"],
+    ["tern-1-manual.md", "is 4.8 ms, measured at the main output"],
+]
+
+[[question]]
+id = "synths-16"
+kind = "cause"
+ask = "There's a faint whistle when I use the shimmer reverb. Is my unit broken?"
+answer = "No, it is a known problem at 96 kHz in version 3.4. Use 48 kHz until it is fixed."
+facts = ["48 kHz|48"]
+proof = [["tern-release-notes.md", "the shimmer reverb adds a faint whistle at 96 kHz. Use 48 kHz until it is fixed"]]
+
+[[question]]
+id = "synths-17"
+kind = "version"
+ask = "My Tern 3 has version 2.0 on it. Can I update it over wifi?"
+answer = "No. Versions before 2.1 can only be updated from a USB stick."
+facts = ["USB"]
+proof = [["tern-release-notes.md", "Versions before 2.1 can only be updated from a USB stick"]]
+
+[[question]]
+id = "synths-18"
+kind = "steps"
+ask = "Sandpiper pad fires twice when I hit it once"
+answer = "Raise RETRIGGER from 20 to 45 milliseconds. If that doesn't help, the foam is worn: part HS-310."
+facts = ["RETRIGGER", "45"]
+proof = [["service-bulletins.md", "Raise the RETRIGGER setting from 20 to 45 milliseconds"]]
+
+[[question]]
+id = "synths-19"
+kind = "fact"
+ask = "What happens to the stereo mix when I plug something into one of the Sandpiper's separate outs?"
+answer = "That sound leaves the mix. Set OUT MODE to COPY to keep it in both."
+facts = ["mix", "COPY"]
+proof = [["sandpiper-manual.md", "Each separate output removes its sound from the mix as soon as a cable is plugged in"]]
+
+[[question]]
+id = "synths-20"
+kind = "fact"
+ask = "how do I send game audio and my mic to a stream with the Dunlin"
+answer = "Use Loopback. It sends the computer's sound back as inputs 5 and 6. Turn down direct monitoring to avoid an echo."
+facts = ["Loopback|loopback"]
+proof = [["dunlin-4-manual.md", "Loopback sends the computer's own sound back as inputs 5 and 6"]]
+
+[[question]]
+id = "synths-21"
+kind = "number"
+ask = "What does the Tern 3 without keys cost?"
+answer = "1,390 euros."
+facts = ["1,390|1390"]
+proof = [["buying-guide.md", "The Tern 3 Desk costs 1,390 euros"]]
+
+[[question]]
+id = "synths-22"
+kind = "fact"
+ask = "Which patch did I use for the pad on the second track of the winter set?"
+answer = "Wet Slate, user patch 114 on the Tern 2."
+facts = ["Wet Slate", "114"]
+proof = [["studio-notes.md", "Tern 2, user 114: Wet Slate. The pad from the second track of the winter set"]]
+
+[[question]]
+id = "synths-23"
+kind = "several"
+ask = "List the power supply voltage of all three Terns"
+answer = "Tern 1: 9 V DC. Tern 2: 12 V DC. Tern 3: 20 V over USB-C."
+facts = ["9 V", "12 V", "20 V"]
+proof = [
+    ["tern-1-manual.md", "The Tern 1 needs 9 V DC, 1.5 A", "tern-1-manual.md", "- Power: 9 V DC, 1.5 A"],
+    ["tern-2-manual.md", "The Tern 2 needs 12 V DC, 2 A", "tern-2-manual.md", "- Power: 12 V DC, 2 A"],
+    ["tern-3-manual.md", "The Tern 3 needs USB-C power delivery, 20 V", "tern-3-manual.md", "- Power: USB-C power delivery, 20 V"],
+]
+
+[[question]]
+id = "synths-24"
+kind = "several"
+ask = "I have a Tern 1 that shows E01. What will the repair cost, and what is a used one worth?"
+answer = "The battery repair costs a fixed 60 euros. Used ones sell for 250 to 320 euros."
+facts = ["60", "250|320"]
+proof = [
+    ["service-bulletins.md", "A service centre charges a fixed 60 euros to replace the battery with a holder"],
+    ["buying-guide.md", "Used ones sell for 250 to 320 euros"],
+]
+
+[[question]]
+id = "synths-25"
+kind = "several"
+ask = "Which sequencer has more steps, the Tern 2's or the Sandpiper's?"
+answer = "They are equal: up to 64 steps each. The Sandpiper has them for each of its 16 pads, the Tern 2 on two tracks."
+facts = ["64"]
+proof = [
+    ["tern-2-manual.md", "The sequencer has two tracks of up to 64 steps", "tern-2-manual.md", "- Sequencer: 2 x 64 steps"],
+    ["sandpiper-manual.md", "A pattern has up to 64 steps for each of the 16 pads"],
+]
+
+[[question]]
+id = "synths-26"
+kind = "several"
+ask = "My project uses Glass Oar on the Tern 3. Why can't I run it at 96 kHz?"
+answer = "Glass Oar needs the shimmer reverb, and that adds a whistle at 96 kHz in version 3.4."
+facts = ["shimmer", "whistle|48"]
+proof = [
+    ["studio-notes.md", "Glass Oar. Needs the shimmer reverb, so the project has to stay at 48 kHz"],
+    ["tern-release-notes.md", "the shimmer reverb adds a faint whistle at 96 kHz"],
+]
+
+[[question]]
+id = "synths-27"
+kind = "several"
+ask = "Can I load my Tern 2 patches into a Tern 3 by MIDI?"
+answer = "No. The messages of each model start with a different code, and another model ignores them."
+facts = ["no|ignore|can't|cannot"]
+proof = [
+    ["tern-2-manual.md", "patches as system exclusive messages that begin with F0 00 21 7E 02"],
+    ["tern-3-manual.md", "patches as system exclusive messages that begin with F0 00 21 7E 03"],
+]
+
+[[question]]
+id = "synths-28"
+kind = "none"
+ask = "Which wavetables ship with the Tern 1?"
+answer = "The Tern 1 has no wavetables. It has two analogue-style oscillators."
+near = [["tern-1-manual.md", "Each voice has two analogue-style oscillators and a noise source"]]
+
+[[question]]
+id = "synths-29"
+kind = "none"
+ask = "When will the Tern 4 come out?"
+answer = "The documents mention no Tern 4."
+near = [["buying-guide.md", "The Tern 3 costs 1,690 euros"]]
+
+[[question]]
+id = "synths-30"
+kind = "none"
+ask = "How long can the Tern 2 run on batteries?"
+answer = "The documents describe no battery power for the Tern 2. Its battery only keeps the memory."
+near = [["tern-2-manual.md", "Memory is kept by a CR2032 coin cell in a holder"]]
+
+[[question]]
+id = "synths-31"
+kind = "none"
+ask = "What is the polyphonic aftertouch curve called on the Tern 2?"
+answer = "The Tern 2 has channel aftertouch, not polyphonic, and no curve is named."
+near = [["tern-2-manual.md", "The keyboard has 61 keys with channel aftertouch"]]
+
+[[question]]
+id = "synths-32"
+kind = "none"
+ask = "How do I pair the Dunlin 4 over Bluetooth?"
+answer = "The documents describe no Bluetooth on the Dunlin 4."
+near = [["dunlin-4-manual.md", "The Dunlin 4 takes its power from the computer over USB-C"]]
+
+[[question]]
+id = "synths-33"
+kind = "none"
+ask = "What does error E07 mean on the Tern 3?"
+answer = "The manual lists E01, E02, E05 and E09 only."
+near = [["tern-3-manual.md", "The network password is wrong"]]

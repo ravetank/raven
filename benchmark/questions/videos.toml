@@ -1,0 +1,227 @@
+collection = "videos"
+
+[[question]]
+id = "videos-01"
+kind = "fact"
+ask = "What's the difference between late frames and lost frames in Loomcast?"
+answer = "Late frames mean the computer can't keep up. Lost frames mean the internet line can't."
+facts = ["computer", "internet|line|network"]
+proof = [["loomcast-lost-frames.vtt", "Late frames means your computer can't keep up. Lost frames means your internet can't keep up"]]
+
+[[question]]
+id = "videos-02"
+kind = "number"
+ask = "what keyframe interval should I set in Loomcast 3"
+answer = "Two seconds, not auto. Version 4 has that as its default."
+facts = ["two|2"]
+proof = [["loomcast-first-setup.vtt", "Don't leave it on auto. Set it to two seconds"]]
+
+[[question]]
+id = "videos-03"
+kind = "version"
+ask = "How do I switch scenes with the keyboard in Loomcast 4?"
+answer = "Alt and a number. Control and a number now switches audio tracks."
+facts = ["Alt"]
+proof = [["loomcast-4-whats-new.vtt", "scenes are now on Alt and a number"]]
+
+[[question]]
+id = "videos-04"
+kind = "version"
+ask = "where did the rehearse button go?"
+answer = "It is in the File menu now and is called Private Test."
+facts = ["Private Test|private test"]
+proof = [["loomcast-4-whats-new.vtt", "It's now in the menu, under File, and it's called Private Test"]]
+
+[[question]]
+id = "videos-05"
+kind = "number"
+ask = "How much is the Loomcast 4 upgrade if I bought 3 last month?"
+answer = "25. The full price is 49."
+facts = ["25"]
+proof = [["loomcast-4-whats-new.vtt", "Version 4 is 49, or 25 if you bought version 3 in the last twelve months"]]
+
+[[question]]
+id = "videos-06"
+kind = "version"
+ask = "What audio bitrate should I use for my stream? He changed his mind on that at some point"
+answer = "What your site plays: 320 if it takes that, otherwise 128. He first said 160 and took it back."
+facts = ["128", "320"]
+proof = [["mailbag-corrections.vtt", "If your site takes three twenty, use three twenty. If it doesn't, one twenty eight is fine"]]
+
+[[question]]
+id = "videos-07"
+kind = "cause"
+ask = "I lose frames every evening at the same time. What do I do?"
+answer = "It is your provider. Run the test at nine in the morning and nine at night and send them both results."
+facts = ["provider"]
+proof = [["loomcast-lost-frames.vtt", "If you lose frames every single evening at the same time, it's not you. It's your provider"]]
+
+[[question]]
+id = "videos-08"
+kind = "number"
+ask = "Gate settings for the microphone?"
+answer = "Open at minus 32, close at minus 38, hold for 200 milliseconds. If you talk slowly, hold for 350."
+facts = ["32", "38"]
+proof = [["quiet-microphone.vtt", "Open threshold minus thirty two, close threshold minus thirty eight"]]
+
+[[question]]
+id = "videos-09"
+kind = "several"
+ask = "My gate cuts off the ends of words because I talk slowly. What was his first advice and what does he say now?"
+answer = "First 200 milliseconds of hold, now 350 for people who talk slowly."
+facts = ["200", "350"]
+proof = [
+    ["quiet-microphone.vtt", "Hold it for two hundred milliseconds"],
+    ["mailbag-corrections.vtt", "If you talk slowly, that's too short, go to three fifty"],
+]
+
+[[question]]
+id = "videos-10"
+kind = "fact"
+ask = "Which pin is the shield on a microphone cable?"
+answer = "Pin one."
+facts = ["one|1"]
+proof = [["solder-an-xlr-cable.vtt", "Pin one is the shield"]]
+
+[[question]]
+id = "videos-11"
+kind = "cause"
+ask = "My cable has a blue wire and no white one, where does it go?"
+answer = "The colour doesn't matter, the number does: pin two to pin two and three to three."
+facts = ["number|two to two|2 to 2"]
+proof = [["mailbag-corrections.vtt", "The colour doesn't matter. The number matters. Two to two and three to three"]]
+
+[[question]]
+id = "videos-12"
+kind = "version"
+ask = "tracking weight for the Marl 2?"
+answer = "1.8 grams with the MC 12 cartridge that comes with it."
+facts = ["1.8|one point eight"]
+proof = [["marl-2-tonearm.vtt", "the MC twelve, that's one point eight grams"]]
+
+[[question]]
+id = "videos-13"
+kind = "version"
+ask = "My Marl 3 skips at 1.8 grams"
+answer = "Its MC 20 cartridge needs 2 grams, with anti-skate at 2 as well."
+facts = ["2|two"]
+proof = [["marl-3-review.vtt", "the MC 20, and that one wants two grams, not 1.8"]]
+
+[[question]]
+id = "videos-14"
+kind = "several"
+ask = "Turntable hums. Is it the ground wire? I can't remember if mine is the 2 or the 3"
+answer = "On the Marl 2, yes, it is always the thin ground wire. The Marl 3 has no separate ground wire. There, check whether the power supply lies next to the signal cable."
+facts = ["ground", "power supply"]
+proof = [
+    ["marl-2-tonearm.vtt", "If you hear a hum, that's the wire. It's always the wire"],
+    ["marl-3-review.vtt", "If you hear a hum with a Marl 3, it's not the wire this time"],
+]
+
+[[question]]
+id = "videos-15"
+kind = "number"
+ask = "How much yeast goes in the no-knead bread?"
+answer = "One gram, a quarter of a teaspoon."
+facts = ["one|1"]
+proof = [["bread-without-kneading.vtt", "One. That's a quarter of a teaspoon"]]
+
+[[question]]
+id = "videos-16"
+kind = "several"
+ask = "My kitchen is 17 degrees. How long does the bread have to stand, and how much longer is that than in the first video?"
+answer = "About 20 hours, six more than the 14 in the first video. Or use warm water and the oven light, and 14 is enough."
+facts = ["20|twenty", "14|fourteen"]
+proof = [["bread-in-winter.vtt", "At seventeen degrees fourteen hours isn't enough. You need about twenty"]]
+
+[[question]]
+id = "videos-17"
+kind = "fact"
+ask = "what size washer for a kitchen tap"
+answer = "Half an inch. A bathtub is usually three quarters."
+facts = ["half"]
+proof = [["dripping-tap.vtt", "The size is half an inch for the kitchen"]]
+
+[[question]]
+id = "videos-18"
+kind = "number"
+ask = "Shutter speed for filming a concert in Europe so the LED wall doesn't get stripes"
+answer = "One fiftieth of a second."
+facts = ["fiftieth|1/50|50"]
+proof = [["camera-on-stage.vtt", "One fiftieth if your lights run on fifty hertz"]]
+
+[[question]]
+id = "videos-19"
+kind = "cause"
+ask = "Why is a nightly mirror not a proper backup?"
+answer = "If you delete something by accident, the mirror deletes it too. You need older versions."
+facts = ["delete|versions"]
+proof = [["three-copies.vtt", "when I deleted a folder by accident, the box deleted it too"]]
+
+[[question]]
+id = "videos-20"
+kind = "several"
+ask = "How much more does the Marl 3's spare needle cost than the Marl 2's, and what do the two turntables cost?"
+answer = "14 more: 38 instead of 24. The Marl 3 costs 749 and the Marl 2 costs 529."
+facts = ["38", "24", "749", "529"]
+proof = [
+    ["marl-3-review.vtt", "they cost 38 instead of 24"],
+    ["marl-3-review.vtt", "The Marl 2 still costs 529, and the lid is in the box"],
+]
+
+[[question]]
+id = "videos-21"
+kind = "several"
+ask = "Which screw or part do I adjust when the speed of my turntable is off, on the Marl 2 and on the Marl 3?"
+answer = "On the Marl 2, the small screw under the platter marked 33. The Marl 3 has none, because a crystal controls its speed."
+facts = ["screw", "crystal"]
+proof = [
+    ["marl-2-tonearm.vtt", "there's a little screw under the platter marked thirty three"],
+    ["marl-3-review.vtt", "The speed is controlled by a crystal, so there's no screw under the platter any more"],
+]
+
+[[question]]
+id = "videos-22"
+kind = "several"
+ask = "How many audio tracks did Loomcast have before version 4, and how many now?"
+answer = "Six before, twelve now."
+facts = ["six|6", "twelve|12"]
+proof = [
+    ["loomcast-first-setup.vtt", "You'll see six tracks. Track one is what your viewers hear", "loomcast-4-whats-new.vtt", "there are now twelve audio tracks and not six"],
+    ["loomcast-4-whats-new.vtt", "there are now twelve audio tracks and not six"],
+]
+
+[[question]]
+id = "videos-23"
+kind = "none"
+ask = "Which power supply should I buy for the Marl 2?"
+answer = "The video about the Marl 2 doesn't cover power supplies."
+near = [["marl-2-tonearm.vtt", "The pitch slider has a click in the middle"]]
+
+[[question]]
+id = "videos-24"
+kind = "none"
+ask = "What oven temperature for his pizza?"
+answer = "There is no pizza video. The bread goes in at 240."
+near = [["bread-without-kneading.vtt", "set it to two hundred and forty"]]
+
+[[question]]
+id = "videos-25"
+kind = "none"
+ask = "How do I stream to two sites at once with Loomcast?"
+answer = "The videos don't say."
+near = [["loomcast-lost-frames.vtt", "If the lost frames only happen on one site, change the server"]]
+
+[[question]]
+id = "videos-26"
+kind = "none"
+ask = "How do I bleed the brakes on my bike?"
+answer = "The bicycle video covers the chain only."
+near = [["bicycle-chain.vtt", "hold the back brake, and stand on the pedal"]]
+
+[[question]]
+id = "videos-27"
+kind = "none"
+ask = "What does he charge for a finished microphone cable?"
+answer = "He doesn't sell cables."
+near = [["mailbag-corrections.vtt", "Do I sell the cables? No"]]

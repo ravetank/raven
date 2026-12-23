@@ -1,0 +1,110 @@
+WEBVTT
+Kind: captions
+Language: en
+
+00:00:00.400 --> 00:00:06.160
+Hello and welcome back. Loomcast 4 came
+out last week, and my inbox is full, so
+
+00:00:06.210 --> 00:00:11.610
+let's go through it. The short answer
+first: if you have a show this weekend,
+
+00:00:11.660 --> 00:00:16.700
+don't update today. Wait for 4.1.
+Everybody else, go ahead, but make a copy
+
+00:00:16.750 --> 00:00:22.150
+of your profile first. Version 4 changes
+the profile file and version 3 can't open
+
+00:00:22.200 --> 00:00:28.320
+it afterwards. So what is new? The big one
+is that there are now twelve audio tracks
+
+00:00:28.370 --> 00:00:34.490
+and not six. Track one is still what your
+viewers hear. The second thing is the new
+
+00:00:34.540 --> 00:00:40.660
+video format. Loomcast 4 can send AV1, and
+what that means for you is that you get
+
+00:00:40.710 --> 00:00:46.470
+the same picture at about two thirds of
+the bitrate. I used to send six thousand,
+
+00:00:46.520 --> 00:00:52.280
+and now I send four thousand and I can't
+tell them apart. But, and this is
+
+00:00:52.330 --> 00:00:57.730
+important, your graphics card has to be
+able to do it, and the site you're
+
+00:00:57.780 --> 00:01:03.900
+streaming to has to accept it. If either
+one says no, Loomcast goes back to the old
+
+00:01:03.950 --> 00:01:08.990
+format without telling you. You can see
+which one is running on the performance
+
+00:01:09.040 --> 00:01:14.440
+page. The third thing: the rehearse button
+is gone. Don't panic. It's now in the
+
+00:01:14.490 --> 00:01:20.250
+menu, under File, and it's called Private
+Test. It does the same job. Now the thing
+
+00:01:20.300 --> 00:01:25.340
+I don't like. The shortcuts have changed.
+Control and a number used to switch
+
+00:01:25.390 --> 00:01:31.150
+scenes. In version 4 that switches audio
+tracks on and off, and scenes are now on
+
+00:01:31.200 --> 00:01:37.320
+Alt and a number. I muted myself twice on
+the first evening. You can change it back
+
+00:01:37.370 --> 00:01:42.770
+in the settings, under Keys, there's a
+button that says Use Version 3 Keys. The
+
+00:01:42.820 --> 00:01:47.500
+keyframe interval finally has a sensible
+default. It's two seconds now, so you
+
+00:01:47.550 --> 00:01:52.590
+don't have to touch it any more. What
+about old computers? Loomcast 4 needs
+
+00:01:52.640 --> 00:01:58.400
+Windows 10 or later, and at least 8
+gigabytes of memory. On the Mac you need
+
+00:01:58.450 --> 00:02:04.210
+version 13. If you're on an older one,
+stay on 3.9. They said it will get
+
+00:02:04.260 --> 00:02:10.380
+security fixes until the end of 2026. And
+the price. It was a single payment of 39
+
+00:02:10.430 --> 00:02:16.910
+for version 3. Version 4 is 49, or 25 if
+you bought version 3 in the last twelve
+
+00:02:16.960 --> 00:02:22.360
+months. There's no subscription. I asked
+them, and they said there won't be one. So
+
+00:02:22.410 --> 00:02:28.530
+should you update? If your card can do
+AV1, yes, it's worth it for that alone. If
+
+00:02:28.580 --> 00:02:31.460
+not, there's no hurry. See you next week.
