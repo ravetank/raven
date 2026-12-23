@@ -48,6 +48,19 @@ def _cut_short(reason: str = "") -> RavenError:
     )
 
 
+def _no_words(finish_reason: str) -> RavenError:
+    if finish_reason == "length":
+        return RavenError(
+            "The model reached its length limit before it wrote an answer. Raise the length limit in the "
+            "chat app, or MAX_NEW_TOKENS in config/settings.py.",
+            status=502, code="answer_empty",
+        )
+    return RavenError(
+        "The model server replied without any words. Try again, or check the model in TabbyAPI.",
+        status=502, code="answer_empty",
+    )
+
+
 def _what_it_said(body: str) -> str:
     """Pull the readable part out of an error reply."""
     try:
@@ -118,7 +131,7 @@ def complete(messages: list[dict], options: dict | None = None) -> Answer:
     try:
         with _client() as client:
             reply = client.post(f"{TABBY_BASE_URL}/chat/completions", **_request(messages, False, options))
-    except httpx.ConnectError as error:
+    except (httpx.ConnectError, httpx.ConnectTimeout) as error:
         raise _not_answering() from error
     except httpx.TimeoutException as error:
         raise _too_slow() from error
@@ -129,12 +142,15 @@ def complete(messages: list[dict], options: dict | None = None) -> Answer:
     try:
         data = reply.json()
         choice = data["choices"][0]
-        return Answer(choice["message"]["content"] or "", choice.get("finish_reason") or "stop", data.get("usage"))
+        answer = Answer(choice["message"]["content"] or "", choice.get("finish_reason") or "stop", data.get("usage"))
     except (ValueError, LookupError, TypeError) as error:
         raise RavenError(
             f"The model server sent a reply Raven can't read: {_what_it_said(reply.text)}",
             status=502, code="model_server_error",
         ) from error
+    if not answer.text.strip():
+        raise _no_words(answer.finish_reason)
+    return answer
 
 
 class AnswerStream:
@@ -156,6 +172,7 @@ class AnswerStream:
         self._pieces.close()
 
     def _read(self, messages: list[dict], options: dict | None) -> Iterator[str]:
+        said_something = False
         try:
             with _client() as client, client.stream(
                 "POST", f"{TABBY_BASE_URL}/chat/completions", **_request(messages, True, options),
@@ -170,8 +187,9 @@ class AnswerStream:
                         break
                     piece = self._piece(data)
                     if piece:
+                        said_something = said_something or bool(piece.strip())
                         yield piece
-        except httpx.ConnectError as error:
+        except (httpx.ConnectError, httpx.ConnectTimeout) as error:
             raise _not_answering() from error
         except httpx.TimeoutException as error:
             raise _too_slow() from error
@@ -179,6 +197,8 @@ class AnswerStream:
             raise _cut_short() from error
         if self.finish_reason is None:
             raise _cut_short()
+        if not said_something:
+            raise _no_words(self.finish_reason)
 
     def _piece(self, data: str) -> str:
         try:

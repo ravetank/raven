@@ -27,6 +27,32 @@ def test_a_slow_model_server_is_named(filled, monkeypatch, stream):
     assert "longer than 0.3 seconds" in message(response)
 
 
+@pytest.mark.parametrize("stream", [False, True])
+def test_an_address_that_never_responds_is_not_called_slow(filled, monkeypatch, stream):
+    """A firewall that drops the call, or an address that has changed."""
+
+    def no_reply(request):
+        raise httpx.ConnectTimeout("timed out", request=request)
+
+    monkeypatch.setattr(
+        sys.modules["app.model_server"], "_client",
+        lambda: httpx.Client(transport=httpx.MockTransport(no_reply)),
+    )
+    response = filled.ask("lorebook", stream=stream)
+    assert response.status_code == 503
+    assert "isn't answering" in message(response)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("reason, advice", [("stop", "Try again"), ("length", "length limit")])
+def test_an_answer_with_no_words_is_reported(filled, stream, reason, advice):
+    filled.model.answer = ""
+    filled.model.finish_reason = reason
+    response = filled.ask("lorebook", stream=stream)
+    assert response.status_code == 502
+    assert advice in message(response)
+
+
 def test_a_rejected_key_is_explained(filled):
     filled.model.mode = "key"
     assert "TABBY_API_KEY" in message(filled.ask("lorebook"))
