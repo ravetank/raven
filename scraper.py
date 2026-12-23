@@ -184,7 +184,7 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0) -
 
             page = extract_content(soup, url)
             if not page or not page.get("body"):
-                print(f"    ✗ No content extracted")
+                print("    ✗ No content extracted")
                 failed.append(url)
                 time.sleep(CRAWL_DELAY)
                 continue
@@ -199,7 +199,7 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0) -
             time.sleep(CRAWL_DELAY)
 
     print(f"\n{'─'*60}")
-    print(f"Crawl complete.")
+    print("Crawl complete.")
     print(f"  Pages visited : {len(visited)}")
     print(f"  Pages saved   : {len(saved)}")
     print(f"  Failed        : {len(failed)}")

@@ -204,7 +204,7 @@ def _download_transcript(video_id: str, prefer_manual: bool = True) -> str | Non
 
         cmd.append(url)
 
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        subprocess.run(cmd, capture_output=True, text=True)
 
         # find the VTT file
         vtt_files = list(Path(tmpdir).glob("*.vtt"))
@@ -249,8 +249,8 @@ def main():
         sys.exit(1)
 
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    curated  = [l.strip() for l in titles_path.read_text(encoding="latin-1").splitlines()
-                if l.strip() and not l.startswith("#")]
+    curated  = [line.strip() for line in titles_path.read_text(encoding="latin-1").splitlines()
+                if line.strip() and not line.startswith("#")]
 
     print(f"Curated titles:  {len(curated)}")
     print(f"Channel videos:  {len(metadata)}")
@@ -270,7 +270,7 @@ def main():
 
     if args.dry_run:
         print("\nMatched videos:")
-        for title, video in matched[:20]:
+        for _title, video in matched[:20]:
             print(f"  ✓ {video['title']} [{video['id']}]")
         if len(matched) > 20:
             print(f"  ... and {len(matched) - 20} more")
@@ -291,7 +291,7 @@ def main():
     skipped = 0
     failed  = 0
 
-    for i, (title, video) in enumerate(matched, 1):
+    for i, (_title, video) in enumerate(matched, 1):
         slug     = _slugify(video["title"])
         out_file = out_dir / f"{slug}.md"
 
@@ -337,7 +337,7 @@ def main():
     print(f"Done. Saved: {saved}  Skipped: {skipped}  Failed (no transcript): {failed}")
     if saved > 0:
         corpus_name = out_dir.name
-        print(f"\nNext step:")
+        print("\nNext step:")
         print(f"  uv run python -m app.ingest --corpus {corpus_name}")
 
 

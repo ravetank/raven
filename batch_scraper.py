@@ -81,9 +81,6 @@ def _find_discussion_link(soup: BeautifulSoup, base_url: str) -> str | None:
     Look for the discussion thread link on an OBS forum resource page.
     The forum typically has a 'Discussion' tab linking to /forum/threads/...
     """
-    parsed = urlparse(base_url)
-    forum_root = f"{parsed.scheme}://{parsed.netloc}"
-
     for a in soup.find_all("a", href=True):
         href = a["href"]
         text = a.get_text(strip=True).lower()
@@ -312,9 +309,9 @@ def scrape_plugin(
         if discussion_found and not dry_run:
             disc_file = out_dir / f"{slug}_discussion.md"
             if resume and disc_file.exists():
-                print(f"    ↷ discussion: already scraped, skipping")
+                print("    ↷ discussion: already scraped, skipping")
             else:
-                print(f"    Scraping discussion thread ...")
+                print("    Scraping discussion thread ...")
                 disc_text = _scrape_discussion_thread(client, discussion_found)
                 if disc_text.strip():
                     all_content.append({
@@ -332,7 +329,7 @@ def scrape_plugin(
             saved += 1
             continue
         if resume and (out_dir / f"{slug}_github.md").exists():
-            print(f"    ↷ github: already scraped, skipping")
+            print("    ↷ github: already scraped, skipping")
             continue
         time.sleep(CRAWL_DELAY)
         title, body = _scrape_page(client, gh_url, "github")
@@ -408,8 +405,8 @@ def main():
     print(f"\n{'─'*60}")
     print(f"Done. Total files saved: {total}")
     if not args.dry_run:
-        print(f"\nNext step:")
-        print(f"  uv run python -m app.ingest --corpus obs_plugins")
+        print("\nNext step:")
+        print("  uv run python -m app.ingest --corpus obs_plugins")
 
 
 if __name__ == "__main__":

@@ -15,7 +15,6 @@ from config.settings import (
     DEFAULT_COLLECTION,
     GENERATION_MODEL,
     MAX_NEW_TOKENS,
-    OLLAMA_BASE_URL,
     RERANK_TOP_N,
     SYSTEM_PROMPT,
     TABBY_API_KEY,

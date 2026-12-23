@@ -72,7 +72,7 @@ def scrape_issues(
     Filters out pull requests (GitHub's API returns PRs as issues).
     Saves high-value issues: those with comments, solutions, or workarounds.
     """
-    print(f"\n── Issues ──────────────────────────────────────────")
+    print("\n── Issues ──────────────────────────────────────────")
     saved = 0
     page  = 1
 
@@ -106,7 +106,7 @@ def scrape_issues(
             title    = issue.get("title", "")
             body     = issue.get("body") or ""
             state    = issue.get("state", "")
-            labels   = [l["name"] for l in issue.get("labels", [])]
+            labels   = [label["name"] for label in issue.get("labels", [])]
             comments = issue.get("comments", 0)
             url      = issue.get("html_url", "")
 
@@ -222,7 +222,7 @@ def scrape_discussions(
     Fetch GitHub Discussions via GraphQL API.
     Prioritises answered discussions and those with high upvotes.
     """
-    print(f"\n── Discussions ─────────────────────────────────────")
+    print("\n── Discussions ─────────────────────────────────────")
 
     graphql_headers = {**headers, "Content-Type": "application/json"}
     saved  = 0
@@ -339,7 +339,7 @@ def scrape_releases(
     dry_run: bool = False,
 ) -> int:
     """Fetch all release notes / changelogs."""
-    print(f"\n── Releases ────────────────────────────────────────")
+    print("\n── Releases ────────────────────────────────────────")
     saved = 0
     page  = 1
 
@@ -460,7 +460,7 @@ def main():
     print(f"\n{'─'*60}")
     print(f"Done. Total saved: {total}")
     if not args.dry_run:
-        print(f"\nNext step:")
+        print("\nNext step:")
         print(f"  uv run python -m app.ingest --corpus {out_subdir}")
 
 

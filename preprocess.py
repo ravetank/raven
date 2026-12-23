@@ -114,7 +114,7 @@ def process_pdf(pdf_path: Path, out_dir: Path, det, rec) -> Path | None:
     doc.close()
 
     if not all_text:
-        print(f"    ✗ No text extracted")
+        print("    ✗ No text extracted")
         return None
 
     combined = "\n\n".join(all_text)
@@ -138,7 +138,7 @@ def process_png(png_path: Path, out_dir: Path, det, rec) -> Path | None:
     text = _ocr_pil_image(img, det, rec)
 
     if not text.strip():
-        print(f"    ✗ No text extracted")
+        print("    ✗ No text extracted")
         return None
 
     out_path = out_dir / f"{_slugify(png_path.stem)}.txt"
@@ -227,7 +227,7 @@ def main():
 
     print(f"\n{'─'*60}")
     print(f"Done. Processed: {processed}  Skipped (no text): {skipped}")
-    print(f"\nNext step:")
+    print("\nNext step:")
     print(f"  uv run python -m app.ingest --corpus {out_dir.name}")
 
 

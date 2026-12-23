@@ -10,7 +10,6 @@ import sys
 from pathlib import Path
 
 import chromadb
-import httpx
 from llama_index.core.schema import NodeWithScore, TextNode
 from llama_index.embeddings.ollama import OllamaEmbedding
 from rank_bm25 import BM25Okapi
@@ -25,7 +24,6 @@ from config.settings import (
     RERANKER_DEVICE,
     RERANKER_MAX_LENGTH,
     RERANKER_MODEL,
-    RERANKER_VIA_OLLAMA,
     RERANK_TOP_N,
     SPARSE_TOP_K,
 )
@@ -45,7 +43,7 @@ def _get_cross_encoder():
         from sentence_transformers import CrossEncoder
         print(f"  [reranker] Loading {RERANKER_MODEL} ...")
         _cross_encoder = CrossEncoder(RERANKER_MODEL, max_length=RERANKER_MAX_LENGTH, device=RERANKER_DEVICE)
-        print(f"  [reranker] Ready")
+        print("  [reranker] Ready")
     return _cross_encoder
 
 
@@ -131,7 +129,7 @@ class HybridRetriever:
             self._all_texts: list[str] = cached["texts"]
             self._all_metas: list[dict] = cached["metas"]
             self.bm25 = cached["bm25"]
-            print(f"  [retriever] BM25 index loaded from cache")
+            print("  [retriever] BM25 index loaded from cache")
         else:
             print(f"  [retriever] Building BM25 index for '{collection_name}' ...")
             all_docs = self.collection.get(include=["documents", "metadatas"])
@@ -194,8 +192,8 @@ class HybridRetriever:
         candidates = fused[: max(top_k_dense, top_k_sparse)]
 
         # build id → text/meta lookup for fast access
-        id_to_text: dict[str, str] = dict(zip(self._all_ids, self._all_texts))
-        id_to_meta: dict[str, dict] = dict(zip(self._all_ids, self._all_metas))
+        id_to_text: dict[str, str] = dict(zip(self._all_ids, self._all_texts, strict=True))
+        id_to_meta: dict[str, dict] = dict(zip(self._all_ids, self._all_metas, strict=True))
 
         # ── 4. Reranking ──────────────────────────────────────────────────────
         candidate_ids = [cid for cid, _ in candidates]
@@ -203,7 +201,7 @@ class HybridRetriever:
 
         if rerank:
             rerank_scores = _rerank_cross_encoder(query, candidate_texts)
-            scored = list(zip(candidate_ids, rerank_scores))
+            scored = list(zip(candidate_ids, rerank_scores, strict=True))
             scored.sort(key=lambda x: x[1], reverse=True)
             final = scored[:top_n_rerank]
         else:

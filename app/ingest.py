@@ -16,7 +16,6 @@ from pathlib import Path
 
 import chromadb
 import tiktoken
-import tiktoken
 from llama_index.core import (
     SimpleDirectoryReader,
     StorageContext,
@@ -183,9 +182,9 @@ def ingest_corpus(
         return 0
 
     print(f"  Embedding {len(nodes)} chunks via {EMBED_MODEL} ...")
-    print(f"  (this may take a minute)")
+    print("  (this may take a minute)")
 
-    index = VectorStoreIndex(
+    VectorStoreIndex(
         nodes,
         storage_context=storage_context,
         embed_model=embed_model,

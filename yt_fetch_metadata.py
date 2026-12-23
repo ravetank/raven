@@ -83,7 +83,7 @@ def main():
         encoding="utf-8"
     )
     print(f"Saved {len(videos)} video records → {out_path}", file=sys.stderr)
-    print(f"\nNext: edit a curated titles file, then run:", file=sys.stderr)
+    print("\nNext: edit a curated titles file, then run:", file=sys.stderr)
     print(f"  uv run python yt_fetch_transcripts.py --metadata {out_path} --titles your_titles.txt --out data/raw/corpus_name", file=sys.stderr)
 
 

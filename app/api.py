@@ -14,15 +14,13 @@ import uuid
 from pathlib import Path
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
-    API_HOST,
-    API_PORT,
     DEFAULT_COLLECTION,
     GENERATION_MODEL,
     RERANK_TOP_N,
@@ -306,4 +304,4 @@ async def startup_event():
     loop = asyncio.get_event_loop()
     print(f"[startup] Warming up engine for '{DEFAULT_COLLECTION}' ...")
     await loop.run_in_executor(None, _get_engine, DEFAULT_COLLECTION)
-    print(f"[startup] Engine ready")
+    print("[startup] Engine ready")
