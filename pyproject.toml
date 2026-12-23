@@ -1,9 +1,9 @@
 [project]
 name = "rag"
 version = "0.1.0"
-description = "Add your description here"
+description = "Raven: ask questions of your own documents, answered on your own computer"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     "beautifulsoup4>=4.14.3",
     "chromadb>=1.5.9",
@@ -11,14 +11,11 @@ dependencies = [
     "httpx>=0.28.1",
     "llama-index>=0.14.22",
     "llama-index-embeddings-ollama>=0.9.0",
-    "llama-index-retrievers-bm25>=0.7.1",
     "llama-index-vector-stores-chroma>=0.5.5",
-    "lxml>=6.1.1",
     "markdownify>=1.2.2",
     "numpy>=2.4.6",
     "nvidia-cudnn-cu12>=9.1.0.70",
     "pymupdf>=1.27.2.3",
-    "pypdf>=6.13.0",
     "rank-bm25>=0.2.2",
     "sentence-transformers>=5.5.1",
     "surya-ocr>=0.14.1",
@@ -26,8 +23,22 @@ dependencies = [
     "torch>=2.6.0",
     "transformers>=4.51.2,<=4.53.4",
     "uvicorn>=0.48.0",
-    "youtube-transcript-api>=1.2.4",
 ]
+
+[dependency-groups]
+dev = [
+    "pip-audit>=2.9.0",
+    "pytest>=9.0.0",
+    "pytest-cov>=7.0.0",
+    "ruff>=0.14.0",
+]
+
+[tool.uv]
+# Raven runs from its folder; it is not built as an installable package yet.
+package = false
+# NLTK, which splits long passages, refuses to read files that are hard links,
+# and hard links are how uv installs packages by default on Linux.
+link-mode = "copy"
 
 [[tool.uv.index]]
 name = "pytorch-cu124"
@@ -36,3 +47,21 @@ explicit = true
 
 [tool.uv.sources]
 torch = { index = "pytorch-cu124" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E7", "E9", "F", "B"]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", "tools/*"]
+
+[tool.coverage.report]
+# The floor only goes up. The definition of done asks for 85.
+fail_under = 74
