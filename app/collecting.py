@@ -50,16 +50,21 @@ def page_text(soup: BeautifulSoup) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n\n---\n\n".join(text for text in texts if text))
 
 
+def _write_whole(path: Path, text: str) -> None:
+    """Write a file so that it is either all there or not there, even if Raven is stopped halfway."""
+    unfinished = path.with_name(f"{path.name}.part")
+    unfinished.write_text(text, encoding="utf-8")
+    unfinished.replace(path)
+
+
 def save_document(path: Path, text: str, **details) -> None:
     """
     Save a document and, beside it, the title and link that answers will cite.
     The details go first, so an interruption can't leave a document without them.
     """
     details = {name: value for name, value in details.items() if value is not None}
-    path.with_name(f"{path.stem}.meta.json").write_text(
-        json.dumps(details, indent=2, ensure_ascii=False), encoding="utf-8",
-    )
-    path.write_text(text, encoding="utf-8")
+    _write_whole(path.with_name(f"{path.stem}.meta.json"), json.dumps(details, indent=2, ensure_ascii=False))
+    _write_whole(path, text)
 
 
 def read_text(path: Path) -> str:

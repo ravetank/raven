@@ -1,6 +1,8 @@
 """The website, GitHub and OBS forum collectors, against made-up sites."""
 
 import json
+import runpy
+import sys
 
 import httpx
 import pytest
@@ -9,6 +11,7 @@ from bs4 import BeautifulSoup
 import batch_scraper
 import github_scraper
 import scraper
+from config import settings
 
 
 REAL_CLIENT = httpx.Client
@@ -159,13 +162,20 @@ def test_a_long_discussion_is_kept_whole(tmp_path):
     def comments(numbers, more):
         return {"pageInfo": {"hasNextPage": more, "endCursor": "next"}, "nodes": [
             {"body": f"comment-{n}.", "author": None, "upvoteCount": 0,
-             "replies": {"totalCount": 1, "nodes": [{"body": f"reply-{n}.", "author": None}]}} for n in numbers
+             "id": f"id-{n}", "replies": replies([n], more=n == 105)} for n in numbers
         ]}
+
+    def replies(numbers, more):
+        return {"pageInfo": {"hasNextPage": more, "endCursor": "later"},
+                "nodes": [{"body": f"reply-{n}.", "author": None} for n in numbers]}
 
     asked = []
 
     def answer(request: httpx.Request) -> httpx.Response:
         asked.append(json.loads(request.content))
+        if "comment" in asked[-1]["variables"]:
+            assert asked[-1]["variables"] == {"comment": "id-105", "cursor": "later"}
+            return httpx.Response(200, json={"data": {"node": {"replies": replies([900, 901], more=False)}}})
         if "number" in asked[-1]["variables"]:
             repository = {"discussion": {"comments": comments(range(100, 130), more=False)}}
         else:
@@ -181,7 +191,51 @@ def test_a_long_discussion_is_kept_whole(tmp_path):
     text = (tmp_path / "discussion_3_How.md").read_text(encoding="utf-8")
     assert "bravo" in text
     assert [n for n in range(130) if f"comment-{n}." not in text or f"reply-{n}." not in text] == []
+    assert "reply-900." in text and "reply-901." in text
     assert asked[1]["variables"]["cursor"] == "next"
+
+
+@pytest.mark.parametrize("fails_at", [0, 1])
+def test_a_discussion_github_cannot_send_is_not_saved_in_part(tmp_path, fails_at):
+    answers = [
+        {"data": {"repository": {"discussions": {"pageInfo": {"hasNextPage": False}, "nodes": [{
+            "number": 3, "title": "How", "body": "alpha", "url": "https://github.test/3",
+            "comments": {"pageInfo": {"hasNextPage": True, "endCursor": "next"}, "nodes": []},
+        }]}}}},
+    ]
+    answers.insert(fails_at, {"data": None, "errors": [{"message": "something went wrong"}]})
+    client = REAL_CLIENT(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=answers.pop(0))))
+    with pytest.raises(SystemExit, match="something went wrong.*not complete"):
+        github_scraper.scrape_discussions(client, {}, "owner", "repo", tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def github(monkeypatch, tmp_path, pages, *options):
+    """Run the GitHub collector as its command does."""
+    limit = {"resources": {name: {"remaining": 60} for name in ("core", "graphql")}}
+    pages = {"https://api.github.com/rate_limit": httpx.Response(200, json=limit), **pages}
+    client = client_for(pages)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setattr(settings, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: client)
+    monkeypatch.setattr(sys, "argv", ["github_scraper.py", "--repo", "owner/repo", "--out", "gh", *options])
+    runpy.run_path(github_scraper.__file__, run_name="__main__")
+
+
+def test_github_failing_halfway_is_not_called_done(tmp_path, monkeypatch, capsys):
+    pages = issue_with_comment({"login": "sam"}) | {f"{API}/issues/7/comments": httpx.Response(502)}
+    with pytest.raises(SystemExit, match="GitHub stopped answering.*502[^$]*the rest is missing"):
+        github(monkeypatch, tmp_path, pages)
+    assert "Done" not in capsys.readouterr().out
+    assert list((tmp_path / "gh").iterdir()) == []
+
+
+@pytest.mark.parametrize("limit", [1, 5])
+def test_reaching_the_limit_is_in_the_summary(tmp_path, monkeypatch, capsys, limit):
+    pages = issue_with_comment({"login": "sam"})
+    github(monkeypatch, tmp_path, pages, "--what", "issues", "--max-issues", str(limit))
+    summary = capsys.readouterr().out.split("Done.")[1]
+    assert ("Stopped at 1 issues, so there may be more" in summary) == (limit == 1)
 
 
 def test_releases_are_saved(tmp_path):
@@ -235,7 +289,8 @@ def test_every_post_on_every_page_of_a_discussion_is_kept(tmp_path):
         thread: POSTS.format(post("one") + post("two") + post("three"), thread + "page-2"),
         thread + "page-2": POSTS.format(post("four") + post("five"), thread),  # leads back to the start
     }
-    text = batch_scraper._scrape_discussion_thread(client_for(pages), thread)
+    text, count, incomplete = batch_scraper._scrape_discussion_thread(client_for(pages), thread)
+    assert (count, incomplete) == (2, "")
     assert [text.count(word) for word in ("one", "two", "three", "four", "five", "today")] == [1, 1, 1, 1, 1, 0]
 
 
@@ -282,3 +337,105 @@ def test_a_plugin_page_has_a_title_file(tmp_path):
     batch_scraper.scrape_plugin(client_for(pages), {"name": "Move", "urls": list(pages)}, tmp_path)
     metas = [json.loads(p.read_text(encoding="utf-8")) for p in tmp_path.glob("*.meta.json")]
     assert [m["url"] for m in metas] == ["https://site.test/one"]
+
+
+# ── when a site fails halfway ────────────────────────────────────────────────
+
+THREAD = f"{FORUM}/threads/move.1/"
+MOVE = {"name": "Move", "urls": [f"{FORUM}/resources/move.913/"]}
+
+
+def forum(*replies) -> dict:
+    """A plugin whose discussion has these pages. Anything but text is what the site sends instead."""
+    addresses = [THREAD, *(f"{THREAD}page-{n}" for n in range(2, len(replies) + 1))]
+    pages = {MOVE["urls"][0]: f'<main><p>alpha</p><a href="{THREAD}">Discussion</a></main>'}
+    for number, (address, reply) in enumerate(zip(addresses, replies, strict=True), 1):
+        after = f'<a href="{addresses[number]}">Next</a>' if number < len(replies) else ""
+        pages[address] = f"<main>{post(reply)}</main>{after}" if isinstance(reply, str) else reply
+    return pages
+
+
+def collect_move(pages, folder, **options) -> tuple[str, list[str]]:
+    """The saved discussion, and what the collector says is missing."""
+    missing: list[str] = []
+    batch_scraper.scrape_plugin(client_for(pages), MOVE, folder, missing=missing, **options)
+    saved = folder / "move_discussion.md"
+    return saved.read_text(encoding="utf-8") if saved.exists() else "", missing
+
+
+BROKEN = httpx.Response(503)
+
+
+def test_a_discussion_that_breaks_off_is_finished_by_resume(tmp_path):
+    text, missing = collect_move(forum("one", BROKEN, "three"), tmp_path)
+    assert "one" in text and "<!-- incomplete: page 2 couldn't be read -->" in text
+    assert len(missing) == 1 and "Move: part of its discussion, page 2 couldn't be read" in missing[0]
+
+    text, missing = collect_move(forum("one", "two", "three"), tmp_path, resume=True)
+    assert all(word in text for word in ("one", "two", "three"))
+    assert "incomplete" not in text and missing == []
+
+    text, _ = collect_move(forum("changed", "two", "three"), tmp_path, resume=True)
+    assert "changed" not in text  # complete now, so it is left alone
+
+
+def test_a_discussion_whose_first_page_fails_is_tried_again(tmp_path):
+    assert collect_move(forum(BROKEN), tmp_path)[0] == ""
+    assert "one" in collect_move(forum("one"), tmp_path, resume=True)[0]
+
+
+@pytest.mark.parametrize("resume", [False, True])
+def test_a_worse_attempt_never_replaces_a_better_copy(tmp_path, resume):
+    first = forum("one", "two", BROKEN) if resume else forum("one", "two", "three")
+    before, _ = collect_move(first, tmp_path)
+    after, missing = collect_move(forum("one", BROKEN), tmp_path, resume=resume)
+    assert after == before
+    assert len(missing) == 1
+
+
+def test_the_page_limit_is_reported_and_can_be_raised(tmp_path):
+    pages = forum("one", "two", "three")
+    text, missing = collect_move(pages, tmp_path, max_discussion_pages=2)
+    assert "three" not in text and "<!-- incomplete: the page limit was 2 -->" in text
+    assert "the page limit was 2" in missing[0]
+    changed = forum("changed", "two", "three")
+    assert "changed" not in collect_move(changed, tmp_path, resume=True, max_discussion_pages=2)[0]
+    text, missing = collect_move(changed, tmp_path, resume=True, max_discussion_pages=0)
+    assert "changed" in text and "three" in text and missing == []
+
+
+def test_a_plugin_page_that_fails_is_reported_with_its_discussion(tmp_path):
+    pages = forum("one") | {MOVE["urls"][0]: BROKEN}
+    text, missing = collect_move(pages, tmp_path)
+    assert text == "" and len(missing) == 2  # and not the updates, reviews and history it doesn't have
+    assert "one" in collect_move(forum("one"), tmp_path, resume=True)[0]
+
+
+def test_the_summary_names_what_is_missing(tmp_path, monkeypatch, capsys):
+    listing = tmp_path / "plugins.txt"
+    listing.write_text(f"# Move\n{MOVE['urls'][0]}\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["batch", "--input", str(listing), "--out", str(tmp_path / "out")])
+    for pages, expected in ((forum("one", BROKEN), True), (forum("one", "two"), False)):
+        monkeypatch.setattr(batch_scraper.httpx, "Client", lambda pages=pages, **kwargs: client_for(pages))
+        batch_scraper.main()
+        summary = capsys.readouterr().out.split("Done.")[1]
+        assert ("part of its discussion, page 2 couldn't be read" in summary) == expected
+        assert ("--resume" in summary) == expected
+
+
+def test_a_document_is_never_half_written(tmp_path, monkeypatch):
+    from app import collecting
+
+    path = tmp_path / "a.md"
+    collecting.save_document(path, "whole", title="A")
+    real = collecting.Path.write_text
+
+    def stopped(self, text, **options):
+        real(self, text[:2], **options)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(collecting.Path, "write_text", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        collecting._write_whole(path, "replacement")
+    assert path.read_text(encoding="utf-8") == "whole"
+    assert [p.name for p in tmp_path.glob("*.md")] == ["a.md"]  # an ingest won't see the leftover

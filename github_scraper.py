@@ -67,6 +67,17 @@ def _check(resp: httpx.Response) -> httpx.Response:
     return resp
 
 
+def _ask(client: httpx.Client, headers: dict, query: str, **variables) -> dict:
+    """Send a GraphQL question. GitHub answers those it can't handle with a list of errors."""
+    resp = client.post(GITHUB_GRAPHQL, headers=headers, json={"query": query, "variables": variables})
+    data = _check(resp).json()
+    if data.get("errors"):
+        problem = "; ".join(str(error.get("message", error)) for error in data["errors"])
+        sys.exit(f"\n✗ GitHub couldn't send the discussions: {problem}. What was saved so far is kept, "
+                 "and the list is not complete. Run this again to get the rest.")
+    return data["data"]
+
+
 def _pages(client: httpx.Client, headers: dict, url: str, **params):
     """Every item of a list that GitHub sends a hundred at a time."""
     page = 1
@@ -204,11 +215,16 @@ COMMENT_FIELDS = """
 fragment comments on DiscussionCommentConnection {
   pageInfo { hasNextPage endCursor }
   nodes {
+    id
     body
     author { login }
     upvoteCount
-    replies(first: 100) { totalCount nodes { body author { login } } }
+    replies(first: 100) { ...replies }
   }
+}
+fragment replies on DiscussionCommentConnection {
+  pageInfo { hasNextPage endCursor }
+  nodes { body author { login } }
 }
 """
 
@@ -241,23 +257,40 @@ query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
 }
 """ + COMMENT_FIELDS
 
+# The rest of the replies, for a comment with more than a hundred
+MORE_REPLIES_QUERY = """
+query($comment: ID!, $cursor: String) {
+  node(id: $comment) {
+    ... on DiscussionComment {
+      replies(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { body author { login } } }
+    }
+  }
+}
+"""
 
-def _all_comments(client: httpx.Client, headers: dict, owner: str, repo: str, disc: dict) -> list[dict]:
-    found = disc.get("comments") or {}
-    comments = list(found.get("nodes", []))
+
+def _rest(found: dict, more) -> list[dict]:
+    """Everything in a list that GitHub sends in parts. `more` gets the part after a cursor."""
+    items = list(found.get("nodes") or [])
     while (found.get("pageInfo") or {}).get("hasNextPage"):
         time.sleep(REQUEST_DELAY)
-        resp = client.post(GITHUB_GRAPHQL, headers=headers, json={
-            "query": MORE_COMMENTS_QUERY,
-            "variables": {
-                "owner": owner, "repo": repo, "number": disc["number"], "cursor": found["pageInfo"]["endCursor"],
-            },
-        })
-        data = _check(resp).json()
-        if "errors" in data:
-            sys.exit(f"\n✗ GitHub couldn't send all comments of discussion {disc['number']}: {data['errors']}")
-        found = data["data"]["repository"]["discussion"]["comments"]
-        comments += found["nodes"]
+        found = more(found["pageInfo"]["endCursor"])
+        items += found["nodes"]
+    return items
+
+
+def _all_comments(client: httpx.Client, headers: dict, owner: str, repo: str, disc: dict) -> list[dict]:
+    """Every comment of a discussion, each with every reply."""
+    def more_comments(cursor: str) -> dict:
+        data = _ask(client, headers, MORE_COMMENTS_QUERY, owner=owner, repo=repo, number=disc["number"], cursor=cursor)
+        return data["repository"]["discussion"]["comments"]
+
+    comments = _rest(disc.get("comments") or {}, more_comments)
+    for comment in comments:
+        def more_replies(cursor: str, comment: str = comment.get("id", "")) -> dict:
+            return _ask(client, headers, MORE_REPLIES_QUERY, comment=comment, cursor=cursor)["node"]["replies"]
+
+        comment["replies"] = {"nodes": _rest(comment.get("replies") or {}, more_replies)}
     return comments
 
 
@@ -281,21 +314,8 @@ def scrape_discussions(
     cursor = None
 
     while saved < max_items:
-        resp = client.post(
-            GITHUB_GRAPHQL,
-            headers=graphql_headers,
-            json={
-                "query": DISCUSSIONS_QUERY,
-                "variables": {"owner": owner, "repo": repo, "cursor": cursor},
-            },
-        )
-        data = _check(resp).json()
-
-        if "errors" in data:
-            print(f"  GraphQL error: {data['errors']}")
-            break
-
-        disc_data = data["data"]["repository"]["discussions"]
+        data = _ask(client, graphql_headers, DISCUSSIONS_QUERY, owner=owner, repo=repo, cursor=cursor)
+        disc_data = data["repository"]["discussions"]
         nodes     = disc_data["nodes"]
         page_info = disc_data["pageInfo"]
 
@@ -345,10 +365,7 @@ def scrape_discussions(
                     if cbody.strip():
                         md += f"**{cauthor}** (👍 {cupvotes}):\n{cbody.strip()}\n\n"
 
-                    replies = c.get("replies") or {}
-                    if replies.get("totalCount", 0) > 100:
-                        print(f"    ! Only the first 100 of {replies['totalCount']} replies to a comment were saved")
-                    for reply in replies.get("nodes", []):
+                    for reply in c["replies"]["nodes"]:
                         rauthor = _author(reply)
                         rbody   = reply.get("body") or ""
                         if rbody.strip():
@@ -492,31 +509,36 @@ def main():
         print("DRY RUN — no files will be written\n")
 
     headers = _get_headers(token)
-    total   = 0
+    limits  = {"issues": args.max_issues, "discussions": args.max_discussions, "releases": args.max_releases}
+    counts: dict[str, int] = {}
 
     with httpx.Client(timeout=30, follow_redirects=True) as client:
         _check_rate_limit(client, headers)
 
         if "issues" in args.what:
-            total += scrape_issues(client, headers, owner, repo, out_dir,
-                                   max_items=args.max_issues, dry_run=args.dry_run)
+            counts["issues"] = scrape_issues(client, headers, owner, repo, out_dir, limits["issues"], args.dry_run)
 
         if "discussions" in args.what and not token:
             print("\n  ! Discussions were skipped, because GitHub only sends them with a GITHUB_TOKEN")
         elif "discussions" in args.what:
-            total += scrape_discussions(client, headers, owner, repo, out_dir,
-                                        max_items=args.max_discussions, dry_run=args.dry_run)
+            counts["discussions"] = scrape_discussions(client, headers, owner, repo, out_dir, limits["discussions"], args.dry_run)
 
         if "releases" in args.what:
-            total += scrape_releases(client, headers, owner, repo, out_dir,
-                                     max_items=args.max_releases, dry_run=args.dry_run)
+            counts["releases"] = scrape_releases(client, headers, owner, repo, out_dir, limits["releases"], args.dry_run)
 
     print(f"\n{'─'*60}")
-    print(f"Done. Total saved: {total}")
+    print(f"Done. Total saved: {sum(counts.values())}")
+    for kind, count in counts.items():
+        if count >= limits[kind]:
+            print(f"! Stopped at {count} {kind}, so there may be more. --max-{kind} raises the limit.")
     if not args.dry_run:
         print("\nNext step:")
         print(f"  uv run python -m app.ingest --corpus {out_subdir}")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except httpx.HTTPError as error:
+        sys.exit(f"\n✗ GitHub stopped answering: {error or type(error).__name__}\n"
+                 "What was saved so far is kept, but the rest is missing. Run this again to get it.")
