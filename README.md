@@ -562,8 +562,10 @@ Raven then writes a key to `data/api_key`. Put it in each app as the API key. To
 your own, set `RAVEN_API_KEY`, which every program then has to send, local ones too.
 Traffic isn't encrypted, so only do this on a network you trust.
 
-**Behind a web server such as nginx or Caddy:** always set `RAVEN_API_KEY`, because
-requests that the web server passes on can look as if they started on this computer.
+**Behind a port forward, an SSH tunnel or a web server such as nginx:** always set
+`RAVEN_API_KEY`. Anything that passes requests on to `127.0.0.1` makes them look as if
+they started on this computer, and Raven can't tell the difference. That includes a
+Windows portproxy with `connectaddress=127.0.0.1`.
 
 **Web pages:** a page open in your browser can't use Raven unless it is served by this
 computer. To let a site in, add its address to `ALLOWED_ORIGINS`.
@@ -578,6 +580,25 @@ unless the place is listed in `ALLOWED_FOLDERS`.
 >   `netsh interface portproxy delete v4tov4 listenport=8765 listenaddress=0.0.0.0`
 >   Also take port 8765 out of the script that makes the rules, and out of the firewall.
 > - Or keep it, set `RAVEN_HOST=0.0.0.0` and put the key in your apps.
+>
+> **Open WebUI runs in a container, so it needs an open Raven and the key either way:**
+>
+> 1. `sudo systemctl edit rag.service`, and add these two lines:
+>    ```ini
+>    [Service]
+>    Environment=RAVEN_HOST=0.0.0.0
+>    ```
+> 2. `sudo systemctl restart rag.service`, then `cat ~/projects/rag/data/api_key`
+> 3. In Open WebUI, open **Admin Settings > Connections** and replace the key of the
+>    Raven connection. Its address stays the same. Do it there, because Open WebUI
+>    [keeps the first settings it was given](https://docs.openwebui.com/reference/env-configuration/)
+>    and ignores later changes to the Quadlet file.
+> 4. Put the same key in `~/.config/containers/systemd/open-webui.container`, in the line
+>    `Environment=OPENAI_API_KEY=`, so that a fresh install gets it too. Then run
+>    `systemctl --user daemon-reload && systemctl --user restart open-webui.service`
+>
+> If that file has `Network=host`, the container shares this computer's network. Then
+> steps 1 and 2 aren't needed, and `http://localhost:8765/v1` works without the key.
 
 ---
 
