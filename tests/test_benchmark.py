@@ -365,6 +365,7 @@ def test_a_batch_goes_round_the_collections_and_skips_what_is_checked():
     first = review.batch(QUESTIONS, {}, 20)
     assert len({q.id for q in first}) == 20
     assert len({q.collection for q in first}) == 9
+    assert 3 <= sum(not q.answerable for q in first) <= 6
     checked = {q.id: {"verdict": "right", "mark": q.mark} for q in first}
     assert not {q.id for q in first} & {q.id for q in review.batch(QUESTIONS, checked, 20)}
     checked[first[0].id]["mark"] = "old"
@@ -377,6 +378,8 @@ def test_the_page_shows_the_quote_in_its_place_and_nothing_can_run_from_it():
     page = review.page([q], documents)
     assert "<script>alert(1)" not in page and "&lt;b&gt;words" in page
     assert "<mark>The *rent* is\n1,215 a month</mark>, paid early." in page
+    linked = {"household": {"lease.md": "## Rent[¶](#rent \"Link\")\n\nThe [rent](https://example.com/x) is **1,215** a month."}}
+    assert "Rent\n\n<mark>The rent is 1,215 a month</mark>." in review.page([question()], linked)
     assert f'data-mark="{q.mark}"' in page
     assert not re.search(r"(src|href)=[\"']?http", page), "the page works without internet"
 

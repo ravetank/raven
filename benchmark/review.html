@@ -3,95 +3,225 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Raven: check the benchmark questions</title>
+<title>Benchmark question check</title>
+<meta name="claude:search" content="A checking tool that shows one benchmark question at a time, with its answer and the marked words in the document that prove it. A person presses Right, Wrong or Not sure, and can add a note. It has a progress strip, keyboard keys and a summary at the end, like a flash card review.">
 <style>
-:root { color-scheme: light dark; --back: #f7f6f3; --card: #fff; --ink: #1d1c1a; --soft: #5f5b54; --line: #d9d5cc;
-  --mark: #ffe28a; --mark-ink: #1d1c1a; --main: #3d4f8f; --on-main: #fff; }
-@media (prefers-color-scheme: dark) {
-  :root { --back: #171614; --card: #211f1c; --ink: #eeebe4; --soft: #aaa499; --line: #3b3833; --mark: #6b5510;
-    --mark-ink: #fff6d6; --main: #a9b8f0; --on-main: #171614; } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--back); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
-main { max-width: 46rem; margin: 0 auto; padding: 2rem 1rem 8rem; }
-h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .5rem; }
-article { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; margin: 1.25rem 0; }
-article.done { opacity: .72; }
-h2 { font-size: 1.2rem; line-height: 1.35; margin: .2rem 0 .5rem; }
-h3 { font-size: .95rem; margin: 1rem 0 .3rem; }
-.where, .more, figcaption { color: var(--soft); font-size: .88rem; margin: 0; }
-.answer { font-weight: 600; margin: 0 0 .9rem; }
-figure { margin: .4rem 0; }
-blockquote { margin: .2rem 0 0; padding: .7rem .9rem; border-left: 3px solid var(--line); white-space: pre-wrap;
-  overflow-wrap: anywhere; font-size: .95rem; }
-mark { background: var(--mark); color: var(--mark-ink); padding: .05em 0; }
-fieldset { border: 0; padding: 0; margin: 1rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
-legend { padding: 0; margin-bottom: .4rem; font-weight: 600; }
-fieldset input { position: absolute; opacity: 0; }
-fieldset span { display: block; padding: .55rem 1.1rem; border: 1px solid var(--soft); border-radius: 8px; cursor: pointer; }
-fieldset input:checked + span { background: var(--main); color: var(--on-main); border-color: var(--main); }
+:root { color-scheme: light dark; --ground: light-dark(#dff1f7, #06222e); --card: light-dark(#fff, #0d3142);
+  --ink: light-dark(#06222e, #e9f6fb); --soft: light-dark(#3f5e6b, #a5c3cf); --line: light-dark(#a9cad6, #2b5568);
+  --mark: light-dark(#ffd1e2, #8c1746); --mark-ink: light-dark(#06222e, #fff); --main: light-dark(#06222e, #dff1f7);
+  --on-main: light-dark(#fff, #06222e); --hot: light-dark(#d4105c, #ff7fae); }
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.55 Inter, system-ui, sans-serif; overflow-x: clip; }
+main { max-width: 48rem; margin: 0 auto; padding: 1.25rem 16px 3rem; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; }
+h1 { font-size: 1.05rem; margin: 0; }
+#count { color: var(--soft); font-size: .95rem; }
+#strip { display: flex; gap: 3px; margin: .6rem 0 1.25rem; }
+#strip button { flex: 1; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+#strip button::before { content: ""; display: block; height: 8px; border-radius: 4px; background: var(--line); }
+#strip button.right::before { background: var(--main); }
+#strip button.wrong::before, #strip button.unsure::before { background: var(--hot); }
+#strip button[aria-current]::before { height: 16px; }
+article, #end { background: var(--card); border-radius: 18px; padding: clamp(1.1rem, 4vw, 2rem); }
+article + article { margin-top: 1rem; }
+h2 { font-size: clamp(1.5rem, 5vw, 2.1rem); line-height: 1.15; letter-spacing: -.01em; margin: .3rem 0 .8rem; outline: 0; }
+h3 { font-size: 1rem; margin: 1.1rem 0 .2rem; }
+.where, .more, figcaption { color: var(--soft); font-size: .92rem; margin: 0; }
+.answer { font-size: 1.15rem; margin: 0 0 1.1rem; }
+.answer b { display: block; font-size: .92rem; font-weight: 400; color: var(--soft); }
+figure { margin: .6rem 0; }
+blockquote { margin: .3rem 0 0; padding: .9rem 1rem; border-radius: 10px; background: var(--ground); white-space: pre-wrap;
+  overflow-wrap: anywhere; font-size: 1rem; max-height: 22rem; overflow-y: auto; }
+mark { background: var(--mark); color: var(--mark-ink); padding: .08em .1em; border-radius: 3px; }
+fieldset { border: 0; padding: 0; margin: 1.4rem 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+legend { padding: 0; margin-bottom: .5rem; font-weight: 600; }
+fieldset label { position: relative; }
+fieldset input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+fieldset span { display: grid; place-items: center; min-height: 56px; border: 2px solid var(--main); border-radius: 12px; font-weight: 600; }
+fieldset input:checked + span { background: var(--main); color: var(--on-main); }
 fieldset input:focus-visible + span, button:focus-visible, textarea:focus-visible, #who:focus-visible {
-  outline: 3px solid var(--main); outline-offset: 2px; }
-.note { display: block; margin-top: .8rem; color: var(--soft); font-size: .9rem; }
-textarea, #who { display: block; width: 100%; margin-top: .25rem; padding: .5rem; font: inherit; color: var(--ink);
-  background: var(--back); border: 1px solid var(--soft); border-radius: 8px; }
-#bar { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); padding: .8rem 1rem; }
-#bar div { max-width: 46rem; margin: 0 auto; display: flex; align-items: center; gap: 1rem; justify-content: space-between; }
-button { font: inherit; font-weight: 600; padding: .6rem 1.2rem; border: 0; border-radius: 8px; background: var(--main);
-  color: var(--on-main); cursor: pointer; }
+  outline: 3px solid var(--hot); outline-offset: 2px; }
+.note { display: block; margin-top: 1rem; color: var(--soft); font-size: .95rem; }
+textarea, #who { display: block; width: 100%; margin-top: .25rem; padding: .7rem; font: inherit; font-size: 16px; color: var(--ink);
+  background: var(--ground); border: 1px solid var(--soft); border-radius: 10px; }
+nav { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
+.plain { font: inherit; min-height: 44px; padding: .5rem 1.1rem; border: 0; border-radius: 10px; background: none; color: var(--ink);
+  text-decoration: underline; cursor: pointer; }
+.main { font: inherit; font-weight: 600; min-height: 48px; padding: .6rem 1.4rem; border: 0; border-radius: 12px;
+  background: var(--main); color: var(--on-main); cursor: pointer; }
+[hidden] { display: none !important; }
+#saved { min-height: 1.6em; color: var(--soft); font-size: .92rem; }
+#help { color: var(--soft); font-size: .95rem; }
+#help summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; }
 </style>
 </head>
 <body>
 <main>
-<h1>Check {{count}} benchmark questions</h1>
-<p>Each card shows a question, the answer Raven should give, and the words in the document that prove it, marked in
-yellow. Say whether the answer is right. You don't have to know the subject: the marked text is enough. If you can't
-tell, choose “Not sure”.</p>
-<p>Your answers are kept in this browser while you work, so you can stop and come back. When you are done, press
-“Save the file” and give the file to Raven's benchmark.</p>
-<label class="note">Your name or initials, for the record<input id="who" autocomplete="off"></label>
+<header><h1>Check {{count}} benchmark questions</h1><span id="count" role="status"></span></header>
+<div id="strip" role="group" aria-label="Questions"></div>
 <!-- cards -->
+<section id="end" hidden>
+<h2 tabindex="-1" id="verdict"></h2>
+<ul id="open"></ul>
+<label class="note" id="signed">Your name or initials, for the record<input id="who" autocomplete="off"></label>
+<p id="next"></p>
+<button class="main" id="file" hidden>Save the file</button>
+<button class="main" id="tell" hidden>Tell Claude it's done</button>
+<p id="told" role="status"></p>
+</section>
+<nav><button class="plain" id="back">Back</button><button class="plain" id="on">Next</button></nav>
+<p id="saved" role="status"></p>
+<details id="help"><summary>How this works</summary>
+<p>Each card shows a question, the answer Raven should give, and the words in the document that prove it, marked in pink.
+You don't have to know the subject, because those words and the text around them are enough to judge by. Press Right, Wrong or Not sure, or
+the keys 1, 2 and 3. A card marked Right moves on by itself.</p>
+<p>Some questions can't be answered from the documents, and there the right thing is for Raven to say so.</p></details>
 </main>
-<div id="bar"><div><span id="count" role="status"></span><button id="save">Save the file</button></div></div>
-<script>
+<script type="module">
 const cards = [...document.querySelectorAll("article")];
+const byId = id => document.getElementById(id);
+const chosen = card => card.querySelector("input:checked")?.value || "";
+const note = card => card.querySelector("textarea").value.trim();
 const place = "raven-review-" + cards.map(card => card.dataset.mark).join("").slice(0, 60);
-let kept = {};
-try { kept = JSON.parse(localStorage.getItem(place)) || {}; } catch { /* private windows can't keep anything */ }
-const who = document.getElementById("who");
-who.value = kept.who || "";
+let at = 0, db = null;
 
-function chosen(card) { return card.querySelector("input:checked")?.value; }
-function note(card) { return card.querySelector("textarea").value.trim(); }
+const strip = cards.map((card, i) => {
+  const button = document.createElement("button");
+  button.onclick = () => go(i);
+  byId("strip").append(button);
+  return button;
+});
 
 function show() {
   const done = cards.filter(chosen).length;
-  document.getElementById("count").textContent = `${done} of ${cards.length} checked`;
-  cards.forEach(card => card.classList.toggle("done", Boolean(chosen(card))));
+  byId("count").textContent = `${done} of ${cards.length} checked`;
+  cards.forEach((card, i) => {
+    const words = { right: "right", wrong: "wrong", unsure: "not sure" }[chosen(card)] || "not checked";
+    card.hidden = i !== at;
+    card.querySelector(".note").hidden = !chosen(card);
+    strip[i].className = chosen(card);
+    strip[i].setAttribute("aria-label", `Question ${i + 1}, ${words}`);
+    strip[i].toggleAttribute("aria-current", i === at);
+  });
+  byId("end").hidden = at < cards.length;
+  byId("on").hidden = at >= cards.length;
+  byId("back").disabled = at === 0;
+  const left = cards.length - done;
+  byId("verdict").textContent = left ? `${left} still to check` : "All checked. Thank you!";
+  byId("open").replaceChildren(...cards.filter(card => ["wrong", "unsure"].includes(chosen(card))).map(card => {
+    const line = document.createElement("li");
+    line.textContent = `${chosen(card) === "wrong" ? "Wrong" : "Not sure"}: ${card.querySelector("h2").textContent}`;
+    return line;
+  }));
 }
 
-function keep() {
-  kept = { who: who.value, cards: Object.fromEntries(cards.map(card => [card.id, [chosen(card), note(card)]])) };
-  try { localStorage.setItem(place, JSON.stringify(kept)); } catch { /* as above */ }
+function go(i) {
+  at = Math.max(0, Math.min(cards.length, i));
   show();
+  scrollTo(0, 0);
+  (at < cards.length ? cards[at].querySelector("h2") : byId("verdict")).focus({ preventScroll: true });
 }
 
-for (const card of cards) {
-  const [value, words] = kept.cards?.[card.id] || [];
-  if (value) card.querySelector(`input[value="${value}"]`).checked = true;
+function fill(card, value, words) {
+  const input = card.querySelector(`input[value="${CSS.escape(value || "none")}"]`);
+  if (input) input.checked = true;
   if (words) card.querySelector("textarea").value = words;
 }
-document.addEventListener("input", keep);
+
+// Kept in this browser, or beside the page where there is a place for it
+function keepHere() {
+  const all = Object.fromEntries(cards.map(card => [card.id, [chosen(card), note(card)]]));
+  try { localStorage.setItem(place, JSON.stringify({ who: byId("who").value, cards: all })); } catch { /* a private window */ }
+}
+const waiting = {};
+let queue = Promise.resolve();
+function keep(card, delay = 0) {
+  keepHere();
+  if (!db) return;
+  clearTimeout(waiting[card.id]);
+  waiting[card.id] = setTimeout(() => {
+    const row = { mark: card.dataset.mark, verdict: chosen(card), note: note(card), on: new Date().toISOString() };
+    queue = queue.then(() => db.doc(`verdicts/${card.id}`).set(row))
+      .then(() => { byId("saved").textContent = "Saved"; })
+      .catch(() => { byId("saved").textContent = "That one wasn't saved. Press your answer again."; });
+  }, delay);
+}
+
+for (const [i, card] of cards.entries()) {
+  card.addEventListener("change", event => {
+    if (event.target.type !== "radio") return;
+    byId("saved").textContent = "";
+    keep(card);
+    show();
+    if (chosen(card) === "right") setTimeout(() => { if (at === i) go(i + 1); }, 350);
+    else card.querySelector("textarea").focus();
+  });
+  card.querySelector("textarea").addEventListener("input", () => keep(card, 700));
+}
+byId("who").addEventListener("input", keepHere);
+byId("back").onclick = () => go(at - 1);
+byId("on").onclick = () => go(at + 1);
+addEventListener("keydown", event => {
+  if (event.target.matches?.("textarea, #who") || event.ctrlKey || event.metaKey || event.altKey || at >= cards.length) return;
+  const input = cards[at].querySelectorAll("input")["123".indexOf(event.key)];
+  if (input && "123".includes(event.key)) { input.checked = true; input.dispatchEvent(new Event("change", { bubbles: true })); }
+});
+
+try {
+  const kept = JSON.parse(localStorage.getItem(place)) || {};
+  byId("who").value = kept.who || "";
+  for (const card of cards) fill(card, ...(kept.cards?.[card.id] || []));
+} catch { /* nothing kept */ }
+const firstOpen = () => { const i = cards.findIndex(card => !chosen(card)); return i < 0 ? cards.length : i; };
+at = firstOpen();
 show();
 
-document.getElementById("save").addEventListener("click", () => {
-  const verdicts = cards.filter(chosen).map(card =>
-    ({ id: card.id, mark: card.dataset.mark, verdict: chosen(card), note: note(card) }));
-  const file = new Blob([JSON.stringify({ reviewer: who.value, on: new Date().toISOString(), verdicts }, null, 1)],
-    { type: "application/json" });
-  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: "raven-review.json" });
-  link.click();
-  URL.revokeObjectURL(link.href);
-});
+if (window.claude?.use) {
+  byId("signed").hidden = true;
+  byId("next").textContent = "Your answers are saved as you go. When you're done, tell Claude in the Raven channel: “The questions are checked.”";
+  window.claude.use("room").then(async room => {
+    const can = await room?.canSendToClaudeSession?.().catch(() => "off");
+    byId("tell").hidden = can !== "available";
+    const deliver = "userActivation" in MessageEvent.prototype ? "send" : "stage";
+    byId("tell").onclick = () => {
+      byId("told").textContent = "";
+      room.sendToClaudeSession({ choice: "The benchmark questions are checked." }, { deliver })
+        .then(() => { byId("told").textContent = "Check the channel."; })
+        .catch(() => { byId("told").textContent = "This may not have reached Claude."; });
+    };
+  });
+  db = await window.claude.use("db");
+  if (db) {
+    try {
+      const stored = await db.collection("verdicts").get();
+      for (const row of stored.docs) {
+        const card = cards.find(card => card.id === row.id);
+        const { mark, verdict, note: words } = row.data();
+        if (card && mark === card.dataset.mark && !chosen(card)) fill(card, verdict, words);
+      }
+      const had = new Set(stored.docs.map(row => row.id));
+      for (const card of cards) if (chosen(card) && !had.has(card.id)) keep(card);
+      at = firstOpen();
+      show();
+    } catch { byId("saved").textContent = "Earlier answers couldn't be read. New ones may not be saved."; }
+  } else {
+    byId("saved").textContent = "Answers are kept in this browser only. Sign in to Claude to save them.";
+  }
+} else {
+  byId("next").textContent = "Save the file and give it to Raven's benchmark.";
+  byId("file").hidden = false;
+  byId("file").onclick = () => {
+    const verdicts = cards.filter(chosen).map(card =>
+      ({ id: card.id, mark: card.dataset.mark, verdict: chosen(card), note: note(card) }));
+    const file = new Blob([JSON.stringify({ reviewer: byId("who").value, on: new Date().toISOString(), verdicts }, null, 1)],
+      { type: "application/json" });
+    const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: "raven-review.json" });
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+}
 </script>
 </body>
 </html>

@@ -14,7 +14,7 @@ kind = "fact"
 ask = "which file formats does cellpy read straight from the battery tester?"
 answer = "Those of Arbin, Maccor, PEC, Neware and BioLogic testers. Others can be described in a YAML file."
 facts = ["Arbin", "Maccor", "PEC", "Neware", "BioLogic"]
-proof = [["cellpy.md", "can directly parse the data from most common commercial battery testers"]]
+proof = [["cellpy.md", "can directly parse the data from most common commercial battery testers (Arbin, Maccor, PEC, Neware, BioLogic)"]]
 
 [[question]]
 id = "papers-03"

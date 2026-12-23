@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from benchmark.question_set import HERE, KINDS, Question, Quote, same_file, squash
+from benchmark.question_set import HERE, KINDS, LINK_ADDRESS, Question, Quote, same_file, squash
 from benchmark.scoring import is_reviewed
 
 REVIEWS = HERE / "reviews.json"
@@ -29,14 +29,19 @@ def batch(questions: list[Question], reviewed: dict[str, dict], count: int) -> l
     for q in questions:
         if not is_reviewed(q, reviewed):
             waiting.setdefault(q.collection, []).append(q)
-    # Of each collection, one of every kind first
-    for collection, group in waiting.items():
+    # Of each collection, one of every kind first. In every other collection a
+    # question that can't be answered comes second, so those are seen early too.
+    for place, (collection, group) in enumerate(waiting.items()):
         seen: dict[str, int] = {}
         order = []
         for q in group:
             seen[q.kind] = seen.get(q.kind, 0) + 1
             order.append((seen[q.kind], q))
-        waiting[collection] = [q for _, q in sorted(order, key=lambda pair: pair[0])]
+        ordered = [q for _, q in sorted(order, key=lambda pair: pair[0])]
+        if place % 2 and (none := next((q for q in ordered if not q.answerable), None)):
+            ordered.remove(none)
+            ordered.insert(1, none)
+        waiting[collection] = ordered
     picked = []
     while len(picked) < count and any(waiting.values()):
         for group in waiting.values():
@@ -45,29 +50,27 @@ def batch(questions: list[Question], reviewed: dict[str, dict], count: int) -> l
     return picked
 
 
+def _readable(text: str) -> str:
+    """A document's text without the addresses behind its links and other signs that aren't words."""
+    text = LINK_ADDRESS.sub("]", text)
+    text = re.sub(r"\[(?:¶|)\]", "", text)
+    return re.sub(r"\[([^\[\]\n]{1,200})\](?!\()", r"\1", text).replace("**", "")
+
+
 def excerpt(text: str, quote: str) -> tuple[str, str, str]:
-    """The words around a quote, the quote as the document has it, and the words after it."""
-    letters = [i for i, c in enumerate(text) if squash(c)]
-    plain, places = "", []
-    for i in letters:
-        part = squash(text[i])
+    """The words before a quote, the quote as the document has it, and the words after it."""
+    text = _readable(text)
+    plain, places = "", []  # the letters alone, and where each one is in the text
+    for i, letter in enumerate(text):
+        part = squash(letter)
         plain += part
         places += [i] * len(part)
-    # A link's address isn't part of a quote, so look for the start and the end apart
-    wanted = squash(quote)
-    size = min(len(wanted), 24)
+    wanted = squash(_readable(quote))
     start = plain.find(wanted)
     if start < 0:
-        start = plain.find(wanted[:size])
-        end = plain.find(wanted[-size:], max(start, 0))
-        if start < 0 or end < 0:
-            return "", quote, ""
-        end += size - 1
-    else:
-        end = start + len(wanted) - 1
-    first, last = places[start], places[end] + 1
-    before = text[max(0, first - AROUND):first]
-    after = text[last:last + AROUND]
+        return "", quote, ""
+    first, last = places[start], places[start + len(wanted) - 1] + 1
+    before, after = text[max(0, first - AROUND):first], text[last:last + AROUND]
     if first > AROUND:
         before = "… " + before.partition(" ")[2]
     if last + AROUND < len(text):
@@ -94,7 +97,7 @@ def _card(number: int, q: Question, documents: dict[str, dict[str, str]]) -> str
         more = sum(len(item) - 1 for item in q.proof)
         if more:
             passages += f"<p class=more>{more} more {'places say' if more > 1 else 'place says'} the same.</p>"
-        check = "Does the marked text prove this answer?"
+        check = "Do the marked words, with the text around them, prove this answer?"
     else:
         passages = "<h3>The closest thing the documents say</h3>" + _shown(q, q.near[0], documents)
         check = "Is it right that this doesn't answer the question?"
@@ -104,11 +107,11 @@ def _card(number: int, q: Question, documents: dict[str, dict[str, str]]) -> str
     )
     return f"""<article id="{q.id}" data-mark="{q.mark}">
 <p class=where>{number} &middot; {html.escape(q.collection)} &middot; {KINDS[q.kind]}</p>
-<h2>{html.escape(q.ask)}</h2>
-<p class=answer>{html.escape(q.answer)}</p>
+<h2 tabindex="-1">{html.escape(q.ask)}</h2>
+<p class=answer><b>The right answer</b>{html.escape(q.answer)}</p>
 {passages}
 <fieldset><legend>{check}</legend>{buttons}</fieldset>
-<label class=note>What is wrong? (if you like)<textarea rows=2></textarea></label>
+<label class=note>Anything to add? You can leave this empty.<textarea rows=2></textarea></label>
 </article>"""
 
 

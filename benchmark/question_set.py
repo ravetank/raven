@@ -104,13 +104,16 @@ def read_all(extra: Path | None = None) -> list[Question]:
 
 # ── does this passage prove it? ────────────────────────────────────────────────
 
+LINK_ADDRESS = re.compile(r"""\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+["'][^"']*["'])?\)""")
+
+
 def squash(text: str) -> str:
     """
     Only the letters and digits, in lower case. Readers differ in spaces, line
     breaks, hyphens at a line's end, curly quotes and Markdown signs, and none
     of that changes what a passage says. The address behind a link isn't text.
     """
-    text = re.sub(r"""\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+["'][^"']*["'])?\)""", "]", text)
+    text = LINK_ADDRESS.sub("]", text)
     return "".join(c for c in unicodedata.normalize("NFKC", text).casefold() if c.isalnum())
 
 
