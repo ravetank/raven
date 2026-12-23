@@ -64,4 +64,4 @@ omit = ["tests/*", "tools/*"]
 
 [tool.coverage.report]
 # The floor only goes up. The definition of done asks for 85.
-fail_under = 74
+fail_under = 76

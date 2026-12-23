@@ -8,31 +8,75 @@ service as if it were a standard OpenAI-compatible model server.
 """
 
 import json
+import logging
 import sys
+import threading
 import time
 import uuid
+from collections import defaultdict
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import AsyncGenerator
 
 import chromadb
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
     CHROMA_DIR,
     DEFAULT_COLLECTION,
     GENERATION_MODEL,
+    RAW_DIR,
     RERANK_TOP_N,
 )
+from app import embedder, model_server
+from app.errors import RavenError
 from app.query import QueryEngine
+
+log = logging.getLogger("raven")
+
+
+HOW_TO_START = (
+    "Raven has no collections yet. Put .md or .txt files in a folder under data/raw, "
+    "then ingest it with: uv run python -m app.ingest --corpus <folder>"
+)
 
 
 # ── App setup ──────────────────────────────────────────────────────────────────
 
+def _warm_up() -> None:
+    """
+    Load the default collection, so the first question doesn't wait for it.
+    Raven starts whatever happens here, and a problem is explained in the log.
+    """
+    try:
+        names = _collection_names()
+        if not names:
+            log.warning(HOW_TO_START)
+        elif DEFAULT_COLLECTION in names:
+            log.info("Loading the collection '%s'", DEFAULT_COLLECTION)
+            _get_engine(DEFAULT_COLLECTION)
+        for problem in filter(None, (embedder.check(), model_server.check())):
+            log.warning(problem)
+    except RavenError as error:
+        log.warning(error.message)
+    except Exception:
+        log.exception("Raven started, but couldn't load the collection '%s'", DEFAULT_COLLECTION)
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    await run_in_threadpool(_warm_up)
+    yield
+
+
 app = FastAPI(
+    lifespan=_lifespan,
     title="Local RAG Service",
     description="OpenAI-compatible RAG pipeline over local document collections",
     version="1.0.0",
@@ -46,16 +90,51 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ── Failures ───────────────────────────────────────────────────────────────────
+# Every failure is answered in the shape OpenAI uses, which chat apps show.
+
+@app.exception_handler(RavenError)
+async def _on_raven_error(request: Request, error: RavenError) -> JSONResponse:
+    log.warning("%s %s: %s", request.method, request.url.path, error.message)
+    return JSONResponse(error.as_dict(), status_code=error.status)
+
+
+@app.exception_handler(HTTPException)
+async def _on_http_error(request: Request, error: HTTPException) -> JSONResponse:
+    known = RavenError(str(error.detail), status=error.status_code, code="request_refused")
+    return JSONResponse(known.as_dict(), status_code=error.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def _on_bad_request(request: Request, error: RequestValidationError) -> JSONResponse:
+    problems = "; ".join(
+        f"{'.'.join(str(part) for part in issue['loc'] if part != 'body') or 'request'}: {issue['msg']}"
+        for issue in error.errors()
+    )
+    known = RavenError(f"Raven can't read this request. {problems}", status=400, code="bad_request")
+    return JSONResponse(known.as_dict(), status_code=400)
+
+
+@app.exception_handler(Exception)
+async def _on_surprise(request: Request, error: Exception) -> JSONResponse:
+    log.exception("Unexpected failure in %s %s", request.method, request.url.path, exc_info=error)
+    known = RavenError(f"Something went wrong inside Raven ({type(error).__name__}). The log has the details.")
+    return JSONResponse(known.as_dict(), status_code=500)
+
+
 # ── Engine registry ────────────────────────────────────────────────────────────
 # Engines are initialised once per collection and kept warm.
 # Key: collection_name, Value: QueryEngine instance
 _engines: dict[str, QueryEngine] = {}
+# One lock per collection, so two first questions don't both load it.
+_engine_locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
 
 
 def _get_engine(collection: str = DEFAULT_COLLECTION) -> QueryEngine:
-    if collection not in _engines:
-        _engines[collection] = QueryEngine(collection_name=collection)
-    return _engines[collection]
+    with _engine_locks[collection]:
+        if collection not in _engines:
+            _engines[collection] = QueryEngine(collection_name=collection)
+        return _engines[collection]
 
 
 def _collection_names() -> list[str]:
@@ -81,11 +160,12 @@ def _pick_collection(request: "ChatCompletionRequest") -> str:
         wanted = request.model
 
     names = _collection_names()
+    if not names:
+        raise RavenError(HOW_TO_START, status=404, code="no_collections")
     if wanted not in names:
-        available = ", ".join(names) if names else "none yet"
-        raise HTTPException(
-            status_code=404,
-            detail=f"There is no collection named '{wanted}'. Collections: {available}.",
+        raise RavenError(
+            f"There is no collection named '{wanted}'. Collections: {', '.join(names)}.",
+            status=404, code="collection_not_found",
         )
     return wanted
 
@@ -126,7 +206,7 @@ class ChatCompletionRequest(BaseModel):
     # RAG-specific extensions (optional, ignored by frontends that don't use them)
     collection: str | None = None  # overrides the collection picked as the model
     rerank: bool = True
-    top_n: int = RERANK_TOP_N
+    top_n: int = Field(default=RERANK_TOP_N, ge=1, le=100)
 
     def options(self) -> dict:
         sent = self.model_dump(exclude_none=True)
@@ -144,7 +224,9 @@ def _read_conversation(messages: list[ChatMessage]) -> tuple[str, list[dict], st
     # Judge the last message as it was sent. Skipping a picture without words
     # would answer the question before it a second time.
     if not asked or not messages[asked[-1]].text().strip():
-        raise HTTPException(status_code=400, detail="There is no question in this message. Raven reads text only.")
+        raise RavenError(
+            "There is no question in this message. Raven reads text only.", status=400, code="no_question",
+        )
     history = [
         {"role": m.role, "content": m.text()}
         for m in messages[:asked[-1]] if m.role in ("user", "assistant") and m.text().strip()
@@ -175,81 +257,58 @@ def _sse_done() -> str:
     return "data: [DONE]\n\n"
 
 
-async def _stream_response(
-    generator,
-    model: str,
-) -> AsyncGenerator[str, None]:
+def _sse_error(error: RavenError) -> str:
+    return f"data: {json.dumps(error.as_dict())}\n\n"
+
+
+_END = object()
+
+
+async def _stream_response(answer, pieces, first: str, model: str) -> AsyncGenerator[str, None]:
     """
-    Wrap a sync generator from query.py into an async SSE stream.
+    Send an answer as OpenAI-style events. The model is read in a worker
+    thread, one piece at a time, so other requests carry on meanwhile.
 
-    The generator runs entirely in one background thread (thread-safe),
-    passing chunks through a queue to the async context.
-    This avoids the thread-safety issue of calling next() across multiple
-    executor calls which can land on different pool threads.
+    A failure after the first words can't change the HTTP status any more, so
+    it is sent as an error event, and the answer is never marked complete. When
+    the reader leaves, the model is told to stop.
     """
-    import asyncio
-    import queue
-    import threading
-
-    q: queue.Queue = queue.Queue()
-    _SENTINEL = object()
-
-    def _producer():
-        try:
-            for chunk in generator:
-                q.put(chunk)
-        except Exception as e:
-            q.put(e)
-        finally:
-            q.put(_SENTINEL)
-
-    thread = threading.Thread(target=_producer, daemon=True)
-    thread.start()
-
-    loop = asyncio.get_event_loop()
-
-    while True:
-        item = await loop.run_in_executor(None, q.get)
-        if item is _SENTINEL:
-            break
-        if isinstance(item, Exception):
-            # log but don't crash — send what we have
-            print(f"[stream] generator error: {item}")
-            break
-        if item:
-            yield _sse_chunk(item, model)
-
-    yield _sse_chunk("", model, finish_reason="stop")
+    try:
+        piece = first
+        while piece is not _END:
+            if piece:
+                yield _sse_chunk(piece, model)
+            piece = await run_in_threadpool(next, pieces, _END)
+        yield _sse_chunk("", model, finish_reason=answer.finish_reason)
+    except RavenError as error:
+        log.warning("An answer was cut short: %s", error.message)
+        yield _sse_error(error)
+    except Exception as error:
+        log.exception("Unexpected failure while answering")
+        yield _sse_error(RavenError(f"Something went wrong inside Raven ({type(error).__name__})."))
+    finally:
+        answer.close()
     yield _sse_done()
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────────
+# Routes that search, read files or wait for a model are plain functions.
+# FastAPI runs those in worker threads, so one slow job doesn't hold up the rest.
 
 @app.get("/v1/models")
-async def list_models():
+def list_models():
     """Return available RAG collections as model list."""
-    models = []
-    try:
-        for name in _collection_names():
-            models.append({
-                "id": name,
-                "object": "model",
-                "created": int(time.time()),
-                "owned_by": "local-rag",
-            })
-    except Exception:
-        models.append({
-            "id": DEFAULT_COLLECTION,
-            "object": "model",
-            "created": int(time.time()),
-            "owned_by": "local-rag",
-        })
-
-    return {"object": "list", "data": models}
+    return {
+        "object": "list",
+        "data": [
+            {"id": name, "object": "model", "created": int(time.time()), "owned_by": "local-rag"}
+            for name in _collection_names()
+        ],
+    }
 
 
 @app.post("/v1/chat/completions")
-async def chat_completions(request: ChatCompletionRequest):
+def chat_completions(request: ChatCompletionRequest):
     """
     OpenAI-compatible chat completions endpoint.
     The last user message is the question. The turns before it, the app's
@@ -267,83 +326,82 @@ async def chat_completions(request: ChatCompletionRequest):
     }
 
     if request.stream:
-        generator = engine.query(stream=True, **asked)
+        answer = engine.query(stream=True, **asked)
+        # Wait for the first words before replying. If the model server is down,
+        # the app then gets a real error instead of an empty answer.
+        pieces = iter(answer)
+        first = next(pieces, _END)
         return StreamingResponse(
-            _stream_response(generator, request.model),
+            _stream_response(answer, pieces, first, request.model),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
                 "X-Accel-Buffering": "no",
             },
         )
-    else:
-        result = engine.query_with_sources(**asked)
-        return {
-            "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
-            "object": "chat.completion",
-            "created": int(time.time()),
-            "model": request.model,
-            "choices": [
-                {
-                    "index": 0,
-                    "message": {
-                        "role": "assistant",
-                        "content": result["answer"],
-                    },
-                    "finish_reason": "stop",
-                }
-            ],
-            "usage": {
-                "prompt_tokens": 0,
-                "completion_tokens": 0,
-                "total_tokens": 0,
-            },
-        }
+
+    result = engine.query_with_sources(**asked)
+    usage = result["usage"]
+    return {
+        "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": request.model,
+        "choices": [
+            {
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": result["answer"],
+                },
+                "finish_reason": result["finish_reason"],
+            }
+        ],
+        "usage": {
+            name: usage.get(name) or 0
+            for name in ("prompt_tokens", "completion_tokens", "total_tokens")
+        },
+    }
 
 
 @app.get("/v1/collections")
-async def list_collections():
+def list_collections():
     """List all available ChromaDB collections with vector counts."""
     client = chromadb.PersistentClient(path=str(CHROMA_DIR))
-    result = []
-    for col in client.list_collections():
-        result.append({
-            "name": col.name,
-            "count": col.count(),
-        })
-    return {"collections": result}
+    return {"collections": [{"name": col.name, "count": col.count()} for col in client.list_collections()]}
+
+
+class IngestRequest(BaseModel):
+    corpus: str = Field(min_length=1)
+    reset: bool = False
+
+
+_ingest_lock = threading.Lock()
 
 
 @app.post("/v1/ingest")
-async def ingest_corpus(request: Request):
+def ingest_corpus(request: IngestRequest):
     """
     Trigger ingestion of a corpus directory.
     Body: {"corpus": "kwaroran_RisuAI", "reset": false}
-    Runs synchronously — for large corpora, expect a slow response.
+    The reply comes when the ingest is done. Questions are answered meanwhile.
     """
-    body = await request.json()
-    corpus = body.get("corpus")
-    reset  = body.get("reset", False)
-
-    if not corpus:
-        raise HTTPException(status_code=400, detail="corpus field required")
-
     from app.ingest import ingest_corpus as _ingest
-    from config.settings import RAW_DIR
 
-    corpus_dir = RAW_DIR / corpus
+    corpus_dir = RAW_DIR / request.corpus
     if not corpus_dir.exists():
-        raise HTTPException(
-            status_code=404,
-            detail=f"Corpus directory not found: {corpus_dir}"
-        )
+        raise RavenError(f"There is no folder named '{request.corpus}' under data/raw.", 404, "corpus_not_found")
 
-    collection_name = corpus.lower().replace("-", "_")
+    collection_name = request.corpus.lower().replace("-", "_")
     if "risuai" in collection_name or "kwaroran" in collection_name:
-        from config.settings import DEFAULT_COLLECTION
         collection_name = DEFAULT_COLLECTION
 
-    count = _ingest(corpus_dir, collection_name, reset=reset)
+    if not _ingest_lock.acquire(blocking=False):
+        raise RavenError("Another ingest is still running. Try again when it is done.", 409, "ingest_running")
+    try:
+        count = _ingest(corpus_dir, collection_name, reset=request.reset)
+    finally:
+        _ingest_lock.release()
 
     # invalidate cached engine for this collection so it reloads
     _engines.pop(collection_name, None)
@@ -352,20 +410,16 @@ async def ingest_corpus(request: Request):
 
 
 @app.get("/health")
-async def health():
-    return {"status": "ok", "service": "local-rag"}
-
-
-# ── Startup: warm up the default engine ───────────────────────────────────────
-
-@app.on_event("startup")
-async def startup_event():
+def health(deep: bool = False):
     """
-    Pre-load the default collection engine on startup so the first query
-    doesn't pay the BM25 index build + reranker load cost.
+    Say that Raven is up. With ?deep=true, also check everything an answer
+    needs and list what is wrong.
     """
-    import asyncio
-    loop = asyncio.get_event_loop()
-    print(f"[startup] Warming up engine for '{DEFAULT_COLLECTION}' ...")
-    await loop.run_in_executor(None, _get_engine, DEFAULT_COLLECTION)
-    print("[startup] Engine ready")
+    if not deep:
+        return {"status": "ok", "service": "local-rag"}
+    problems = [problem for problem in (
+        embedder.check(),
+        model_server.check(),
+        None if _collection_names() else HOW_TO_START,
+    ) if problem]
+    return {"status": "degraded" if problems else "ok", "service": "local-rag", "problems": problems}

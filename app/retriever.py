@@ -5,13 +5,14 @@ Hybrid retriever: dense (ChromaDB) + sparse (BM25) → reciprocal rank fusion
 """
 
 import json
+import logging
 import pickle
 import sys
+import threading
 from pathlib import Path
 
 import chromadb
 from llama_index.core.schema import NodeWithScore, TextNode
-from llama_index.embeddings.ollama import OllamaEmbedding
 from rank_bm25 import BM25Okapi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -19,14 +20,16 @@ from config.settings import (
     CHROMA_DIR,
     DATA_DIR,
     DENSE_TOP_K,
-    EMBED_MODEL,
-    OLLAMA_BASE_URL,
     RERANKER_DEVICE,
     RERANKER_MAX_LENGTH,
     RERANKER_MODEL,
     RERANK_TOP_N,
     SPARSE_TOP_K,
 )
+from app.embedder import get_embedder
+from app.errors import RavenError
+
+log = logging.getLogger("raven")
 
 BM25_CACHE_DIR = DATA_DIR / "bm25_cache"
 
@@ -35,15 +38,42 @@ BM25_CACHE_DIR = DATA_DIR / "bm25_cache"
 
 # CrossEncoder reranker — loaded once at module level on first use
 _cross_encoder = None
+# The reranker's tokenizer can't be used by two requests at once.
+_cross_encoder_lock = threading.Lock()
+
+
+def _pick_device(wanted: str) -> str:
+    """Return the wanted device if this PC has it, and the processor if not."""
+    import torch
+
+    if wanted.startswith("cuda"):
+        number = int(wanted.split(":")[1]) if ":" in wanted else 0
+        found = torch.cuda.device_count() if torch.cuda.is_available() else 0
+        if number >= found:
+            log.warning(
+                "The reranker is set to %s, but Raven sees %d graphics card(s). It runs on the processor, "
+                "which is slower. Set RERANKER_DEVICE in config/settings.py.", wanted, found,
+            )
+            return "cpu"
+    return wanted
+
 
 def _get_cross_encoder():
     """Lazy-load the CrossEncoder so import is fast."""
     global _cross_encoder
     if _cross_encoder is None:
         from sentence_transformers import CrossEncoder
-        print(f"  [reranker] Loading {RERANKER_MODEL} ...")
-        _cross_encoder = CrossEncoder(RERANKER_MODEL, max_length=RERANKER_MAX_LENGTH, device=RERANKER_DEVICE)
-        print("  [reranker] Ready")
+        log.info("Loading the reranker %s", RERANKER_MODEL)
+        try:
+            _cross_encoder = CrossEncoder(
+                RERANKER_MODEL, max_length=RERANKER_MAX_LENGTH, device=_pick_device(RERANKER_DEVICE),
+            )
+        except OSError as error:
+            raise RavenError(
+                f"The reranker model '{RERANKER_MODEL}' couldn't be loaded. It is downloaded the first time, "
+                f"which needs an internet connection. The error was: {str(error)[:200]}",
+                status=503, code="reranker_unavailable",
+            ) from error
     return _cross_encoder
 
 
@@ -53,9 +83,9 @@ def _rerank_cross_encoder(query: str, passages: list[str]) -> list[float]:
     CrossEncoder. Returns a list of float scores normalised to [0, 1].
     """
     import numpy as np
-    encoder = _get_cross_encoder()
     pairs = [[query, p] for p in passages]
-    raw_scores = encoder.predict(pairs)
+    with _cross_encoder_lock:
+        raw_scores = _get_cross_encoder().predict(pairs)
     normed = (1.0 / (1.0 + np.exp(-raw_scores))).tolist()
     return normed
 
@@ -93,12 +123,15 @@ class HybridRetriever:
         # ── ChromaDB ──────────────────────────────────────────────────────────
         chroma_client = chromadb.PersistentClient(path=str(CHROMA_DIR))
         self.collection = chroma_client.get_collection(collection_name)
+        if self.collection.count() == 0:
+            raise RavenError(
+                f"The collection '{collection_name}' is empty. Add documents to it with: "
+                f"uv run python -m app.ingest --corpus <folder under data/raw> --collection {collection_name}",
+                status=404, code="collection_empty",
+            )
 
         # ── Embedding model ───────────────────────────────────────────────────
-        self.embed_model = OllamaEmbedding(
-            model_name=EMBED_MODEL,
-            base_url=OLLAMA_BASE_URL,
-        )
+        self.embed_model = get_embedder()
 
         # ── BM25 index — built from all documents in the collection ───────────
         # Cache to disk and reload on subsequent startups to avoid rebuilding.

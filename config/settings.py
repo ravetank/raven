@@ -44,6 +44,7 @@ API_PORT            = 8765          # chosen to avoid conflicts with TabbyAPI/Ol
 MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2           # low for factual RAG answers
 HISTORY_MAX_TOKENS  = 4000          # earlier turns sent with a question, newest kept
+MODEL_TIMEOUT       = 300           # seconds to wait for the model server to say something
 SYSTEM_PROMPT       = """You are an expert technical assistant with deep knowledge \
 of the ingested documentation corpus.
 

@@ -64,6 +64,9 @@ class _Server:
             def log_message(self, *args) -> None:
                 pass
 
+            def do_GET(self) -> None:
+                outer.answer_get(self)
+
             def do_POST(self) -> None:
                 size = int(self.headers.get("Content-Length", 0))
                 body = json.loads(self.rfile.read(size) or b"{}")
@@ -73,6 +76,7 @@ class _Server:
                 outer.handle(self, body)
 
         self._http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._http.handle_error = lambda *args: None  # a reader hanging up is expected
         self._http.daemon_threads = True
         self.port = self._http.server_address[1]
         threading.Thread(target=self._http.serve_forever, args=(0.02,), daemon=True).start()
@@ -88,6 +92,9 @@ class _Server:
     def handle(self, request: BaseHTTPRequestHandler, body: dict) -> None:
         raise NotImplementedError
 
+    def answer_get(self, request: BaseHTTPRequestHandler) -> None:
+        self.send_json(request, {"object": "list", "data": []})
+
     @staticmethod
     def send_json(request: BaseHTTPRequestHandler, data: dict, status: int = 200) -> None:
         payload = json.dumps(data).encode()
@@ -99,7 +106,15 @@ class _Server:
 
 
 class FakeOllama(_Server):
+    models = ("qwen3-embedding:0.6b",)
+
+    def answer_get(self, request) -> None:
+        self.send_json(request, {"models": [{"model": name} for name in self.models]})
+
     def handle(self, request, body) -> None:
+        if body.get("model") not in self.models:
+            self.send_json(request, {"error": f"model '{body.get('model')}' not found"}, status=404)
+            return
         texts = body.get("input", body.get("prompt", ""))
         if isinstance(texts, str):
             texts = [texts]
@@ -121,8 +136,9 @@ class FakeOllama(_Server):
 class FakeModelServer(_Server):
     """An OpenAI-style model server whose behaviour a test can choose.
 
-    mode: "ok", "error" (HTTP 500), "dies" (stops halfway through a stream),
-    or "error-chunk" (reports an error inside the stream, as TabbyAPI does).
+    mode: "ok", "error" (HTTP 500), "key" (HTTP 401), "nonsense" (a reply in
+    the wrong shape), "dies" (stops halfway through a stream), or "error-chunk"
+    (reports an error inside the stream, as TabbyAPI does).
     """
 
     def __init__(self) -> None:
@@ -130,6 +146,9 @@ class FakeModelServer(_Server):
         self.mode = "ok"
         self.answer = "The answer from the model."
         self.delay = 0.0
+        self.piece_delay = 0.0
+        self.finish_reason = "stop"
+        self.abandoned = threading.Event()  # set when the reader hangs up early
 
     @property
     def last(self) -> dict:
@@ -146,6 +165,12 @@ class FakeModelServer(_Server):
         if self.mode == "error":
             self.send_json(request, {"detail": "model failed to load"}, status=500)
             return
+        if self.mode == "key":
+            self.send_json(request, {"detail": "Invalid API key"}, status=401)
+            return
+        if self.mode == "nonsense":
+            self.send_json(request, {"hello": "there"})
+            return
         if not body.get("stream"):
             self.send_json(
                 request,
@@ -154,7 +179,7 @@ class FakeModelServer(_Server):
                         {
                             "index": 0,
                             "message": {"role": "assistant", "content": self.answer},
-                            "finish_reason": "stop",
+                            "finish_reason": self.finish_reason,
                         }
                     ],
                     "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
@@ -168,9 +193,14 @@ class FakeModelServer(_Server):
         request.end_headers()
 
         def send(text: str) -> None:
+            time.sleep(self.piece_delay)
             data = text.encode()
-            request.wfile.write(f"{len(data):x}\r\n".encode() + data + b"\r\n")
-            request.wfile.flush()
+            try:
+                request.wfile.write(f"{len(data):x}\r\n".encode() + data + b"\r\n")
+                request.wfile.flush()
+            except OSError:
+                self.abandoned.set()
+                raise
 
         pieces = re.findall(r"\S+\s*", self.answer)
         for i, piece in enumerate(pieces):
@@ -183,6 +213,7 @@ class FakeModelServer(_Server):
                 break
             send("data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": piece}}]}) + "\n\n")
         else:
-            send('data: {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}\n\n')
+            last = {"index": 0, "delta": {}, "finish_reason": self.finish_reason}
+            send("data: " + json.dumps({"choices": [last]}) + "\n\n")
         send("data: [DONE]\n\n")
         request.wfile.write(b"0\r\n\r\n")

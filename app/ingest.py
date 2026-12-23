@@ -23,7 +23,6 @@ from llama_index.core import (
 )
 from llama_index.core.node_parser import MarkdownNodeParser, SentenceSplitter
 from llama_index.core.schema import TextNode
-from llama_index.embeddings.ollama import OllamaEmbedding
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -33,19 +32,10 @@ from config.settings import (
     CHUNK_SIZE,
     DEFAULT_COLLECTION,
     EMBED_MODEL,
-    OLLAMA_BASE_URL,
     RAW_DIR,
 )
-
-
-# ── embedding model ────────────────────────────────────────────────────────────
-
-def get_embed_model() -> OllamaEmbedding:
-    return OllamaEmbedding(
-        model_name=EMBED_MODEL,
-        base_url=OLLAMA_BASE_URL,
-        ollama_additional_kwargs={"mirostat": 0},
-    )
+from app.embedder import get_embedder
+from app.errors import RavenError
 
 
 # ── chroma client ──────────────────────────────────────────────────────────────
@@ -174,7 +164,7 @@ def ingest_corpus(
 
     vector_store = ChromaVectorStore(chroma_collection=chroma_collection)
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
-    embed_model = get_embed_model()
+    embed_model = get_embedder()
 
     nodes = load_nodes_from_dir(corpus_dir)
     if not nodes:
@@ -250,4 +240,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RavenError as error:
+        sys.exit(f"\n✗ {error.message}")

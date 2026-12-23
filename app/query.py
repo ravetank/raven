@@ -7,21 +7,17 @@ a complete answer via TabbyAPI (OpenAI-compatible endpoint).
 import sys
 from pathlib import Path
 
-import httpx
 from llama_index.core.schema import NodeWithScore
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
     DEFAULT_COLLECTION,
-    GENERATION_MODEL,
     HISTORY_MAX_TOKENS,
-    MAX_NEW_TOKENS,
     RERANK_TOP_N,
     SYSTEM_PROMPT,
-    TABBY_API_KEY,
-    TABBY_BASE_URL,
-    TEMPERATURE,
 )
+from app.errors import RavenError
+from app.model_server import AnswerStream, FixedAnswer, complete
 from app.retriever import HybridRetriever
 
 
@@ -103,68 +99,6 @@ def _earlier_questions(history: list[dict], count: int = 2, longest: int = 200) 
     return "\n".join(asked[-count:])
 
 
-# ── TabbyAPI call ──────────────────────────────────────────────────────────────
-
-def _call_tabby(
-    messages: list[dict],
-    stream: bool = False,
-    options: dict | None = None,
-) -> str | None:
-    """
-    Call TabbyAPI's OpenAI-compatible /v1/chat/completions endpoint.
-    Returns the full response text, or yields chunks if stream=True.
-    `options` holds the settings the chat app sent, which win over Raven's.
-    """
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {TABBY_API_KEY}",
-    }
-    payload = {
-        "model": GENERATION_MODEL,
-        "messages": messages,
-        "max_tokens": MAX_NEW_TOKENS,
-        "temperature": TEMPERATURE,
-        **(options or {}),
-        "stream": stream,
-    }
-
-    if not stream:
-        with httpx.Client(timeout=300) as client:
-            resp = client.post(
-                f"{TABBY_BASE_URL}/chat/completions",
-                headers=headers,
-                json=payload,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            return data["choices"][0]["message"]["content"]
-    else:
-        # streaming — yields text deltas
-        def _stream_gen():
-            with httpx.Client(timeout=300) as client:
-                with client.stream(
-                    "POST",
-                    f"{TABBY_BASE_URL}/chat/completions",
-                    headers=headers,
-                    json=payload,
-                ) as resp:
-                    resp.raise_for_status()
-                    for line in resp.iter_lines():
-                        line = line.strip()
-                        if not line or line == "data: [DONE]":
-                            continue
-                        if line.startswith("data: "):
-                            import json
-                            try:
-                                chunk = json.loads(line[6:])
-                                delta = chunk["choices"][0]["delta"].get("content", "")
-                                if delta:
-                                    yield delta
-                            except Exception:
-                                continue
-        return _stream_gen()
-
-
 # ── Main query function ────────────────────────────────────────────────────────
 
 class QueryEngine:
@@ -222,7 +156,8 @@ class QueryEngine:
         1. Retrieve relevant chunks (hybrid + rerank)
         2. Format context
         3. Generate answer via TabbyAPI
-        Returns string (stream=False) or generator (stream=True).
+        Returns the answer as text, or with stream=True something to loop over
+        that yields it piece by piece. Failures raise a RavenError.
 
         history: earlier turns, as {"role": "user" or "assistant", "content": text}
         system:  the chat app's own system prompt, added after Raven's
@@ -230,8 +165,8 @@ class QueryEngine:
         """
         nodes, messages = self._prepare(question, rerank, top_n, history, system)
         if not nodes:
-            return iter([NOTHING_FOUND]) if stream else NOTHING_FOUND
-        return _call_tabby(messages, stream=stream, options=options)
+            return FixedAnswer(NOTHING_FOUND) if stream else NOTHING_FOUND
+        return AnswerStream(messages, options) if stream else complete(messages, options).text
 
     def query_with_sources(
         self,
@@ -248,9 +183,9 @@ class QueryEngine:
         """
         nodes, messages = self._prepare(question, rerank, top_n, history, system)
         if not nodes:
-            return {"answer": NOTHING_FOUND, "sources": []}
+            return {"answer": NOTHING_FOUND, "sources": [], "finish_reason": "stop", "usage": {}}
 
-        answer = _call_tabby(messages, stream=False, options=options)
+        answer = complete(messages, options)
         sources = [
             {
                 "title": n.node.metadata.get("title", ""),
@@ -261,7 +196,12 @@ class QueryEngine:
             for n in nodes
         ]
 
-        return {"answer": answer, "sources": sources}
+        return {
+            "answer": answer.text,
+            "sources": sources,
+            "finish_reason": answer.finish_reason,
+            "usage": answer.usage,
+        }
 
 
 # ── Quick CLI test ─────────────────────────────────────────────────────────────
@@ -273,8 +213,11 @@ if __name__ == "__main__":
     print(f"\nQuestion: {question}")
     print("─" * 60)
 
-    engine = QueryEngine()
-    print("\nGenerating answer (streaming):\n")
-    for chunk in engine.query(question, stream=True):
-        print(chunk, end="", flush=True)
+    try:
+        engine = QueryEngine()
+        print("\nGenerating answer (streaming):\n")
+        for chunk in engine.query(question, stream=True):
+            print(chunk, end="", flush=True)
+    except RavenError as error:
+        sys.exit(f"\n✗ {error.message}")
     print("\n")

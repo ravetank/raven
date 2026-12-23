@@ -1,0 +1,182 @@
+"""What people see when a part Raven depends on is missing, slow or wrong."""
+
+import logging
+import sys
+import threading
+import time
+from types import SimpleNamespace
+
+import httpx
+import pytest
+import uvicorn
+
+from tests.conftest import finish_reasons, stream_events, stream_text
+
+
+def message(response) -> str:
+    """The text a chat app would show, from where OpenAI's own clients read it."""
+    return response.json()["error"]["message"]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_a_slow_model_server_is_named(filled, monkeypatch, stream):
+    monkeypatch.setattr(sys.modules["app.model_server"], "MODEL_TIMEOUT", 0.3)
+    filled.model.delay = 1.5
+    response = filled.ask("lorebook", stream=stream)
+    assert response.status_code == 504
+    assert "longer than 0.3 seconds" in message(response)
+
+
+def test_a_rejected_key_is_explained(filled):
+    filled.model.mode = "key"
+    assert "TABBY_API_KEY" in message(filled.ask("lorebook"))
+
+
+def test_a_reply_that_makes_no_sense_is_not_an_answer(filled):
+    filled.model.mode = "nonsense"
+    response = filled.ask("lorebook")
+    assert response.status_code == 502
+    assert "can't read" in message(response)
+
+
+def test_a_missing_embedding_model_says_how_to_get_it(filled):
+    filled.ollama.models = ()
+    response = filled.ask("lorebook")
+    assert response.status_code == 503
+    assert "ollama pull qwen3-embedding:0.6b" in message(response)
+
+
+def test_an_answer_stopped_by_the_length_limit_says_so(filled):
+    filled.model.finish_reason = "length"
+    whole = filled.ask("lorebook").json()
+    assert whole["choices"][0]["finish_reason"] == "length"
+    assert whole["usage"] == {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18}
+    assert finish_reasons(filled.ask("lorebook", stream=True)) == ["length"]
+
+
+def test_the_error_inside_a_stream_keeps_the_reason(filled):
+    filled.model.mode = "error-chunk"
+    events = stream_events(filled.ask("lorebook", stream=True))
+    assert "out of memory" in events[-1]["error"]["message"]
+
+
+@pytest.mark.parametrize("body, wrong", [
+    ({"model": "risuai_docs"}, "messages"),
+    ({"model": "risuai_docs", "messages": [{"role": "user", "content": "x"}], "top_n": 0}, "top_n"),
+])
+def test_an_unreadable_request_names_the_field(filled, body, wrong):
+    with filled.client() as client:
+        response = client.post("/v1/chat/completions", json=body)
+    assert response.status_code == 400
+    assert wrong in message(response)
+
+
+def test_a_surprise_inside_raven_is_still_reported(filled, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    def broken(*args, **kwargs):
+        raise ZeroDivisionError
+
+    monkeypatch.setattr(filled.api.QueryEngine, "query_with_sources", broken)
+    response = filled.ask("lorebook", client=TestClient(filled.api.app, raise_server_exceptions=False))
+    assert response.status_code == 500
+    assert "ZeroDivisionError" in message(response)
+
+
+def test_an_empty_collection_says_how_to_fill_it(filled):
+    import chromadb
+
+    chromadb.PersistentClient(path=str(filled.settings.CHROMA_DIR)).create_collection("bare")
+    response = filled.ask("lorebook", model="bare")
+    assert response.status_code == 404
+    assert "empty" in message(response)
+
+
+def test_an_empty_raven_offers_no_models(raven, caplog):
+    with caplog.at_level(logging.WARNING, logger="raven"), raven.client() as client:
+        assert client.get("/v1/models").json()["data"] == []
+    assert "no collections yet" in caplog.text
+
+
+# ── health ───────────────────────────────────────────────────────────────────
+
+def test_a_deep_health_check_when_all_is_well(filled):
+    with filled.client() as client:
+        assert client.get("/health", params={"deep": True}).json()["status"] == "ok"
+
+
+def test_a_deep_health_check_lists_every_problem(raven):
+    raven.ollama.stop()
+    raven.model.stop()
+    with raven.client() as client:
+        report = client.get("/health", params={"deep": True}).json()
+    assert report["status"] == "degraded"
+    listed = " ".join(report["problems"])
+    assert "Ollama" in listed and "model server" in listed and "no collections yet" in listed
+
+
+# ── several people at once ───────────────────────────────────────────────────
+
+def test_raven_answers_while_an_ingest_runs(filled, monkeypatch):
+    ingest = sys.modules["app.ingest"]
+    started, finish = threading.Event(), threading.Event()
+
+    def slow_ingest(*args, **kwargs):
+        started.set()
+        finish.wait(10)
+        return 1
+
+    monkeypatch.setattr(ingest, "ingest_corpus", slow_ingest)
+    (filled.raw / "notes").mkdir()
+    with filled.client() as client:
+        job = threading.Thread(target=client.post, args=("/v1/ingest",), kwargs={"json": {"corpus": "notes"}})
+        job.start()
+        assert started.wait(5)
+        try:
+            assert filled.ask("lorebook", client=client).status_code == 200
+            second = client.post("/v1/ingest", json={"corpus": "notes"})
+            assert second.status_code == 409
+            assert "still running" in message(second)
+        finally:
+            finish.set()
+            job.join()
+
+
+def test_closing_the_chat_stops_the_model(filled):
+    """Pressing Stop has to free the graphics card, so this uses a real server."""
+    filled.model.answer = "word " * 400
+    filled.model.piece_delay = 0.02
+    server = uvicorn.Server(uvicorn.Config(filled.api.app, port=0, log_level="error"))
+    running = threading.Thread(target=server.run)
+    running.start()
+    try:
+        while not server.started:
+            time.sleep(0.02)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        body = {"model": "risuai_docs", "stream": True, "messages": [{"role": "user", "content": "lorebook"}]}
+        with httpx.stream("POST", f"http://127.0.0.1:{port}/v1/chat/completions", json=body) as reply:
+            next(reply.iter_lines())
+        assert filled.model.abandoned.wait(5)
+    finally:
+        server.should_exit = True
+        running.join()
+
+
+# ── the reranker ─────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("cards, wanted, used", [
+    (2, "cuda:1", "cuda:1"),
+    (1, "cuda:1", "cpu"),
+    (1, "cuda", "cuda"),
+    (0, "cuda:0", "cpu"),
+    (0, "cpu", "cpu"),
+])
+def test_a_missing_graphics_card_moves_the_reranker_to_the_processor(raven, monkeypatch, cards, wanted, used):
+    cuda = SimpleNamespace(is_available=lambda: cards > 0, device_count=lambda: cards)
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(cuda=cuda))
+    assert raven.retriever._pick_device(wanted) == used
+
+
+def test_nothing_is_lost_from_a_long_stream(filled):
+    filled.model.answer = " ".join(f"word{n}" for n in range(500))
+    assert stream_text(filled.ask("lorebook", stream=True)) == filled.model.answer

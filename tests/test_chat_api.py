@@ -255,20 +255,17 @@ def test_a_picture_alone_does_not_repeat_the_last_question(filled):
 
 # ── when something fails ─────────────────────────────────────────────────────
 
-@fault(4, "fix/visible-errors")
 def test_raven_starts_with_no_collections(raven):
     with raven.client() as client:
         assert client.get("/health").status_code == 200
         assert client.get("/v1/models").status_code == 200
 
 
-@fault(4, "fix/visible-errors")
 def test_a_question_to_an_empty_raven_says_what_to_do(raven):
     response = raven.ask("hello")
     assert "ingest" in response.text.lower()
 
 
-@fault(6, "fix/visible-errors")
 @pytest.mark.parametrize("stream", [False, True])
 def test_a_stopped_model_server_is_named(filled, stream):
     filled.model.stop()
@@ -277,7 +274,6 @@ def test_a_stopped_model_server_is_named(filled, stream):
     assert "model server" in response.text.lower()
 
 
-@fault(6, "fix/visible-errors")
 @pytest.mark.parametrize("stream", [False, True])
 def test_an_error_from_the_model_server_is_passed_on(filled, stream):
     filled.model.mode = "error"
@@ -286,7 +282,6 @@ def test_an_error_from_the_model_server_is_passed_on(filled, stream):
     assert "model failed to load" in response.text
 
 
-@fault(6, "fix/visible-errors")
 @pytest.mark.parametrize("mode", ["dies", "error-chunk"])
 def test_an_answer_cut_short_is_not_marked_complete(filled, mode):
     filled.model.mode = mode
@@ -296,7 +291,6 @@ def test_an_answer_cut_short_is_not_marked_complete(filled, mode):
     assert any("error" in event for event in stream_events(response))
 
 
-@fault(6, "fix/visible-errors")
 def test_a_stopped_embedder_is_named(filled):
     with filled.client() as client:
         filled.ollama.stop()
@@ -305,7 +299,6 @@ def test_a_stopped_embedder_is_named(filled):
     assert "ollama" in response.text.lower()
 
 
-@fault(23, "fix/visible-errors")
 def test_a_slow_answer_does_not_freeze_raven(filled):
     filled.model.delay = 2.0
     with filled.client() as client:

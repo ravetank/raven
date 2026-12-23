@@ -170,7 +170,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID
 ```
 
 **Endpoints:**
-- `GET  /health` — liveness check
+- `GET  /health` — liveness check. `/health?deep=true` also checks Ollama, the model server and the collections, and lists what is wrong
 - `GET  /v1/models` — list available collections as models
 - `POST /v1/chat/completions` — main RAG query (OpenAI-compatible)
 - `GET  /v1/collections` — list collections with vector counts
@@ -521,6 +521,7 @@ CHUNK_OVERLAP       = 150  # tokens
 TABBY_BASE_URL      = "http://172.23.64.1:5000/v1"
 MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2
+MODEL_TIMEOUT       = 300  # seconds to wait for the model server
 HISTORY_MAX_TOKENS  = 4000 # earlier turns sent with a question
 
 # Service
