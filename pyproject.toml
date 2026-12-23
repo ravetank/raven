@@ -64,5 +64,5 @@ source = ["."]
 omit = ["tests/*", "tools/*"]
 
 [tool.coverage.report]
-# The floor only goes up. The definition of done asks for 85.
-fail_under = 82
+# The floor only goes up, and never goes below the 85 the definition of done asks for.
+fail_under = 86

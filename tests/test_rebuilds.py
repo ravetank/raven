@@ -1,5 +1,7 @@
 """Updating and rebuilding collections, including when it goes wrong halfway."""
 
+import random
+import re
 import subprocess
 import sys
 import time
@@ -248,3 +250,56 @@ def test_killing_a_rebuild_leaves_the_old_collection_answering(raven, seconds):
     raven.load()
     assert len(texts(raven, "notes")) == 150
     assert all("new fact" in text for text in texts(raven, "notes"))
+
+
+def test_twenty_kills_at_random_points_lose_nothing(raven):
+    """
+    Definition of done, test 8. Every kill is followed by another change to
+    the documents, so each job also has to recover from the one before it.
+    """
+    chance = random.Random(8)
+    names = [f"doc{n}.md" for n in range(90)]
+
+    def version(number: int) -> dict[str, str]:
+        return {name: f"# Doc\n\nitem{n} edition {number}" for n, name in enumerate(names)}
+
+    raven.add("notes", version(0))
+    raven.ollama.delay = 0.05
+    started = time.monotonic()
+    command_line_ingest(raven, "notes", "--reset").communicate(timeout=120)
+    whole_job = time.monotonic() - started
+
+    now = {name: {0} for name in names}  # the editions each document is stored in
+    finished = 0
+    for number in range(1, 21):
+        reset = number % 2 == 0
+        for name, text in version(number).items():
+            raven.write("notes", name, text)
+        raven.ollama.requests.clear()
+        job = command_line_ingest(raven, "notes", *["--reset"] * reset)
+        # Loading the program takes a while and touches nothing, so start the clock at its first question
+        while not raven.ollama.requests and job.poll() is None:
+            time.sleep(0.01)
+        time.sleep(chance.uniform(0, whole_job / 3))
+        finished += job.poll() is not None
+        job.kill()
+        job.communicate()
+
+        raven.load()
+        before, now = now, {name: set() for name in names}
+        for text in texts(raven, "notes"):
+            item, edition = re.search(r"item(\d+) edition (\d+)", text).groups()
+            now[f"doc{item}.md"].add(int(edition))
+        # An update writes a document's new text before it removes the old, so
+        # a kill in between leaves both until the next ingest. Never neither.
+        for name in names:
+            assert now[name] and now[name] <= before[name] | {number}, f"kill {number}: {name} has {now[name]}"
+        if reset:  # a rebuild takes over in one go
+            assert now == before or now == dict.fromkeys(names, {number}), f"kill {number}: half a rebuild shows"
+        hits = raven.retriever.HybridRetriever("notes").retrieve("item7")
+        assert "item7 " in hits[0].node.text
+
+    assert finished <= 15, "most jobs finished before they could be killed, so this proved little"
+    assert command_line_ingest(raven, "notes").wait(timeout=120) == 0
+    raven.load()
+    assert sorted(texts(raven, "notes")) == sorted(version(20).values())
