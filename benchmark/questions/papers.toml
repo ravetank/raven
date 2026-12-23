@@ -37,7 +37,7 @@ proof = [["liionpack.md", "deviates by less than 0.01% from a pure `PyBaMM` simu
 
 [[question]]
 id = "papers-05"
-kind = "several"
+kind = "fact"
 ask = "Which solver should I pick in liionpack for one workstation, and which for a cluster?"
 answer = "Casadi for a single workstation, ray or dask for clusters."
 facts = ["Casadi", "ray|dask"]
@@ -129,7 +129,7 @@ proof = [["neurodiffeq.md", "equation in a Cartesian domain with up to two spati
 
 [[question]]
 id = "papers-16"
-kind = "several"
+kind = "version"
 ask = "What does the second PySINDy paper add on top of the first one?"
 answer = "The first covers traditional SINDy for ordinary differential equations. The second adds partial and implicit differential equations, systems with control inputs, and integral and ensemble forms that cope with noise."
 facts = ["partial|PDE", "implicit|integral|ensembl"]

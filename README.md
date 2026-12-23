@@ -703,6 +703,18 @@ reranker and the text reader are small stand-ins, found in `tests/fakes.py`.
 Tests marked `fault(...)` describe faults from the December 2026 audit that are
 still open. They are expected to fail. The branch that fixes one removes its mark.
 
+How well Raven finds and answers is measured apart, with 247 fixed questions over
+nine collections. [benchmark/README.md](benchmark/README.md) explains it:
+
+```bash
+uv run python -m benchmark prepare         # fetch the documents, about 140 MB, once
+uv run python -m benchmark run --answers   # ask everything and score it
+uv run python -m benchmark compare A B     # two saved scores side by side
+```
+
+A branch named `release/...` can't pass GitHub's checks when a score got worse by
+more than one point and no reason is written down.
+
 ---
 
 ## Troubleshooting

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raven: check the benchmark questions</title>
+<style>
+:root { color-scheme: light dark; --back: #f7f6f3; --card: #fff; --ink: #1d1c1a; --soft: #5f5b54; --line: #d9d5cc;
+  --mark: #ffe28a; --mark-ink: #1d1c1a; --main: #3d4f8f; --on-main: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --back: #171614; --card: #211f1c; --ink: #eeebe4; --soft: #aaa499; --line: #3b3833; --mark: #6b5510;
+    --mark-ink: #fff6d6; --main: #a9b8f0; --on-main: #171614; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--back); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 2rem 1rem 8rem; }
+h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .5rem; }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; margin: 1.25rem 0; }
+article.done { opacity: .72; }
+h2 { font-size: 1.2rem; line-height: 1.35; margin: .2rem 0 .5rem; }
+h3 { font-size: .95rem; margin: 1rem 0 .3rem; }
+.where, .more, figcaption { color: var(--soft); font-size: .88rem; margin: 0; }
+.answer { font-weight: 600; margin: 0 0 .9rem; }
+figure { margin: .4rem 0; }
+blockquote { margin: .2rem 0 0; padding: .7rem .9rem; border-left: 3px solid var(--line); white-space: pre-wrap;
+  overflow-wrap: anywhere; font-size: .95rem; }
+mark { background: var(--mark); color: var(--mark-ink); padding: .05em 0; }
+fieldset { border: 0; padding: 0; margin: 1rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+legend { padding: 0; margin-bottom: .4rem; font-weight: 600; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { display: block; padding: .55rem 1.1rem; border: 1px solid var(--soft); border-radius: 8px; cursor: pointer; }
+fieldset input:checked + span { background: var(--main); color: var(--on-main); border-color: var(--main); }
+fieldset input:focus-visible + span, button:focus-visible, textarea:focus-visible, #who:focus-visible {
+  outline: 3px solid var(--main); outline-offset: 2px; }
+.note { display: block; margin-top: .8rem; color: var(--soft); font-size: .9rem; }
+textarea, #who { display: block; width: 100%; margin-top: .25rem; padding: .5rem; font: inherit; color: var(--ink);
+  background: var(--back); border: 1px solid var(--soft); border-radius: 8px; }
+#bar { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); padding: .8rem 1rem; }
+#bar div { max-width: 46rem; margin: 0 auto; display: flex; align-items: center; gap: 1rem; justify-content: space-between; }
+button { font: inherit; font-weight: 600; padding: .6rem 1.2rem; border: 0; border-radius: 8px; background: var(--main);
+  color: var(--on-main); cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+<h1>Check {{count}} benchmark questions</h1>
+<p>Each card shows a question, the answer Raven should give, and the words in the document that prove it, marked in
+yellow. Say whether the answer is right. You don't have to know the subject: the marked text is enough. If you can't
+tell, choose “Not sure”.</p>
+<p>Your answers are kept in this browser while you work, so you can stop and come back. When you are done, press
+“Save the file” and give the file to Raven's benchmark.</p>
+<label class="note">Your name or initials, for the record<input id="who" autocomplete="off"></label>
+<!-- cards -->
+</main>
+<div id="bar"><div><span id="count" role="status"></span><button id="save">Save the file</button></div></div>
+<script>
+const cards = [...document.querySelectorAll("article")];
+const place = "raven-review-" + cards.map(card => card.dataset.mark).join("").slice(0, 60);
+let kept = {};
+try { kept = JSON.parse(localStorage.getItem(place)) || {}; } catch { /* private windows can't keep anything */ }
+const who = document.getElementById("who");
+who.value = kept.who || "";
+
+function chosen(card) { return card.querySelector("input:checked")?.value; }
+function note(card) { return card.querySelector("textarea").value.trim(); }
+
+function show() {
+  const done = cards.filter(chosen).length;
+  document.getElementById("count").textContent = `${done} of ${cards.length} checked`;
+  cards.forEach(card => card.classList.toggle("done", Boolean(chosen(card))));
+}
+
+function keep() {
+  kept = { who: who.value, cards: Object.fromEntries(cards.map(card => [card.id, [chosen(card), note(card)]])) };
+  try { localStorage.setItem(place, JSON.stringify(kept)); } catch { /* as above */ }
+  show();
+}
+
+for (const card of cards) {
+  const [value, words] = kept.cards?.[card.id] || [];
+  if (value) card.querySelector(`input[value="${value}"]`).checked = true;
+  if (words) card.querySelector("textarea").value = words;
+}
+document.addEventListener("input", keep);
+show();
+
+document.getElementById("save").addEventListener("click", () => {
+  const verdicts = cards.filter(chosen).map(card =>
+    ({ id: card.id, mark: card.dataset.mark, verdict: chosen(card), note: note(card) }));
+  const file = new Blob([JSON.stringify({ reviewer: who.value, on: new Date().toISOString(), verdicts }, null, 1)],
+    { type: "application/json" });
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: "raven-review.json" });
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+</script>
+</body>
+</html>

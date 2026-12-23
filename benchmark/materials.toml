@@ -1,0 +1,263 @@
+# The documents that the benchmark downloads. They are never stored in this
+# repository: `python -m benchmark prepare` fetches exactly these files, checks
+# them against the SHA-256 here, and reads them with Raven's own readers.
+#
+# take:  the files wanted from the package
+# under: the folder in the package that file names are counted from
+
+[[package]]
+collection = "radio"
+title = "HackRF documentation 2023.01.1"
+licence = "GPL-2.0-or-later"
+home = "https://greatscottgadgets.com/hackrf/"
+# Ubuntu's archive drops a file when the package changes. Launchpad keeps every one.
+urls = [
+    "http://archive.ubuntu.com/ubuntu/pool/universe/h/hackrf/hackrf-doc_2023.01.1-9build1_all.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/hackrf-doc_2023.01.1-9build1_all.deb",
+]
+sha256 = "b25f3b91c322147456b6c5203ff67e8043635166c227a5064d8915cb82a151fb"
+under = "usr/share/doc/hackrf/html"
+take = ["*.html"]
+skip = ["genindex.html", "search.html", "py-modindex.html"]
+
+[[package]]
+collection = "science-kit"
+title = "ExpEYES-17 user manual 5.3.1"
+licence = "GPL-3.0-or-later"
+home = "https://expeyes.in/"
+# Ubuntu's archive drops a file when the package changes. Launchpad keeps every one.
+urls = [
+    "http://archive.ubuntu.com/ubuntu/pool/universe/e/eyes17-manuals/eyes17-manuals-en_5.3.1+repack-1_all.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/eyes17-manuals-en_5.3.1+repack-1_all.deb",
+]
+sha256 = "bbc4d9ce774ad5503b326a5e26bacadd905d2823be273d779a43397185969a46"
+under = "usr/share/doc/eyes17/en"
+take = ["eyes17.pdf.gz"]
+
+[[package]]
+collection = "backups"
+title = "BorgBackup documentation 1.2.8"
+licence = "BSD-3-Clause"
+home = "https://www.borgbackup.org/"
+# Ubuntu's archive drops a file when the package changes. Launchpad keeps every one.
+urls = [
+    "http://archive.ubuntu.com/ubuntu/pool/universe/b/borgbackup/borgbackup-doc_1.2.8-1_all.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/borgbackup-doc_1.2.8-1_all.deb",
+]
+sha256 = "7c5f87c321450a5cf6a3d095900f6fde5cb88b70e5a04946fab512ac553ba282"
+under = "usr/share/doc/borgbackup/html"
+take = ["*.html"]
+skip = ["genindex.html", "search.html", "py-modindex.html"]
+
+[[package]]
+collection = "music-library"
+title = "beets documentation 1.6.0"
+licence = "MIT"
+home = "https://beets.io/"
+# Ubuntu's archive drops a file when the package changes. Launchpad keeps every one.
+urls = [
+    "http://archive.ubuntu.com/ubuntu/pool/universe/b/beets/beets-doc_1.6.0-8_all.deb",
+    "https://launchpad.net/ubuntu/+archive/primary/+files/beets-doc_1.6.0-8_all.deb",
+]
+sha256 = "aa5525a42ae279aa9e4dd5ce6a176f2a3617eeaaf3d8f3659645e60d3d140628"
+under = "usr/share/doc/beets/html"
+take = ["*.html"]
+skip = ["genindex.html", "search.html", "py-modindex.html"]
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with emcee 3.1.6"
+licence = "MIT"
+home = "https://pypi.org/project/emcee/3.1.6/"
+urls = ["https://files.pythonhosted.org/packages/cb/53/1045ee878cb24281387079f8ee4f0ade1622c6aae1ed1fd91a53e4fa5b19/emcee-3.1.6.tar.gz"]
+sha256 = "11af4daf6ab8f9ca69681e3c29054665db7bbd87fd4eb8e437d2c3a1248c637d"
+under = "emcee-3.1.6"
+take = ["joss/paper.md"]
+name = { "joss/paper.md" = "emcee.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with xgcm 0.10.2"
+licence = "MIT"
+home = "https://pypi.org/project/xgcm/0.10.2/"
+urls = ["https://files.pythonhosted.org/packages/db/e7/0bf7e359c566f154909cc8a0d6a63415da6716a47e6b6a6d9ace11909e5e/xgcm-0.10.2.tar.gz"]
+sha256 = "ad127c233ef161cbebc7e44b2f7b1b318128e8eccaf383fbf424388a4a2b4b35"
+under = "xgcm-0.10.2"
+take = ["paper.md"]
+name = { "paper.md" = "xgcm.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with climpred 2.6.0"
+licence = "MIT"
+home = "https://pypi.org/project/climpred/2.6.0/"
+urls = ["https://files.pythonhosted.org/packages/2d/75/cc5bef6639efbdb9c70eba42460a1818783965028bdc99e1509c1fdd6f57/climpred-2.6.0.tar.gz"]
+sha256 = "b4cc1d989e4965f77b9184270ed7e537b60766498fb4c7ccd64247d84b6d77de"
+under = "climpred-2.6.0"
+take = ["joss/paper.md"]
+name = { "joss/paper.md" = "climpred.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with exoplanet 0.6.0"
+licence = "MIT"
+home = "https://pypi.org/project/exoplanet/0.6.0/"
+urls = ["https://files.pythonhosted.org/packages/b3/ea/1d106bebbd8749d25e14d93fe9f452613925f2cecd3ac798e340e757f4d0/exoplanet-0.6.0.tar.gz"]
+sha256 = "bfd744f0e1008589eed00611a770a29009245ba74ccca06567ccc17183dca5ac"
+under = "exoplanet-0.6.0"
+take = ["joss/paper.md"]
+name = { "joss/paper.md" = "exoplanet.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with pymer4 0.9.3"
+licence = "MIT"
+home = "https://pypi.org/project/pymer4/0.9.3/"
+urls = ["https://files.pythonhosted.org/packages/19/7f/3ee20793ca4de7a7f4726fb25793f8d68a179203f7be2851a76617674a54/pymer4-0.9.3.tar.gz"]
+sha256 = "b68171a98c0549f802ce7061ee8d6dc0a32bd41269257967dcd3d99691bb81e9"
+under = "pymer4-0.9.3"
+take = ["paper.md"]
+name = { "paper.md" = "pymer4.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with momepy 1.0.0"
+licence = "BSD-3-Clause"
+home = "https://pypi.org/project/momepy/1.0.0/"
+urls = ["https://files.pythonhosted.org/packages/1a/4c/3f584740e13a70b3e8df3ea6b6cc25d0b81647a0321f515efcfe06edcb20/momepy-1.0.0.tar.gz"]
+sha256 = "7bc2289a4b2d97f2c1267a9ee318cf1c94998e7098d1c6ad6c662a01bc3d9fe6"
+under = "momepy-1.0.0"
+take = ["paper/paper.md"]
+name = { "paper/paper.md" = "momepy.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with tobler 0.15.0"
+licence = "BSD-3-Clause"
+home = "https://pypi.org/project/tobler/0.15.0/"
+urls = ["https://files.pythonhosted.org/packages/e0/a7/3220d810e10b154dc62b7f7e1755c2e10959ec880fcfb340e15ded9ea4dd/tobler-0.15.0.tar.gz"]
+sha256 = "b7daad7782704e8111432d7e8198023290fe5db7d3dfbde255e429003bc94691"
+under = "tobler-0.15.0"
+take = ["paper/paper.md"]
+name = { "paper/paper.md" = "tobler.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with spaghetti 1.7.6"
+licence = "BSD-3-Clause"
+home = "https://pypi.org/project/spaghetti/1.7.6/"
+urls = ["https://files.pythonhosted.org/packages/07/eb/55d382ef7c0b1459ccd419e19d46aa9f64effaf99e3651a8f6919964efcb/spaghetti-1.7.6.tar.gz"]
+sha256 = "c9beddbb3bf285e88745d36aee886c78ac6e6a416f0f9b1a441265c8c08f923d"
+under = "spaghetti-1.7.6"
+take = ["paper/paper.md"]
+name = { "paper/paper.md" = "spaghetti.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with pysindy 2.1.0"
+licence = "MIT"
+home = "https://pypi.org/project/pysindy/2.1.0/"
+urls = ["https://files.pythonhosted.org/packages/d7/ef/5765d83e6ea76442bffbd083e6009ef7825202a624886b2efb3fbce4acdb/pysindy-2.1.0.tar.gz"]
+sha256 = "369659db632e72e670b64cfd79fd3c0b9efc8e3a36f0c35f4f11b844e863bb08"
+under = "pysindy-2.1.0"
+take = ["docs/JOSS1/paper1.md", "docs/JOSS2/paper.md"]
+name = { "docs/JOSS1/paper1.md" = "pysindy-1.md", "docs/JOSS2/paper.md" = "pysindy-2.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with neurodiffeq 0.7.0"
+licence = "MIT"
+home = "https://pypi.org/project/neurodiffeq/0.7.0/"
+urls = ["https://files.pythonhosted.org/packages/33/e2/8ec6d7d423c047c4dc55674b2093bb3c4a2c6a010c84fb187d4dbadb3cb5/neurodiffeq-0.7.0.tar.gz"]
+sha256 = "98c778a6952824d677c2658f4c072905fd7904b3243903d017dba264959571af"
+under = "neurodiffeq-0.7.0"
+take = ["paper/paper.md"]
+name = { "paper/paper.md" = "neurodiffeq.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with pywavelets 1.10.0"
+licence = "MIT"
+home = "https://pypi.org/project/pywavelets/1.10.0/"
+urls = ["https://files.pythonhosted.org/packages/25/84/a9e80e33eb114e78bd2f1829a90d72d8d4d660109c721a8aa2f0d58d7592/pywavelets-1.10.0.tar.gz"]
+sha256 = "f3cb8640225a8f3fdcbc3f6f3bd112c78927c9407cbfa65a5ff303990a6a3e32"
+under = "pywavelets-1.10.0"
+take = ["doc/paper/paper.md"]
+name = { "doc/paper/paper.md" = "pywavelets.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with traja 25.0.1"
+licence = "MIT"
+home = "https://pypi.org/project/traja/25.0.1/"
+urls = ["https://files.pythonhosted.org/packages/ab/0e/d14f1ecd716ce9052a41ab677f98070d89d3e50474fb5af5ac504039d5ed/traja-25.0.1.tar.gz"]
+sha256 = "8016c09d6b9e7d1cd040647a4d656967188d7186cc8171734bd28bbafad1286d"
+under = "traja-25.0.1"
+take = ["paper/paper.md"]
+name = { "paper/paper.md" = "traja.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with textdescriptives 2.8.4"
+licence = "Apache-2.0"
+home = "https://pypi.org/project/textdescriptives/2.8.4/"
+urls = ["https://files.pythonhosted.org/packages/d1/ce/2b3174f2105e4b16639fc7d2af000c3b4abc3c09f0b2a7f250b3165fbb40/textdescriptives-2.8.4.tar.gz"]
+sha256 = "872baf8d3ee88d3f0cd076003a265b4788215126b5dcbeb6f7d439a50df40ba1"
+under = "textdescriptives-2.8.4"
+take = ["paper/paper.md"]
+name = { "paper/paper.md" = "textdescriptives.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with leafmap 0.64.8"
+licence = "MIT"
+home = "https://pypi.org/project/leafmap/0.64.8/"
+urls = ["https://files.pythonhosted.org/packages/ae/ec/16f7f036fe115d4c040bd60e8a7e0e351da7c773733285cf125cad3c17fa/leafmap-0.64.8.tar.gz"]
+sha256 = "7cdabd6fb1d9388e7b5670f5729a6f8f4bc95dd6dd5677bfe6de78608c77d4da"
+under = "leafmap-0.64.8"
+take = ["paper/paper.md"]
+name = { "paper/paper.md" = "leafmap.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with parcels 4.0.5"
+licence = "MIT"
+home = "https://pypi.org/project/parcels/4.0.5/"
+urls = ["https://files.pythonhosted.org/packages/b9/ec/6161647b6a8df316d89c0a312c2f78fa2cb4b1b04c2cd2b2811589fb0b44/parcels-4.0.5.tar.gz"]
+sha256 = "2678639ca590a1610ea5e3ad60e5dce2b6d85a168e005d2ec828c6485d4fbe38"
+under = "parcels-4.0.5"
+take = ["docs/paper-v4/paper.md"]
+name = { "docs/paper-v4/paper.md" = "parcels.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with pyuvdata 3.2.9"
+licence = "BSD-2-Clause"
+home = "https://pypi.org/project/pyuvdata/3.2.9/"
+urls = ["https://files.pythonhosted.org/packages/0e/e8/6a24a14ed09e5e9518b4ae146749a0d946dac6e5e010a60f1975014bec50/pyuvdata-3.2.9.tar.gz"]
+sha256 = "b6457a8b8b799509a70a7168f0ae5f3cdec833b114c7211fcb4acf26b952fe9f"
+under = "pyuvdata-3.2.9"
+take = ["paper.md"]
+name = { "paper.md" = "pyuvdata.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with liionpack 0.4.0"
+licence = "MIT"
+home = "https://pypi.org/project/liionpack/0.4.0/"
+urls = ["https://files.pythonhosted.org/packages/91/9f/dba252881f5bb68238e49ae5bd7f3b714d7b0b2dd5a290143c23b9f5c14c/liionpack-0.4.0.tar.gz"]
+sha256 = "593477d72c178f69876a8fb8e07d0d9b43c20b792501476342565f284b653342"
+under = "liionpack-0.4.0"
+take = ["paper/paper.md"]
+name = { "paper/paper.md" = "liionpack.md" }
+
+[[package]]
+collection = "papers"
+title = "The paper that comes with cellpy 2.3.1"
+licence = "MIT"
+home = "https://pypi.org/project/cellpy/2.3.1/"
+urls = ["https://files.pythonhosted.org/packages/04/dd/2b6982d83b752b78ed600839b809624d707d476eb1f641166bee156fc48a/cellpy-2.3.1.tar.gz"]
+sha256 = "c95aeedc18196e00848e4f54ec0c8312a427e1c386eb4c0185c0acad269b196f"
+under = "cellpy-2.3.1"
+take = ["paper/paper.md"]
+name = { "paper/paper.md" = "cellpy.md" }

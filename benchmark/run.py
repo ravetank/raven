@@ -1,0 +1,261 @@
+"""
+benchmark/run.py
+Asks Raven every question and notes what it found. The benchmark has its own
+data folder, so your own collections are never touched.
+"""
+
+import hashlib
+import json
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+
+from benchmark import materials
+from benchmark.question_set import Question, missing_facts, proves
+from benchmark.scoring import in_top, scores
+from config import settings
+
+TOGETHER = "benchmark_everything"
+# What can change a score, besides the settings and the questions
+CODE = [
+    "app/*.py", "preprocess.py", "yt_fetch_transcripts.py", "uv.lock",
+    "benchmark/materials.py", "benchmark/materials.toml", "benchmark/documents/**/*.*",
+]
+# Settings that are about one computer, or have no effect on what Raven finds and says
+NOT_SCORED = {
+    "BASE_DIR", "DATA_DIR", "RAW_DIR", "CHROMA_DIR", "CHROMA_HOST", "CHROMA_PORT", "API_HOST", "API_PORT", "API_KEY",
+    "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "TABBY_BASE_URL", "TABBY_API_KEY",
+    "GENERATION_MODEL", "MODEL_TIMEOUT", "RERANKER_DEVICE", "LIST_SOURCES",
+}
+
+JUDGE = """You compare a reply with the known right answer to a question. Reply with one word.
+RIGHT: the reply gives the same answer. Extra detail is fine as long as nothing contradicts the right answer.
+DECLINED: the reply says that it can't tell, or that the documents don't hold the answer, and gives no answer.
+WRONG: anything else, also when the reply is only partly right."""
+
+
+def mark_of_code() -> str:
+    """Changes when any code does that can change a score."""
+    digest = hashlib.sha256()
+    for pattern in CODE:
+        for path in sorted(settings.BASE_DIR.glob(pattern)):
+            digest.update(path.relative_to(settings.BASE_DIR).as_posix().encode() + b"\0")
+            digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    return digest.hexdigest()[:12]
+
+
+def scored_settings() -> dict[str, object]:
+    return {
+        name: value for name, value in sorted(vars(settings).items())
+        if name.isupper() and name not in NOT_SCORED and isinstance(value, str | int | float | bool)
+    }
+
+
+def loaded_model() -> str:
+    """The model that writes the answers, as TabbyAPI names it."""
+    try:
+        reply = httpx.get(f"{settings.TABBY_BASE_URL}/model", timeout=10,
+                          headers={"Authorization": f"Bearer {settings.TABBY_API_KEY}"})
+        return str(reply.raise_for_status().json()["id"])
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return "unknown"
+
+
+def _commit() -> str:
+    try:
+        done = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=settings.BASE_DIR, capture_output=True,
+                              text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.strip()
+
+
+def set_up(changes: list[str]) -> dict[str, object]:
+    """
+    Point Raven at the benchmark's own data folder and apply the settings under
+    test, given as NAME=value. This has to happen before Raven is loaded.
+    """
+    if loaded := [name for name in ("app.store", "app.ingest", "app.retriever") if name in sys.modules]:
+        raise RuntimeError(f"Raven is already loaded with its own data folder: {', '.join(loaded)}")
+    applied: dict[str, object] = {}
+    for change in changes:
+        name, _, value = change.partition("=")
+        if not hasattr(settings, name) or name in NOT_SCORED:
+            raise SystemExit(f"There is no setting '{name}' that the benchmark can change")
+        old = getattr(settings, name)
+        if isinstance(old, bool):
+            if value.lower() not in ("true", "false"):
+                raise SystemExit(f"{name} is True or False, not '{value}'")
+            applied[name] = value.lower() == "true"
+        else:
+            try:
+                applied[name] = type(old)(value)
+            except ValueError:
+                raise SystemExit(f"{name} is a number, not '{value}'") from None
+        setattr(settings, name, applied[name])
+    # Runs with other settings need other passages, and the folder says which
+    kind = hashlib.sha256(json.dumps(applied, sort_keys=True).encode()).hexdigest()[:8] if applied else "default"
+    settings.DATA_DIR = materials.HOME / "runs" / kind
+    settings.CHROMA_DIR = settings.DATA_DIR / "chroma"
+    settings.RAW_DIR = materials.READ
+    settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    return applied
+
+
+def use_small_embedder() -> None:
+    """
+    Search with the small embedder that comes with Chroma, for a computer
+    without Ollama. It reads only the first 256 tokens of a passage.
+    """
+    from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
+    from llama_index.core.embeddings import BaseEmbedding
+
+    import app.ingest
+    import app.retriever
+
+    model = ONNXMiniLM_L6_V2()
+
+    class Small(BaseEmbedding):
+        def _get_text_embeddings(self, texts: list[str]) -> list[list[float]]:
+            return [vector.tolist() for vector in model(texts)]
+
+        def _get_text_embedding(self, text: str) -> list[float]:
+            return self._get_text_embeddings([text])[0]
+
+        _get_query_embedding = _get_text_embedding
+
+        async def _aget_query_embedding(self, query: str) -> list[float]:
+            return self._get_text_embedding(query)
+
+    small = Small(model_name="all-MiniLM-L6-v2")
+    app.ingest.get_embedder = app.retriever.get_embedder = lambda: small
+
+
+def build(collections: list[str]) -> dict[str, int]:
+    """Bring the benchmark's collections up to date. Returns the number of passages in each."""
+    from app.ingest import ingest_corpus
+
+    sizes = {}
+    for name in collections:
+        folder = materials.READ / name
+        sizes[name] = ingest_corpus(folder, f"benchmark_{name}")
+        sizes["everything"] = ingest_corpus(folder, TOGETHER)
+    return sizes
+
+
+def ranks(question: Question, nodes: list) -> list[int | None]:
+    """For each part of the proof, the place of the first passage that holds it."""
+    from app.ingest import FILE, SOURCE
+
+    first: list[int | None] = [None] * len(question.proof)
+    for place, node in enumerate(nodes, 1):
+        meta = node.node.metadata
+        for item in proves(meta[SOURCE], meta[FILE], node.node.text, question):
+            first[item] = first[item] or place
+    return first
+
+
+def judge(question: Question, reply: str) -> str:
+    """Whether a reply is right, wrong or declined, as the model on the model server sees it."""
+    from app.model_server import complete
+
+    known = question.answer if question.answerable else f"The documents don't hold the answer. {question.answer}"
+    said = complete(
+        [{"role": "system", "content": JUDGE},
+         {"role": "user", "content": f"Question: {question.ask}\n\nRight answer: {known}\n\nReply:\n{reply}"}],
+        {"temperature": 0, "max_tokens": 5},
+    ).text.strip().upper()
+    for verdict in ("RIGHT", "DECLINED", "WRONG"):
+        if said.startswith(verdict):
+            # For a question without an answer, agreeing that there is none is declining
+            return "declined" if verdict == "RIGHT" and not question.answerable else verdict.lower()
+    return "unclear"
+
+
+def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dict[str, dict], list[float]]:
+    """Ask every question. Returns what each one earned, and how long every search took in ms."""
+    from app.ingest import FILE
+    from app.query import QueryEngine
+    from app.retriever import HybridRetriever
+
+    results: dict[str, dict] = {}
+    times: list[float] = []
+    together = HybridRetriever(TOGETHER)
+    engines = {name: QueryEngine(f"benchmark_{name}") for name in dict.fromkeys(q.collection for q in questions)}
+
+    def search(retriever, question: Question) -> list[int | None]:
+        began = time.perf_counter()
+        nodes = retriever.retrieve(question.ask, rerank=rerank)
+        times.append((time.perf_counter() - began) * 1000)
+        return ranks(question, nodes)
+
+    def doubts(question: Question, retriever) -> list[str]:
+        """
+        Passages that hold every fact of a missed question but aren't listed as
+        proof. If one really answers it, the question needs another quote.
+        """
+        nodes = retriever.retrieve(question.ask, rerank=rerank)
+        return [
+            f"{node.node.metadata[FILE]}: {' '.join(node.node.text.split())[:120]}" for node in nodes
+            if not proves(question.collection, node.node.metadata[FILE], node.node.text, question)
+            and not missing_facts(node.node.text, question)
+        ]
+
+    search(together, questions[0])  # so that loading the models isn't timed
+    times.clear()
+    for count, q in enumerate(questions, 1):
+        engine = engines[q.collection]
+        result = {"mark": q.mark, "picked": search(engine.retriever, q), "together": search(together, q)}
+        if q.answerable and not in_top(result["picked"], 10) and (seen := doubts(q, engine.retriever)):
+            result["doubts"] = seen
+        if answers:
+            reply = engine.query_with_sources(q.ask, rerank=rerank, options={"temperature": 0})["answer"]
+            result |= {"verdict": judge(q, reply), "missing": missing_facts(reply, q), "reply": reply}
+        results[q.id] = result
+        if count % 25 == 0 or count == len(questions):
+            print(f"  {count} of {len(questions)} questions asked")
+    return results, times
+
+
+def run(questions: list[Question], changes: list[str], rehearse: bool, rerank: bool, answers: bool) -> dict:
+    """Prepare the collections, ask everything and score it."""
+    applied = set_up(changes)
+    rehearsal = ["the small embedder that comes with Chroma stood in for Raven's own"] if rehearse else []
+    if not rerank:
+        rehearsal.append("the reranker was off")
+    if (materials.READ / "without_ocr").exists():
+        rehearsal.append("pages that are only a picture were left out")
+    if rehearse:
+        use_small_embedder()
+    sizes = build(list(dict.fromkeys(q.collection for q in questions)))
+    results, times = ask_all(questions, rerank, answers)
+    times.sort()
+    made = {
+        "made": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "commit": _commit(),
+        "code": mark_of_code(),
+        "documents": materials.mark_of_documents(),
+        "rehearsal": rehearsal,
+        "answers": answers,
+        "changed_settings": applied,
+        "settings": scored_settings(),
+        "model": loaded_model() if answers else "",
+        "passages": sizes,
+        "search_ms": {"middle": round(times[len(times) // 2]), "slowest_5_percent": round(times[int(len(times) * 0.95)])},
+        "results": results,
+    }
+    made["scores"] = scores(made, questions)
+    return made
+
+
+def save(made: dict, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def load(path: Path) -> dict | None:
+    return json.loads(path.read_text("utf-8")) if path.exists() else None

@@ -75,3 +75,24 @@ jobs:
         run: uv sync --locked --only-group dev
       - name: Scan
         run: uv run --no-sync python tools/scan_packages.py
+
+  benchmark:
+    name: Benchmark allows this release
+    # Only a release has to pass. Everywhere else the questions are checked by the tests.
+    if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        run: pipx install "uv==$UV_VERSION"
+      - name: Install the locked packages
+        run: uv sync --locked $SKIP_GPU
+      - name: Fetch the documents
+        run: uv run --no-sync python -m benchmark prepare --without-ocr
+      - name: Check every question against them
+        run: uv run --no-sync python -m benchmark check
+      - name: Compare the scores with the last release
+        run: uv run --no-sync python -m benchmark gate

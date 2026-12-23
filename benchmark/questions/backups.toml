@@ -2,7 +2,7 @@ collection = "backups"
 
 [[question]]
 id = "backups-01"
-kind = "number"
+kind = "several"
 ask = "if my backup gets cut off halfway, how much do I have to send again?"
 answer = "Only what was sent since the last checkpoint. Checkpoints are saved every 30 minutes by default."
 facts = ["checkpoint", "30"]
@@ -17,7 +17,7 @@ kind = "cause"
 ask = "I deleted a pile of old archives and the disk is just as full as before. What gives?"
 answer = "Deleting an archive does not free the space. Run borg compact afterwards."
 facts = ["borg compact|compact"]
-proof = [["usage/compact.html", "only compaction will really free repository space", "changes.html", "freeing repository space only happens when “borg compact” is invoked", "quickstart.html", "please note that this does **not** free repo disk space"]]
+proof = [["usage/compact.html", "only compaction will really free repository space", "usage/delete.html", "When deleting archives, repository disk space is **not** freed until you run `borg compact`", "usage/prune.html", "Repository disk space is **not** freed until you run `borg compact`", "changes.html", "freeing repository space only happens when “borg compact” is invoked", "quickstart.html", "please note that this does **not** free repo disk space"]]
 
 [[question]]
 id = "backups-03"
@@ -41,7 +41,7 @@ kind = "version"
 ask = "How old can the Borg on my other machine be and still read zstd archives?"
 answer = "1.1.4 or newer. Older versions did not have zstd."
 facts = ["1.1.4"]
-proof = [["quickstart.html", "older borg versions (< 1.1.4) that did not yet offer zstd"]]
+proof = [["quickstart.html", "older borg versions (< 1.1.4) that did not yet offer zstd", "internals/data-structures.html", "level 22 is higher compression and lower speed) - since borg 1.1.4"]]
 
 [[question]]
 id = "backups-06"
@@ -50,8 +50,8 @@ ask = "Where does the encryption key live in repokey mode compared with keyfile 
 answer = "In repokey mode the key is inside the repository. In keyfile mode it is in the home directory of the user who made the backup, under .config/borg/keys."
 facts = ["repository|repo", "home|.config/borg"]
 proof = [
-    ["faq.html", "borg repokey keys are stored inside the repository", "quickstart.html", "in the repository (**repokey** mode)"],
-    ["quickstart.html", "in the home directory of the user who did the backup (**keyfile** mode)", "faq.html", "All your borg keyfile keys are stored in this directory"],
+    ["faq.html", "borg repokey keys are stored inside the repository", "quickstart.html", "in the repository (**repokey** mode)", "internals/data-structures.html", "are kept either in a key file on the client (‘keyfile’ mode) or in the repository config on the server (‘repokey’ mode)"],
+    ["quickstart.html", "in the home directory of the user who did the backup (**keyfile** mode)", "faq.html", "All your borg keyfile keys are stored in this directory", "internals/data-structures.html", "are kept either in a key file on the client (‘keyfile’ mode) or in the repository config on the server (‘repokey’ mode)", "paperkey.html", "If you are using keyfile mode, keyfiles are usually stored in $HOME/.config/borg/keys/", "internals/data-structures.html", "Borg needs an associated file in `$HOME/.config/borg/keys` to read and write the repository"],
 ]
 
 [[question]]
@@ -104,7 +104,7 @@ proof = [["faq.html", "*not recommended* from the security perspective"]]
 
 [[question]]
 id = "backups-13"
-kind = "steps"
+kind = "several"
 ask = "how do I get rid of one specific file from backups I already made?"
 answer = "Run borg recreate with an --exclude pattern for it, then borg compact with --threshold 0."
 facts = ["recreate", "compact"]
@@ -174,7 +174,7 @@ proof = [["quickstart.html", "you need a high volume of files restored (best spe
 
 [[question]]
 id = "backups-21"
-kind = "several"
+kind = "steps"
 ask = "I want 7 days of log backups but 30 days of everything else. How?"
 answer = "Back up /var/log and the rest under different archive names, then run prune twice with a different --glob-archives pattern for each."
 facts = ["glob-archives|different archive names|names"]
@@ -199,7 +199,7 @@ answer = "Run prune or delete to drop old archives, then compact. Only compact f
 facts = ["prune|delete", "compact"]
 proof = [
     ["faq.html", "to delete archives that you do not need anymore, and then run `borg compact` again", "quickstart.html", "use prune and compact regularly"],
-    ["usage/compact.html", "only compaction will really free repository space", "changes.html", "freeing repository space only happens when “borg compact” is invoked"],
+    ["usage/compact.html", "only compaction will really free repository space", "usage/delete.html", "When deleting archives, repository disk space is **not** freed until you run `borg compact`", "usage/prune.html", "Repository disk space is **not** freed until you run `borg compact`", "changes.html", "freeing repository space only happens when “borg compact” is invoked"],
 ]
 
 [[question]]

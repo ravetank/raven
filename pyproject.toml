@@ -27,7 +27,10 @@ dependencies = [
 ]
 
 [dependency-groups]
+# For preparing the benchmark's documents, which come in packages packed with zstd
+benchmark = ["zstandard>=0.25.0"]
 dev = [
+    { include-group = "benchmark" },
     "pip-audit>=2.9.0",
     "pytest>=9.0.0",
     "pytest-cov>=7.0.0",

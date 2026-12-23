@@ -26,7 +26,7 @@ proof = [["lease-2025.md", "The tenants can end the agreement with one month's n
 
 [[question]]
 id = "household-04"
-kind = "several"
+kind = "fact"
 ask = "Are we allowed to have the dog, and is that in writing?"
 answer = "Yes. The 2025 agreement allows one dog, and Corbel Lettings confirmed it in writing in September 2025."
 facts = ["yes|allowed|one dog"]
@@ -34,7 +34,7 @@ proof = [["lease-2025.md", "One dog or up to two cats are allowed", "family-note
 
 [[question]]
 id = "household-05"
-kind = "steps"
+kind = "several"
 ask = "Boiler says F4, what do I do?"
 answer = "Too little water. Turn the boiler off and wait half an hour, open the blue lever a quarter turn until the needle reads 1.5 bar, close it and turn the boiler on."
 facts = ["1.5"]

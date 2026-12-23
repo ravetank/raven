@@ -26,7 +26,7 @@ proof = [["price-list-2025.md", "Oak, planed, per square metre: 148"]]
 
 [[question]]
 id = "workshop-04"
-kind = "several"
+kind = "version"
 ask = "How many tables did Northgate order in the end, and at what price each?"
 answer = "32 oak bedside tables at 462 each. The quote had been for 40 at 455."
 facts = ["32", "462"]
@@ -34,7 +34,7 @@ proof = [["minutes-2025-12-01.md", "only for 32 tables, at 462 each because of t
 
 [[question]]
 id = "workshop-05"
-kind = "number"
+kind = "several"
 ask = "Which invoices are still open?"
 answer = "2025-151 to Café Lind for 1,890 and 2025-174 to Mr Abara for 3,270."
 facts = ["151|Café Lind|Cafe Lind", "174|Abara"]
@@ -152,7 +152,7 @@ proof = [["suppliers.md", "Orders by Tuesday 11:00, delivery on Friday", "handbo
 
 [[question]]
 id = "workshop-19"
-kind = "number"
+kind = "several"
 ask = "How much did the Northgate Hotel pay us for work invoiced in 2025, all invoices together?"
 answer = "7,247.00 without tax: 4,380 and 2,255 and 612."
 facts = ["7,247|7247"]

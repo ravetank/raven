@@ -1,0 +1,100 @@
+# Raven's benchmark
+
+A fixed set of questions that shows whether a change made Raven better or worse. Without it, a new model or a new way of cutting documents is only a feeling.
+
+## What is in it
+
+247 questions over nine collections and five kinds of use. 45 of them can't be answered from the documents, and Raven should say so.
+
+| Collection | Kind of use | Documents |
+|---|---|---|
+| `radio` | gear manuals | HackRF documentation, web pages |
+| `science-kit` | gear manuals | ExpEYES-17 manual, a PDF of 107 pages |
+| `synths` | gear manuals | written for this benchmark: three generations of one product, with values that differ |
+| `backups` | software documents | BorgBackup documentation, web pages |
+| `music-library` | software documents | beets documentation, web pages |
+| `papers` | research papers | 19 short papers that come with Python packages, as text |
+| `household` | household and work paperwork | written for this benchmark: a family's agreements, bills, manuals and letters |
+| `workshop` | household and work paperwork | written for this benchmark: a small joinery's invoices, minutes and rules |
+| `videos` | video | written for this benchmark: captions of 14 videos, most of them the way automatic captions look |
+
+The people, companies and products in the written documents are invented. That is on purpose: a model can't know the answers from its training, so only a search can find them.
+
+The other documents are never stored here. `materials.toml` lists where each one comes from, its licence and its checksum, and `prepare` downloads exactly those.
+
+Limits to know about: the papers are text files and not PDFs, all questions are in English, and the written documents are tidier than real ones. Step 12 adds PDFs with tables and scans.
+
+## How a question looks
+
+```toml
+[[question]]
+id = "synths-05"
+kind = "steps"
+ask = "factory reset buttons for the Tern 2"
+answer = "Turn it off, hold SHIFT and MENU, and turn it on. Keep holding until the display says RESET."
+facts = ["SHIFT", "MENU"]
+proof = [["tern-2-manual.md", "turn the Tern 2 off, hold SHIFT and MENU, and turn it on"]]
+```
+
+- `kind` is `fact`, `number`, `steps`, `cause`, `version`, `several` or `none`.
+- `proof` names a file and a short exact quote from it. A passage proves the answer when it holds the quote. Spaces, line breaks and Markdown signs don't matter, but numbers have to be exact.
+- Every item in `proof` has to be found. Several file and quote pairs inside one item are places that say the same, and any of them will do.
+- `facts` have to be in a right answer. `"a|b"` is one fact that can be said in two ways.
+- A question of the kind `none` has `near` in place of proof: the passage that is most likely to mislead.
+
+Quotes and not passage numbers, because then the same questions can judge any reader, splitter, embedder or store.
+
+## Running it
+
+```
+uv run python -m benchmark prepare
+uv run python -m benchmark check
+uv run python -m benchmark run --answers
+```
+
+`prepare` downloads about 140 MB once. The benchmark keeps everything in `data/benchmark` and never touches your own collections.
+
+`run` needs Ollama, as Raven does. With `--answers` it also needs the model server. On a computer without them, `run --rehearse --no-rerank` checks that everything works. A rehearsal never counts as Raven's score.
+
+## Reading the scores
+
+- **top 10, in the right collection**: how often every passage that is needed was among the first 10, when the right collection was picked.
+- **top 10, in everything at once**: the same with all nine collections in one. This is harder and says more, because the small collections hold only 14 to 160 passages.
+- **top 3** and **top 1** show whether the right passage comes early.
+- **answers** are judged by the model on the model server, which compares each reply with the known answer. Its verdicts are in the saved file beside the replies, and a sample should be read by a person.
+
+Each score comes with the range it would likely fall in with other questions like these. With about 200 questions that range is several points wide, so a difference of one or two points between two setups proves little by itself. `compare` looks at the same questions in both runs, which shows smaller differences.
+
+When a question is missed, `run` also names passages that may answer it too. If one really does, add its quote to the question. Otherwise a new setup is punished for finding a better passage.
+
+## Trying a change
+
+```
+uv run python -m benchmark run --set CHUNK_SIZE=500 --save data/benchmark/small-passages.json
+uv run python -m benchmark compare benchmark/scores/latest.json data/benchmark/small-passages.json --questions
+```
+
+`--set` changes any setting that affects the search, for this run only.
+
+## The check before a release
+
+`gate` says whether a version may be released, and GitHub runs it on every branch named `release/...` and on every tag. It says no when:
+
+- there is no real score for exactly this code and these settings
+- a question is new, changed or not checked by a person
+- any score is more than one point worse than the baseline and `reasons.toml` holds no reason of at least 20 letters for it
+
+`baseline` makes the last score the one to beat. Save a new one after each release.
+
+## Checking the questions
+
+```
+uv run python -m benchmark review --count 20
+uv run python -m benchmark review --take-in raven-review.json
+```
+
+The first line makes a page that opens in any browser. The second adds the verdicts from it to `reviews.json`. A question that changes later has to be checked again.
+
+## Your own questions
+
+Put them in `data/benchmark/own_questions`, in the same format, and the documents in a folder of the same name as the collection in `data/benchmark/raw`. They never go to GitHub, and neither does any text from them. Only their ids and places are in a saved score.

@@ -29,7 +29,7 @@ id = "music-04"
 kind = "steps"
 ask = "I want anything over 90% similar accepted automatically. What do I put in the config?"
 answer = "Under match, set strong_rec_thresh to 0.10. It is a distance, so it runs the opposite way to similarity."
-facts = ["strong_rec_thresh", "0.1"]
+facts = ["strong_rec_thresh", "0.1|0.10"]
 proof = [["reference/config.html", "if you want to automatically accept any matches above 90% similarity, use"]]
 
 [[question]]
@@ -66,7 +66,7 @@ proof = [["plugins/replaygain.html", "A number of decibels for the target loudne
 
 [[question]]
 id = "music-09"
-kind = "fact"
+kind = "several"
 ask = "which replaygain backends can't do parallel analysis?"
 answer = "GStreamer and Python Audio Tools."
 facts = ["GStreamer", "Audio Tools|audiotools"]
@@ -120,7 +120,7 @@ proof = [["plugins/keyfinder.html", "Calculate a key even for files that already
 
 [[question]]
 id = "music-15"
-kind = "several"
+kind = "steps"
 ask = "How do I get cover art both as a file in the album folder and inside the audio files?"
 answer = "Turn on both the fetchart and embedart plugins. fetchart saves cover.jpg in the album folder and embedart puts it in the tags."
 facts = ["fetchart", "embedart"]
@@ -168,7 +168,7 @@ proof = [["faq.html", "Delete your database and re-create it from the new paths 
 
 [[question]]
 id = "music-21"
-kind = "several"
+kind = "fact"
 ask = "I'm running my own MusicBrainz server. Can I raise the request rate, and could I do the same against the public one?"
 answer = "Yes on your own server, with ratelimit under musicbrainz. No on the public server, which allows one request per second."
 facts = ["ratelimit", "one request|1 request|1 per second|one per second"]

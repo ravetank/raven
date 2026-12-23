@@ -13,6 +13,7 @@ wheels/
 data/chroma/
 data/raw/
 data/bm25_cache/
+data/benchmark/
 data/api_key
 data/*.lock
 

@@ -219,7 +219,7 @@ ask = "Which sequencer has more steps, the Tern 2's or the Sandpiper's?"
 answer = "They are equal: up to 64 steps each. The Sandpiper has them for each of its 16 pads, the Tern 2 on two tracks."
 facts = ["64"]
 proof = [
-    ["tern-2-manual.md", "The sequencer has two tracks of up to 64 steps", "tern-2-manual.md", "- Sequencer: 2 x 64 steps"],
+    ["tern-2-manual.md", "The sequencer has two tracks of up to 64 steps", "tern-2-manual.md", "- Sequencer: 2 x 64 steps", "tern-release-notes.md", "Doubled the sequencer from 32 to 64 steps"],
     ["sandpiper-manual.md", "A pattern has up to 64 steps for each of the 16 pads"],
 ]
 

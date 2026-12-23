@@ -14,7 +14,7 @@ kind = "fact"
 ask = "Can one HackRF send and receive at the same time?"
 answer = "No, it is half-duplex. It can transmit or receive, but not both at once."
 facts = ["half-duplex|not both|no"]
-proof = [["faq.html", "This means that it can transmit or receive but not both at the same time.", "hackrf_one.html", "half-duplex transceiver"]]
+proof = [["faq.html", "This means that it can transmit or receive but not both at the same time.", "hackrf_one.html", "half-duplex transceiver operating freq: 1 MHz to 6 GHz"]]
 
 [[question]]
 id = "radio-03"

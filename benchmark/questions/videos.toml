@@ -128,7 +128,7 @@ proof = [["bread-without-kneading.vtt", "One. That's a quarter of a teaspoon"]]
 
 [[question]]
 id = "videos-16"
-kind = "several"
+kind = "number"
 ask = "My kitchen is 17 degrees. How long does the bread have to stand, and how much longer is that than in the first video?"
 answer = "About 20 hours, six more than the 14 in the first video. Or use warm water and the oven light, and 14 is enough."
 facts = ["20|twenty", "14|fourteen"]

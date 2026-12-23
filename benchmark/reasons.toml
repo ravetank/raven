@@ -1,0 +1,6 @@
+# Written reasons for scores that were allowed to fall by more than one point.
+# A reason holds for one release. Clear this file when a new baseline is saved.
+#
+# [[fall]]
+# score = "top 10, in everything at once: video"
+# reason = "Captions are now cut at pauses. Two questions about bread lost their passage, and 11 others gained one."
