@@ -470,7 +470,7 @@ cache. The BM25 cache auto-rebuilds on next service startup.
 All frontends connect to the RAG service as an OpenAI-compatible API:
 - **Base URL:** `http://localhost:8765/v1`
 - **API Key:** `rag` (or any non-empty string — not checked)
-- **Model:** select from the model list (one per ChromaDB collection)
+- **Model:** select from the model list. Each collection is listed as a model, and the one you pick is the one searched
 
 ### Open WebUI
 Access at `http://localhost:3000`

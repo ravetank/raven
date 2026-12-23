@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 from typing import AsyncGenerator
 
+import chromadb
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -21,6 +22,7 @@ from pydantic import BaseModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
+    CHROMA_DIR,
     DEFAULT_COLLECTION,
     GENERATION_MODEL,
     RERANK_TOP_N,
@@ -56,6 +58,38 @@ def _get_engine(collection: str = DEFAULT_COLLECTION) -> QueryEngine:
     return _engines[collection]
 
 
+def _collection_names() -> list[str]:
+    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    return sorted(col.name for col in client.list_collections())
+
+
+def _pick_collection(request: "ChatCompletionRequest") -> str:
+    """
+    Decide which collection a request searches.
+
+    Chat apps list the collections as models, so the picked model is the
+    collection. Raven's own `collection` field wins over it when both are
+    sent. A request that names no model, or names the answer model, gets the
+    default collection. Any other name is an error, so that a typo or a
+    deleted collection never returns answers from the wrong documents.
+    """
+    if request.collection is not None:
+        wanted = request.collection
+    elif request.model in ("", GENERATION_MODEL):
+        wanted = DEFAULT_COLLECTION
+    else:
+        wanted = request.model
+
+    names = _collection_names()
+    if wanted not in names:
+        available = ", ".join(names) if names else "none yet"
+        raise HTTPException(
+            status_code=404,
+            detail=f"There is no collection named '{wanted}'. Collections: {available}.",
+        )
+    return wanted
+
+
 # ── Pydantic models ────────────────────────────────────────────────────────────
 
 class ChatMessage(BaseModel):
@@ -70,7 +104,7 @@ class ChatCompletionRequest(BaseModel):
     temperature: float | None = None
     max_tokens: int | None = None
     # RAG-specific extensions (optional, ignored by frontends that don't use them)
-    collection: str = DEFAULT_COLLECTION
+    collection: str | None = None  # overrides the collection picked as the model
     rerank: bool = True
     top_n: int = RERANK_TOP_N
 
@@ -152,15 +186,10 @@ async def _stream_response(
 async def list_models():
     """Return available RAG collections as model list."""
     models = []
-    # always include the default collection
-    import chromadb
-    from config.settings import CHROMA_DIR
     try:
-        client = chromadb.PersistentClient(path=str(CHROMA_DIR))
-        collections = client.list_collections()
-        for col in collections:
+        for name in _collection_names():
             models.append({
-                "id": col.name,
+                "id": name,
                 "object": "model",
                 "created": int(time.time()),
                 "owned_by": "local-rag",
@@ -189,7 +218,7 @@ async def chat_completions(request: ChatCompletionRequest):
         raise HTTPException(status_code=400, detail="No user message found")
 
     query = user_messages[-1].content
-    engine = _get_engine(request.collection)
+    engine = _get_engine(_pick_collection(request))
 
     if request.stream:
         generator = engine.query(
@@ -238,8 +267,6 @@ async def chat_completions(request: ChatCompletionRequest):
 @app.get("/v1/collections")
 async def list_collections():
     """List all available ChromaDB collections with vector counts."""
-    import chromadb
-    from config.settings import CHROMA_DIR
     client = chromadb.PersistentClient(path=str(CHROMA_DIR))
     result = []
     for col in client.list_collections():

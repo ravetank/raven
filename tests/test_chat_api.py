@@ -64,7 +64,6 @@ def test_the_collection_field_picks_the_collection(filled):
     assert "silent part" in filled.model.last_text
 
 
-@fault(1, "fix/collection-routing")
 @pytest.mark.parametrize("stream", [False, True])
 def test_the_picked_model_is_the_collection_searched(filled, stream):
     filled.ask(QUESTION, model="audacity_manual", stream=stream)
@@ -72,12 +71,33 @@ def test_the_picked_model_is_the_collection_searched(filled, stream):
     assert "lorebook" not in filled.model.last_text.lower()
 
 
-@fault(1, "fix/collection-routing")
 def test_an_unknown_collection_is_refused_by_name(filled):
     response = filled.ask(QUESTION, model="audacty_manual")
     assert response.status_code == 404
     assert "audacty_manual" in response.text
     assert "audacity_manual" in response.text  # says what does exist
+
+
+@pytest.mark.parametrize("model", ["", "mistral-small"])
+def test_no_pick_means_the_default_collection(filled, model):
+    filled.ask("what activates a lorebook entry", model=model)
+    assert "trigger key appears in the chat" in filled.model.last_text
+
+
+def test_a_collection_added_while_running_can_be_picked(filled):
+    with filled.client() as client:
+        filled.add("obs_notes", {"scenes.md": "# Scenes\n\nA scene collection holds every scene."})
+        response = filled.ask("what holds every scene", model="obs_notes", client=client)
+    assert response.status_code == 200
+    assert "A scene collection" in filled.model.last_text
+
+
+def test_switching_collections_mid_session(filled):
+    with filled.client() as client:
+        for model, fact in (("audacity_manual", "silent part"), ("risuai_docs", "trigger key"),
+                            ("audacity_manual", "silent part")):
+            filled.ask("noise profile or lorebook trigger", model=model, client=client)
+            assert fact in filled.model.last_text
 
 
 # ── conversations and settings ───────────────────────────────────────────────
