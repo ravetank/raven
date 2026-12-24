@@ -181,6 +181,16 @@ def test_the_second_reading_takes_the_place_of_the_first(document, tmp_path):
     assert width == pytest.approx(408 * 200 / 72, abs=3) and height == pytest.approx(28 * 200 / 72, abs=3)
 
 
+def test_the_number_of_a_step_is_neither_doubled_nor_a_doubt():
+    document = DoclingDocument(name="steps")
+    steps = document.add_list_group()
+    first = document.add_list_item("Set the fuse to 80.1.", enumerated=True, marker="1.", parent=steps, prov=at(1, 100))
+    second = document.add_list_item("2. Turn it 5 times", enumerated=True, marker="2.", parent=steps, prov=at(1, 150))
+    assert reading._take(first, reading.TEXT, "1. Set the fuse to 80.1.") is None
+    assert reading._take(second, reading.TEXT, "2. Turn it 6 times").other == "Turn it 5 times"
+    assert document.export_to_markdown() == "1. Set the fuse to 80.1.\n2. Turn it 6 times"
+
+
 def test_numbers_that_differ_are_a_doubt(document, tmp_path):
     reader = Reader("Placing it", "Keep 46 cm free. It may reach 48 °C & <hot> air_out.", "Technical data",
                     "<fcel>Property<fcel>Value<nl><fcel>Power draw<fcel>432 W<nl>")
