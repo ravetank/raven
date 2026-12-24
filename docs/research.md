@@ -53,6 +53,8 @@ raven research --show NAME --claims
 
 This compares what the pages say: agreed when at least two independent sources say it, and disputed when they contradict each other. Pages that copied each other count as one. Raven doesn't say who is right.
 
+The model compares two claims at a time. In a test with a small one it found 49 of 50 contradictions, and called 4 of 50 claims disputed that really agreed. So read both pages before you believe a dispute.
+
 ## You decide what goes in
 
 ```

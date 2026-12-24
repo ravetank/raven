@@ -206,6 +206,8 @@ uv run python -m benchmark gaps
 
 `sorting.toml` holds 48 short invented pages for 6 requests, each with the pile it belongs in at the stop Exact. It counts how many pages under "fits" really fit, and how many of those that fit are found there. The real test wants 300 real pages, labelled by a person. `claims.toml` holds 50 invented claims. Each one is once copied by a second page, once contradicted, and once confirmed by someone else. A copy must never count as a second source, and at least 40 of the contradictions have to come out as disputed.
 
+On December 24, 2026, with Qwen3.5 4B: no copy counted, 49 of 50 contradictions came out as disputed, and 45 of 50 confirmations as agreed. 4 confirmations were wrongly called disputed. When the model had to sort up to twelve claims at once, it was 11 and 33 of 50, so now it compares two at a time.
+
 `gaps.toml` names ten collections with known holes. Six are collections of this benchmark with some documents taken out, and four are small ones written for it. Raven has to name at least 70% of the 31 missing topics, and say for each one what shows it, or that it is a hunch. The words that count as naming a topic are in the file.
 
 ## Planted errors
@@ -239,6 +241,31 @@ uv run python -m benchmark links
 This follows a citation for every part of every answer, and looks in the original whether it opens the right place: the page of the PDF, within ten seconds of the moment in the video, or in view of the sentence on the page. It searches a page as browsers do, but isn't one. It takes the right passage as found, so it says nothing about the search, and needs no models. At least 98% have to be right.
 
 Two numbers in `app/places.py` were chosen with these same questions: how much the words of a question count, and how much a long sentence is held back. So this score is a little kinder than one on new documents would be.
+
+## Tuning
+
+`raven tune` finds its way with questions that a model wrote. This trial then asks the benchmark's own questions, which it never saw, with the usual search and with the best way that it found:
+
+```
+uv run python -m benchmark.tuning trial trial.json --count 60
+```
+
+On December 24, 2026, with Qwen3.5 4B writing the questions:
+
+| Collection | Questions | Right passage first, usual | with the best way | Mean, usual | with the best way | Taken by Raven |
+|---|---|---|---|---|---|---|
+| `backups` | 23 | 16 | 18 | 0.786 | 0.851 | no |
+| `household` | 25 | 16 | 19 | 0.810 | 0.880 | no |
+| `music-library` | 23 | 17 | 17 | 0.835 | 0.830 | no |
+| `overclocking` | 40 | 31 | 31 | 0.856 | 0.845 | no |
+| `papers` | 22 | 15 | 15 | 0.788 | 0.777 | no |
+| `radio` | 20 | 15 | 15 | 0.875 | 0.867 | no |
+| `science-kit` | 16 | 12 | 11 | 0.844 | 0.812 | yes |
+| `synths` | 27 | 25 | 24 | 0.957 | 0.938 | no |
+| `videos` | 22 | 20 | 19 | 0.938 | 0.920 | no |
+| **Together** | **218** | **167** | **169** | **0.856** | **0.860** | |
+
+`workshop` was too small for it. So tuning didn't help: two questions more of 218 are luck, and the one way that Raven took was one question worse. Two of the 60 questions about `science-kit` asked for a line of its table of contents, which no longer happens. The usual search was itself chosen on this benchmark, so there is little left to gain here, and a collection unlike these may still gain. Nobody has shown that yet.
 
 ## Numbers that the model forgot
 
