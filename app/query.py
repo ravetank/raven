@@ -20,6 +20,7 @@ from app.errors import RavenError
 from app.model_server import AnswerStream, FixedAnswer, complete
 from app.retriever import HybridRetriever
 from app.sources import as_text, number_sources
+from app.store import Passage
 
 
 NOTHING_FOUND = "No relevant documentation found for that query."
@@ -115,6 +116,10 @@ class QueryEngine:
         self.retriever = HybridRetriever(collection_name=collection_name)
         self.collection_name = collection_name
 
+    def read(self, passages: list[Passage]) -> list[Excerpt]:
+        """What the model gets to read of what was found: the passages, and the text around them."""
+        return excerpts(passages, self.retriever.around(passages, REACH), CONTEXT_MAX_TOKENS)
+
     def _prepare(
         self,
         question: str,
@@ -135,7 +140,7 @@ class QueryEngine:
             return [], []
 
         full_system = f"{SYSTEM_PROMPT}\n\n{system}" if system else SYSTEM_PROMPT
-        read = excerpts(passages, self.retriever.around(passages, REACH), CONTEXT_MAX_TOKENS)
+        read = self.read(passages)
         numbers, sources = number_sources(read)
         user_msg = _build_user_message(question, _format_context(read, numbers, sources))
         return sources, _build_messages(full_system, history, user_msg)

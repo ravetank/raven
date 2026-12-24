@@ -180,18 +180,20 @@ def judge(question: Question, reply: str) -> str:
 def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dict[str, dict], list[float]]:
     """Ask every question. Returns what each one earned, and how long every search took in ms."""
     from app.query import QueryEngine
-    from app.retriever import HybridRetriever
 
     results: dict[str, dict] = {}
     times: list[float] = []
-    together = HybridRetriever(TOGETHER)
+    together = QueryEngine(TOGETHER)
     engines = {name: QueryEngine(f"benchmark_{name}") for name in dict.fromkeys(q.collection for q in questions)}
 
-    def search(retriever, question: Question) -> list[int | None]:
+    def search(engine, question: Question) -> tuple[list[int | None], list[bool]]:
+        """The places of the proof among the passages found, and whether each part is in what the model reads."""
         began = time.perf_counter()
-        passages = retriever.retrieve(question.ask, rerank=rerank)
+        passages = engine.retriever.retrieve(question.ask, rerank=rerank)
+        excerpts = engine.read(passages)
         times.append((time.perf_counter() - began) * 1000)
-        return ranks(question, passages)
+        held = {item for e in excerpts for item in proves(e.best.source, e.best.file, e.text, question)}
+        return ranks(question, passages), [item in held for item in range(len(question.proof))]
 
     def doubts(question: Question, retriever) -> list[str]:
         """
@@ -209,7 +211,8 @@ def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dic
     times.clear()
     for count, q in enumerate(questions, 1):
         engine = engines[q.collection]
-        result = {"mark": q.mark, "picked": search(engine.retriever, q), "together": search(together, q)}
+        (picked, read_picked), (all_, read_all) = search(engine, q), search(together, q)
+        result = {"mark": q.mark, "picked": picked, "together": all_, "read": {"picked": read_picked, "together": read_all}}
         if q.answerable and not in_top(result["picked"], 10) and (seen := doubts(q, engine.retriever)):
             result["doubts"] = seen
         if answers:

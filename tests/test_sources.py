@@ -34,7 +34,8 @@ def test_one_document_is_one_source_with_one_number(raven):
     assert sorted((s["title"], s["passages"]) for s in reply["sources"]) == [("long title", 5), ("other title", 1)]
     assert [s["number"] for s in reply["sources"]] == [1, 2]
     for source in reply["sources"]:  # the model sees the same numbers
-        assert raven.model.last_text.count(f"[Source {source['number']}: {source['title']}]") == source["passages"]
+        assert raven.model.last_text.count(f"[Source {source['number']}: {source['title']}]") == 1
+    assert "the dial goes to 0\\n\\n# Part 1" in raven.model.last_text  # passages that follow each other are one text
 
 
 def test_awkward_titles_and_links_are_harmless(odd):

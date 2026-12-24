@@ -596,8 +596,9 @@ RERANKER_MAX_LENGTH = 512
 DENSE_TOP_K         = 20   # candidates found by meaning
 SPARSE_TOP_K        = 20   # candidates found by keyword
 RERANK_TOP_N        = 10   # final chunks after reranking
-CHUNK_SIZE          = 1000 # tokens
-CHUNK_OVERLAP       = 150  # tokens
+CHUNK_SIZE          = 400  # tokens in a passage
+CHUNK_OVERLAP       = 60   # tokens it has in common with the one before
+CONTEXT_MAX_TOKENS  = 8000 # what the model gets to read
 
 # Generation (TabbyAPI)
 TABBY_BASE_URL      = "http://172.23.64.1:5000/v1"

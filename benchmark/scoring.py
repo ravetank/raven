@@ -25,6 +25,14 @@ def in_top(ranks: list[int | None], depth: int) -> bool:
     return bool(ranks) and all(rank is not None and rank <= depth for rank in ranks)
 
 
+def in_reading(result: dict, search: str) -> bool:
+    """
+    Whether every part of the proof is in what the model gets to read. Before
+    Raven read around the passages it found, that was the first 10.
+    """
+    return all(result["read"][search]) if "read" in result else in_top(result[search], DEPTHS[0])
+
+
 def _points(run: dict, questions: Iterable[Question], earned: Callable[[Question, dict], bool]) -> list[float]:
     return [100.0 * earned(q, run["results"][q.id]) for q in questions if q.id in run["results"]]
 
@@ -43,6 +51,7 @@ def measures(questions: list[Question]) -> dict[str, tuple[list[Question], Calla
     cannot = [q for q in questions if not q.answerable]
     found: dict = {}
     for search, words in SEARCHES.items():
+        found[f"what the model reads, {words}"] = (can, lambda q, r, search=search: in_reading(r, search), True)
         for depth in DEPTHS:
             found[f"top {depth}, {words}"] = (
                 can, lambda q, r, search=search, depth=depth: in_top(r[search], depth), True)
