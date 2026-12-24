@@ -402,6 +402,20 @@ def test_what_contradicts_a_claim_never_stands_beside_it(claims, monkeypatch):
         ["It hums.", "Some noise is there."], ["It is silent."]]
 
 
+def test_every_claim_is_shown_once_whatever_the_model_says(claims, monkeypatch):
+    chance = random.Random(5)
+    for _ in range(300):
+        pages = {f"https://s{n}.example{n}.com/": claims.Text("", "", " ".join(f"w{n}x{k}" for k in range(20))) for n in range(chance.randint(1, 6))}
+        made = [claims.Claim(chance.choice(list(pages)), chance.choice(["tern 3", "tern 2", "bed"]), chance.choice(["", "v1", "v2"]), f"q{n}",
+                             chance.choice(["1 V", "2 V", "yes"]), f"words {n}") for n in range(chance.randint(0, 14))]
+        monkeypatch.setattr(claims.model, "ask", lambda *_: {"pairs": [
+            {"pair": n, "question": "", "verdict": chance.choice(["same", "opposite", "other"])} for n in range(8) if chance.random() < 0.8]})
+        found = claims.compare(made, pages, lambda texts: [[1.0, chance.random()] for _ in texts], None)
+        assert sorted(id(claim) for each in found for answer in each.answers for claim in answer) == sorted(map(id, made))
+        states = [("disputed", "agreed", "single source").index(each.state) for each in found]
+        assert states == sorted(states)
+
+
 def test_two_numbers_that_the_model_puts_together_are_still_a_dispute(claims, monkeypatch):
     pages = texts(claims, one_example_com="Use 1.35 V.", two_example_net="I give it 1.45 V.")
     made = [claims.Claim(url, "memory", "", "safe voltage", page.text[-7:-1], page.text) for url, page in pages.items()]
