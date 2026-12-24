@@ -5,28 +5,6 @@
 # Refresh the ids with: uv run python tools/scan_packages.py --refresh
 
 [[accepted]]
-package = "chromadb"
-until = "feat/storage"
-reason = "All four issues are in Chroma's own network server. Raven opens the database files directly and never starts that server."
-ids = [
-    "CVE-2026-45829",
-    "CVE-2026-45830",
-    "CVE-2026-45831",
-    "CVE-2026-45833",
-]
-
-[[accepted]]
-package = "orjson"
-until = "a fixed release"
-reason = "No fixed release exists. Only Chroma's network client and server use it, and Raven uses neither."
-ids = [
-    "CVE-2026-111182",
-    "CVE-2026-111186",
-    "CVE-2026-111189",
-    "CVE-2026-120506",
-]
-
-[[accepted]]
 package = "pillow"
 until = "a fixed release"
 reason = "No fixed release exists. Only a division in Pillow's ImageMath is affected, and Raven doesn't use ImageMath."
