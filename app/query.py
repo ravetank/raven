@@ -112,8 +112,8 @@ class CitedStream:
     `.citations` and `.finish_reason`. Call close() to stop the model early.
     """
 
-    def __init__(self, answer: AnswerStream | None, read: list[Excerpt], linked: bool) -> None:
-        self._answer, self._read, self._citer = answer, read, Citer(read, linked)
+    def __init__(self, answer: AnswerStream | None, citer: Citer) -> None:
+        self._answer, self._citer = answer, citer
         self._pieces = self._follow()
 
     def _follow(self) -> Iterator[str]:
@@ -135,7 +135,7 @@ class CitedStream:
 
     @property
     def sources(self) -> list[dict]:
-        return with_citations(as_data(self._read), self.citations)
+        return with_citations(as_data(self._citer.read), self.citations)
 
     @property
     def finish_reason(self) -> str | None:
@@ -214,11 +214,11 @@ class QueryEngine:
         linked:  make the numbers in the answer links to the places they stand for
         """
         read, messages = self._prepare(question, rerank, top_n, history, system)
+        citer = Citer(read, linked, question)
         if stream:
-            return CitedStream(AnswerStream(messages, options) if messages else None, read, linked)
+            return CitedStream(AnswerStream(messages, options) if messages else None, citer)
         if not messages:
             return NOTHING_FOUND
-        citer = Citer(read, linked)
         return citer.add(complete(messages, options).text) + citer.rest()
 
     def query_with_sources(
@@ -239,7 +239,7 @@ class QueryEngine:
         if not messages:
             return {"answer": NOTHING_FOUND, "sources": [], "citations": [], "finish_reason": "stop", "usage": {}}
 
-        answer, citer = complete(messages, options), Citer(read, linked)
+        answer, citer = complete(messages, options), Citer(read, linked, question)
         return {
             "answer": citer.add(answer.text) + citer.rest(),
             "sources": with_citations(as_data(read), citer.citations),

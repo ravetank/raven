@@ -5,6 +5,7 @@ Raven's benchmark.
     uv run python -m benchmark check              see whether the questions are in order
     uv run python -m benchmark run                ask every question and score the search
     uv run python -m benchmark run --answers      also score the answers, which needs the model server
+    uv run python -m benchmark links              see whether citations open the right place
     uv run python -m benchmark compare A B        two saved scores side by side
     uv run python -m benchmark baseline           make the last score the one to beat
     uv run python -m benchmark gate               may this version be released?
@@ -93,6 +94,20 @@ def ask(args) -> int:
     return 0
 
 
+def follow(args) -> int:
+    questions = [q for q in read_all(OWN_QUESTIONS) if q.answerable and q.use != "your own collections"]
+    run.set_up([])  # before Raven is loaded
+    from benchmark import links
+
+    followed = list(links.follow(questions))
+    wrong = [f for f in followed if f.wrong]
+    for f in wrong:
+        print(f"{f.question:<14} {f.wrong}\n{'':<14} {f.link}")
+    right = 100 * (1 - len(wrong) / len(followed))
+    print(f"{len(followed) - len(wrong)} of {len(followed)} citations open the right place ({right:.1f}%)")
+    return 0 if right >= links.WANTED else 1
+
+
 def compare(args) -> int:
     before, after = (run.load(Path(p)) for p in (args.before, args.after))
     if not before or not after:
@@ -171,6 +186,7 @@ def main(arguments: list[str] | None = None) -> int:
     p.add_argument("--rehearse", action="store_true", help="use a small embedder, for a PC without Ollama")
     p.add_argument("--embedder", default="", metavar="NAME", help="try an embedder from Hugging Face, inside this program")
     p.add_argument("--no-rerank", action="store_true", help="leave out the reranker")
+    command("links", follow, "follow a citation for every answer and see whether it opens the right place")
     p = command("compare", compare, "two saved scores side by side")
     p.add_argument("before")
     p.add_argument("after")

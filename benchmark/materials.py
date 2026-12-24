@@ -15,11 +15,12 @@ import tarfile
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
+from urllib.parse import quote
 
 import httpx
 from bs4 import BeautifulSoup
 
-from app.collecting import page_text, page_title, read_text, save_document
+from app.collecting import page_anchors, page_text, page_title, read_text, save_document
 from benchmark.question_set import HERE
 from config.settings import BASE_DIR
 
@@ -112,8 +113,11 @@ def wanted_files(package: dict, data: bytes) -> Iterator[tuple[str, bytes]]:
 def _read_page(original: Path, name: str, out: Path) -> None:
     """A page, as Raven's website collector reads it."""
     soup = BeautifulSoup(original.read_bytes(), "html.parser")
-    title = page_title(soup, original.stem)
-    save_document(out / f"{name}.md", f"# {title}\n\n{page_text(soup)}", title=title, source_type="website")
+    title, anchors = page_title(soup, original.stem), page_anchors(soup)
+    save_document(
+        out / f"{name}.md", f"# {title}\n\n{page_text(soup)}", title=title, source_type="website",
+        url=f"https://{out.name}.example/{quote(name)}", anchors=anchors or None,
+    )
 
 
 def _read_pdf(original: Path, name: str, out: Path) -> None:
@@ -133,10 +137,12 @@ def _read_captions(original: Path, name: str, out: Path) -> None:
 
     notes = {video["file"]: video for video in json.loads((original.parent / "videos.json").read_text("utf-8"))}
     video = notes[original.name]
-    text = _paragraphs(_spoken_lines(original.read_text("utf-8")))
+    spoken = _spoken_lines(original.read_text("utf-8"))
+    text, url = _paragraphs(spoken), f"https://www.youtube.com/watch?v={quote(original.stem)}"
+    (out / f"{name}.captions.json").write_text(json.dumps({"url": url, "lines": spoken}), encoding="utf-8")
     save_document(
         out / f"{name}.md", f"# {video['title']}\n\n{text}", title=video["title"],
-        source_type="youtube_transcript", date=video["date"],
+        source_type="youtube_transcript", date=video["date"], url=url,
     )
 
 

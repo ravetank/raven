@@ -229,3 +229,91 @@ def test_the_original_is_kept_beside_the_text(tmp_path):
     assert kept.read_bytes() == b"one" and not list(tmp_path.glob("*.part"))
     (tmp_path / "in.PDF").unlink()
     assert kept.read_bytes() == b"one"
+
+
+# ── sentences as they stand in a document ──────────────────────────────────────
+
+@pytest.mark.parametrize("text, found", [
+    ("It runs on 12 V. Mr. Hall, e.g. in v. 3.2, disagrees.", ["It runs on 12 V.", "Mr. Hall, e.g. in v. 3.2, disagrees."]),
+    ("- One thing\n  goes on here\n- Another", ["One thing\n  goes on here", "Another"]),
+    ("See [the page](https://a.test/x.html \"A. B. C.\") now. Then stop.",
+     ["See [the page](https://a.test/x.html \"A. B. C.\") now.", "Then stop."]),
+    ("Run it:\n\n```\n# not a heading\nborg list. Then\n```\nDone", ["Run it:", "# not a heading", "borg list. Then", "Done"]),
+    ("Name\n:   What it means", ["Name", "What it means"]),
+    ("| A | B |\n|---|---|\n| 1 | 2 |", ["| A | B |", "| 1 | 2 |"]),
+    ("保险丝是六安培。灯是绿色的。", ["保险丝是六安培。", "灯是绿色的。"]),
+])
+def test_sentences(text, found):
+    parts = places.sentences(text)
+    assert [part.text for part in parts] == found
+    assert all(text[part.start:].startswith(part.text) for part in parts)
+
+
+def test_a_piece_from_the_middle_of_a_code_block_stays_code():
+    from app.splitting import split
+
+    text = "Run this:\n\n```\n" + "\n".join(f"step --number {n} *all*" for n in range(60)) + "\n```\n\nThat is it."
+    pieces = list(split(text, 100, 10))
+    assert [piece.in_code for piece in pieces] == [False] + [True] * (len(pieces) - 1)
+    held = passage(pieces[2].text, url="https://site.test/a", in_code=True)
+    quote = places.best_quote("step number 22", [held])
+    assert places.link(held, quote.start, quote.text).endswith("#:~:text=step%20%2D%2Dnumber%2022%20%2Aall%2A")
+
+
+def test_a_long_sentence_is_quoted_in_part():
+    text = " ".join(f"word{n}" for n in range(100)) + " with the fuse of 6.3 A at the end."
+    quote = places.best_quote("The fuse is 6.3 A", [passage(text)])
+    assert "6.3 A" in quote.text and len(quote.text.split()) <= places.LONG // 2
+
+
+def test_the_question_helps_where_the_answer_is_short():
+    lines = "Pin one is the shield. Pin two is hot. Pin one to pin one beeps."
+    assert places.best_quote("Pin one.", [passage(lines)], question="Which pin is the shield?").text == "Pin one is the shield."
+
+
+# ── the benchmark's own check ──────────────────────────────────────────────────
+
+def test_a_page_is_searched_as_a_browser_does():
+    from bs4 import BeautifulSoup
+
+    from benchmark.links import Page
+
+    page = Page(BeautifulSoup("""<title>Fuse</title><h2 id="f">Fuses</h2><p>The <b>main</b> fuse<br>is 6.3 A.</p>
+      <!-- hidden --><script>var hidden</script><pre>one two\nthree</pre><p>The end</p>""", "html.parser"))
+    assert page.between("the main fuse") and page.between("The main", "6.3 A.") == "the main fuse\nis 6.3 a."
+    for nowhere in ("fuse is", "ain fuse", "hidden", "two three"):
+        assert page.between(nowhere) == ""
+    assert not page.between("The end", "The main"), "the end has to come after the beginning"
+    assert page.blocks[page.anchors["f"]] == "fuses"
+
+
+def test_citations_open_the_right_place_in_the_benchmarks_own_documents(raven, tmp_path, monkeypatch):
+    from benchmark import links, materials
+    from benchmark.question_set import read_all
+
+    monkeypatch.setattr(materials, "READ", tmp_path)
+    monkeypatch.setattr(raven.settings, "RAW_DIR", tmp_path)
+    raven.load()
+    own = [folder.name for folder in materials.WRITTEN.iterdir()]
+    for name in own:
+        materials.read_folder(materials.WRITTEN / name, name)
+    followed = list(links.follow([q for q in read_all() if q.answerable and q.collection in own]))
+    wrong = [(f.question, f.wrong) for f in followed if f.wrong]
+    assert len(followed) > 100 and len(wrong) <= 1, wrong
+
+
+@pytest.mark.parametrize("link, wrong", [
+    ("https://a.test/x#:~:text=It%20runs%20on%2012%20V.", ""),
+    ("https://a.test/x#:~:text=Not%20there", "a browser can't find"),
+    ("https://a.test/x#gone:~:text=It%20runs", "the page has no #gone"),
+    ("https://a.test/x", "it doesn't go to a sentence"),
+    ("https://a.test/x#:~:text=far%20away", "letters away"),
+])
+def test_a_wrong_link_is_noticed(tmp_path, monkeypatch, link, wrong):
+    from benchmark import links, materials
+
+    (tmp_path / "notes").mkdir()
+    (tmp_path / "notes" / "x.md").write_text(f"far away\n\n{'other words ' * 200}\n\nIt runs on 12 V.")
+    monkeypatch.setattr(materials, "ORIGINALS", tmp_path)
+    fault = links._fault(link, passage("", "x.md"), "It runs on 12 V")
+    assert wrong in fault and bool(fault) is bool(wrong)

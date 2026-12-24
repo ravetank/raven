@@ -116,10 +116,21 @@ uv run python -m benchmark.pages read pages --reader raven-built-in
 uv run python -m benchmark.pages score pages
 ```
 
+## Checking the citations
+
+```
+uv run python -m benchmark links
+```
+
+This follows a citation for every part of every answer, and looks in the original whether it opens the right place: the page of the PDF, within ten seconds of the moment in the video, or in view of the sentence on the page. It searches a page as browsers do, but isn't one. It takes the right passage as found, so it says nothing about the search, and needs no models. At least 98% have to be right.
+
+Two numbers in `app/places.py` were chosen with these same questions: how much the words of a question count, and how much a long sentence is held back. So this score is a little kinder than one on new documents would be.
+
 ## The check before a release
 
 `gate` says whether a version may be released, and GitHub runs it on every branch named `release/...` and on every tag. It says no when:
 
+- fewer than 98% of the citations open the right place
 - there is no real score for exactly this code and these settings
 - a question is new, changed or not checked by a person
 - any score is more than one point worse than the baseline and `reasons.toml` holds no reason of at least 20 letters for it

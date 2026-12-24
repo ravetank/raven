@@ -37,9 +37,9 @@ class Citer:
     takes out numbers that stand for nothing.
     """
 
-    def __init__(self, read: list[Excerpt], linked: bool) -> None:
+    def __init__(self, read: list[Excerpt], linked: bool, question: str = "") -> None:
         self.citations: list[Citation] = []
-        self._read, self._linked = read, linked
+        self.read, self._linked, self._question = read, linked, question
         self._held = ""     # what can't be shown yet, because a mark may have begun
         self._said = ""     # the answer so far, without marks
         self._cited_to = 0  # where in it the last mark stood
@@ -70,7 +70,7 @@ class Citer:
                 self._said += mark[0]
                 continue
             numbers = [int(number) for number in re.findall(r"\d+", mark[1] or mark[2])]
-            shown.append("".join(self._cite(n) for n in numbers if 1 <= n <= len(self._read)))
+            shown.append("".join(self._cite(n) for n in numbers if 1 <= n <= len(self.read)))
         self._said += text[done:]
         return "".join([*shown, text[done:]])
 
@@ -85,7 +85,7 @@ class Citer:
         if new := self._said[self._cited_to:].strip():
             self._nearest = _last_sentence(new)
         self._cited_to = len(self._said)
-        found = places.best_quote(sentence, self._read[number - 1].passages, self._nearest)
+        found = places.best_quote(sentence, self.read[number - 1].passages, self._nearest, self._question)
         url = places.link(found.passage, found.start, found.text)
         place = places.in_words(found.passage, found.start)
         self.citations.append(Citation(number, sentence, found.text, url, place, round(found.fit, 3)))

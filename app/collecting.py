@@ -7,10 +7,12 @@ document with its details, and reading lists that people wrote or exported.
 import json
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 from bs4 import BeautifulSoup, Tag
 from markdownify import markdownify
 
+PERMALINK = re.compile(r"[\s¶§#🔗⚓\ue000-\uf8ff\ufe0f\u200b]*")  # among them signs from icon fonts
 NOT_CONTENT = ["nav", "header", "footer", "aside", "script", "style"]
 
 
@@ -31,8 +33,22 @@ def find_content(soup: BeautifulSoup) -> list[Tag]:
     return [part] if part else []
 
 
+def drop_permalinks(soup: BeautifulSoup) -> None:
+    """
+    Take out the little signs behind headings that link to the heading itself,
+    and give a heading without an anchor the one that its sign links to.
+    """
+    for link in soup.find_all("a", href=re.compile("^#")):
+        if PERMALINK.fullmatch(link.get_text()) and not link.find("img"):
+            heading = link.find_parent(re.compile("^h[1-6]$"))
+            if heading and not heading.get("id"):
+                heading["id"] = link.get("id") or unquote(link["href"][1:])
+            link.extract()
+
+
 def page_title(soup: BeautifulSoup, fallback: str) -> str:
     """The heading of the content, or else of the page."""
+    drop_permalinks(soup)
     for part in [*find_content(soup), soup]:
         if (heading := part.find("h1")) and heading.get_text(strip=True):
             return heading.get_text(" ", strip=True)
@@ -42,6 +58,7 @@ def page_title(soup: BeautifulSoup, fallback: str) -> str:
 
 def page_text(soup: BeautifulSoup) -> str:
     """The text of a page as Markdown, without menus and scripts. This empties the soup of those."""
+    drop_permalinks(soup)
     parts = find_content(soup)
     for part in parts:
         for tag in part.find_all(NOT_CONTENT):
@@ -52,6 +69,7 @@ def page_text(soup: BeautifulSoup) -> str:
 
 def page_anchors(soup: BeautifulSoup) -> dict[str, str]:
     """The headings of a page that a link can go to, each with its anchor. Call this before page_text."""
+    drop_permalinks(soup)
     anchors: dict[str, str] = {}
     for part in find_content(soup):
         for heading in part.find_all(re.compile("^h[1-6]$")):

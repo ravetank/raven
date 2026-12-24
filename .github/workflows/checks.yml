@@ -98,5 +98,7 @@ jobs:
         run: uv run --no-sync python -m benchmark prepare
       - name: Check every question against them
         run: uv run --no-sync python -m benchmark check
+      - name: Follow a citation for every answer
+        run: uv run --no-sync python -m benchmark links
       - name: Compare the scores with the last release
         run: uv run --no-sync python -m benchmark gate

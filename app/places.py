@@ -15,11 +15,21 @@ from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from app import access
+from app.splitting import ends_in_code
 from app.store import Passage
 from config import settings
 
 WORD = re.compile(r"\w+(?:[.,:/'’]\w+)*")
-SENTENCE = re.compile(r"[^\n]*?(?:[.!?…](?=\s)|[。！？]|(?=\n)|$)")
+LINK_ADDRESS = re.compile(r"""\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+["'][^"']*["'])?\)""")
+LINK = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)" + LINK_ADDRESS.pattern)
+FENCE = re.compile(r"\s*(?:```|~~~)")
+HEADING = re.compile(r"\s*#{1,6}\s")
+ROW = re.compile(r"\s*\|")
+NOTHING = re.compile(r"[\s|:=*_-]*$|\s*--- Page \d+ ---\s*$")           # empty, a line across, or the rule under a table's head
+MARK = re.compile(r"(?:\s*(?:>|[-*+]\s|\d{1,3}[.)]\s|:\s))+\s*")      # a quote, an item of a list or a definition
+QUOTED = re.compile(r"\s*(?:>\s*)*")
+END = re.compile(r"""(?P<word>\S*?)[.!?…]+["'”’)\]*_`]*(?=\s)|[。！？]""")
+SHORT = frozenset("e.g i.e cf vs etc no nr fig sec ch vol dr mr mrs ms prof st inc ltd approx ca resp al".split())
 # Words that say nothing about the subject. A word like it in another language stands in many places,
 # and counts for little by that alone.
 COMMON = frozenset("the and for are was were has have had with that this these those from not but you your can will its "
@@ -74,11 +84,81 @@ class Captions:
 
 def _plain(text: str) -> str:
     """Markdown as it looks on a page."""
-    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
-    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
-    text = re.sub(r"^\s*(?:#{1,6}\s+|[-*+]\s+|\d{1,3}[.)]\s+|>\s?)+", "", text)
-    text = re.sub(r"\\([\\`*_{}\[\]()#+\-.!|<>])", r"\1", text)
-    return " ".join(re.sub(r"\*\*|__|`|(?<!\w)[*_]|[*_](?!\w)", "", text).split())
+    kept: list[str] = []
+
+    def keep(match: re.Match) -> str:
+        kept.append(match[2] if match[1] else match[3])
+        return f"\ue000{len(kept) - 1}\ue001"
+
+    text = MARK.sub("", text, count=1) if MARK.match(text) else re.sub(r"^\s*#{1,6}\s+", "", text)
+    text = re.sub(r"(`+)(.+?)\1|\\([\\`*_{}\[\]()#+\-.!|<>~=])", keep, text, flags=re.DOTALL)  # what isn't Markdown
+    text = re.sub(r"\n\s*>+", "\n", text)
+    text = re.sub(r"!\[[^\]]*" + LINK_ADDRESS.pattern, "", text)
+    text = LINK_ADDRESS.sub("", LINK.sub(r"\1", text))
+    text = re.sub(r"<(https?://[^\s>]+)>", r"\1", text)
+    text = re.sub(r"\*\*|__|`|(?<!\w)[*_]|[*_](?!\w)", "", text)
+    text = re.sub("\ue000(\\d+)\ue001", lambda match: kept[int(match[1])], text)
+    return " ".join(text.split())
+
+
+@dataclass
+class Sentence:
+    start: int  # its place in the text
+    text: str
+    kind: str   # "words", "row" of a table, "code" or "heading"
+
+
+def sentences(text: str, code: bool = False) -> list[Sentence]:
+    """
+    The sentences, table rows, lines of code and headings of a text, as they
+    stand there. `code` says that it begins in the middle of a block of code.
+    """
+    found: list[Sentence] = []
+    paragraph: tuple[int, int] | None = None
+
+    def finish() -> None:
+        nonlocal paragraph
+        if paragraph:
+            found.extend(_split(text, *paragraph))
+        paragraph = None
+
+    place = 0
+    for line in text.splitlines(keepends=True):
+        begin, place = place, place + len(line)
+        end = begin + len(line.rstrip())
+        mark = (QUOTED if code else MARK).match(line)
+        begin += mark.end() if mark else len(line) - len(line.lstrip())
+        rest = text[begin:end]
+        kind = "code" if code and not FENCE.match(rest) else "heading" if HEADING.match(rest) else "row" if ROW.match(rest) else ""
+        if (mark and not code) or kind or not rest or FENCE.match(rest) or NOTHING.match(rest):
+            finish()
+        if FENCE.match(rest):
+            code = not code
+        elif not rest or (NOTHING.match(rest) and not code):
+            continue
+        elif kind:
+            found.append(Sentence(begin, rest, kind))
+        else:
+            paragraph = (paragraph[0] if paragraph else begin, end)
+    finish()
+    return found
+
+
+def _split(text: str, start: int, end: int) -> Iterator[Sentence]:
+    """The sentences of one paragraph."""
+    # A full stop in the address behind a link ends nothing
+    seen = LINK_ADDRESS.sub(lambda match: "]" + "_" * (len(match[0]) - 1), text[start:end])
+    begin = 0
+    for match in END.finditer(seen):
+        after = seen[match.end():].lstrip()[:1]
+        word = (match["word"] or "").strip("(\"'“*_").lower()
+        initial = len(word) == 1 and word.isalpha() and not re.search(r"\d\s*$", seen[:match.start()])  # but "12 V." can end
+        if after.islower() or word in SHORT or initial:
+            continue
+        yield Sentence(start + begin, text[start + begin:start + match.end()], "words")
+        begin = match.end() + len(seen[match.end():]) - len(seen[match.end():].lstrip())
+    if begin < len(seen):
+        yield Sentence(start + begin, text[start + begin:end], "words")
 
 
 @dataclass
@@ -89,27 +169,31 @@ class Quote:
     fit: float  # how much of the sentence it covers, from 0 to 1
 
 
-def best_quote(sentence: str, passages: list[Passage], nearest: str = "") -> Quote:
+def best_quote(sentence: str, passages: list[Passage], nearest: str = "", question: str = "") -> Quote:
     """
     The sentence or table row in these passages that a sentence of an answer
     goes back to: the one that shares the most telling words and numbers.
     Words in `nearest`, the part right in front of the citation, count double.
+    Words of the question count a little, because "Pin one [1]" leaves out what
+    it is about.
     """
     parts = [(passage, start, text) for passage in passages for start, text in _parts(passage)]
     words = [_telling(text) for _, _, text in parts]
     seen = Counter(word for found in words for word in found)
-    asked = _telling(sentence)
-    # A word that stands in few places says more, and so does a number
-    close = _telling(nearest)
-    worth = {
-        word: math.log(1 + len(parts) / seen[word]) * (2 if word[0].isdigit() else 1) * (2 if word in close else 1)
-        for word in asked if seen[word]
-    }
-    total = sum(worth.values()) + sum(1 for word in asked if not seen[word])
+    said, close = _telling(sentence), _telling(nearest)
+    asked = said | _telling(question)
+
+    def worth_of(word: str) -> float:
+        # A word that stands in few places says more, and so does a number
+        rare = math.log(1 + len(parts) / seen[word]) * (2 if word[0].isdigit() else 1)
+        return rare * (2 if word in close else 1 if word in said else 0.3)
+
+    worth = {word: worth_of(word) for word in asked if seen[word]}
+    total = sum(worth.values()) + sum(1 for word in said if not seen[word])
     best, most = 0, 0.0
     for number, found in enumerate(words):
         shared = sum(worth.get(word, 0) for word in found & asked)
-        shared /= 1 + 0.02 * len(found)  # of two that say the same, the shorter one
+        shared /= 1 + 0.04 * len(found)  # of two that say the same, the shorter one
         if shared > most:
             best, most = number, shared
     if not most or most / total < UNSURE:
@@ -128,13 +212,26 @@ def _parts(passage: Passage) -> Iterator[tuple[int, str]]:
             for end in ends[number:number + 3]:
                 yield start, text[start:end]
         return
-    for match in SENTENCE.finditer(text):
-        words = list(WORD.finditer(match[0]))
-        if 0 < len(words) <= LONG:
-            yield match.start(), match[0]
-        for first in range(0, len(words) if len(words) > LONG else 0, LONG // 4):
-            stretch = words[first:first + LONG // 2]
-            yield match.start() + stretch[0].start(), match[0][stretch[0].start():stretch[-1].end()]
+    every = sentences(text, bool(passage.details.get("in_code")))
+    # A heading often repeats the question. What answers it stands below
+    for sentence in [s for s in every if s.kind != "heading"] or every:
+        if not _plain(sentence.text):
+            continue  # only a picture
+        if sentence.kind == "code" or len(sentence.text.split()) <= LONG:
+            yield sentence.start, sentence.text
+        elif sentence.kind == "row":
+            for cell in re.finditer(r"(?:\\.|[^|\\])+", sentence.text):
+                yield from _stretches(sentence.start + cell.start(), cell[0])
+        else:
+            yield from _stretches(sentence.start, sentence.text)
+
+
+def _stretches(start: int, text: str) -> Iterator[tuple[int, str]]:
+    """A long sentence in overlapping pieces, none of which begins or ends inside the address of a link."""
+    words = list(re.finditer(r"\S+", LINK_ADDRESS.sub(lambda match: "]" + "_" * (len(match[0]) - 1), text)))
+    for first in range(0, max(1, len(words) - LONG // 4), LONG // 4) if words else ():
+        stretch = words[first:first + LONG // 2]
+        yield start + stretch[0].start(), text[stretch[0].start():stretch[-1].end()]
 
 
 def _telling(text: str) -> set[str]:
@@ -201,13 +298,14 @@ def link(passage: Passage, start: int = 0, text: str = "") -> str:
     if url and page and urlsplit(url).path.lower().endswith(".pdf"):
         return f"{url.partition('#')[0]}#page={page}"
     if url:
-        return _at_words(url, str(passage.details.get("anchor") or ""), text)
+        in_code = ends_in_code(passage.text[:start]) != bool(passage.details.get("in_code"))
+        return _at_words(url, str(passage.details.get("anchor") or ""), _on_page(text, in_code))
     path = f"/documents/{passage.source}/{passage.file}"
     allowed = access.pass_for(path)
     here = f"{_raven()}{quote(path)}" + (f"?pass={allowed}" if allowed else "")
     if passage.details.get("original"):
         return f"{here}#page={page}" if page else here
-    return _at_words(here, "", text)
+    return _at_words(here, "", [line.split() for line in text.splitlines() if line.strip()])  # it opens as it is
 
 
 def _raven() -> str:
@@ -223,22 +321,30 @@ def _at_second(url: str, seconds: int) -> str:
     return urlunsplit(place._replace(query=urlencode([*asked, ("t", f"{seconds}s")]), fragment=""))
 
 
-def _at_words(url: str, anchor: str, text: str) -> str:
+def _on_page(text: str, code: bool) -> list[list[str]]:
+    """The words of a quote as a web page shows them. A browser can't find words with a line's end in between."""
+    if code:
+        lines = text.splitlines()
+    elif ROW.match(text):
+        lines = [_plain(cell) for cell in re.split(r"(?<!\\)\|", text)]
+    else:
+        lines = [_plain(line) for line in re.split(r"(?:  |\\)\n", text)]
+    return [line.split() for line in lines if line.strip()]
+
+
+def _at_words(url: str, anchor: str, lines: list[list[str]]) -> str:
     """
     A link to a sentence on a page. Browsers scroll to it and mark it. One that
     can't find it goes to the heading, or to the top.
     """
     page, _, given = url.partition("#")
     anchor = quote(anchor, safe="") or given.partition(":~:")[0]
-    cells = [cell for cell in (_plain(cell) for cell in text.strip().strip("|").split("|")) if cell]
-    words = " ".join(cells).split()
-    if not words:
+    if not lines:
         return f"{page}#{anchor}" if anchor else page
-    if len(cells) > 1:  # a row of a table: from its first cell to its last
-        first, last = cells[0].split()[:6], cells[-1].split()[-6:]
-    elif len(words) > 12:
-        first, last = words[:5], words[-5:]
-    else:
-        first, last = words, []
-    wanted = ",".join(quote(" ".join(part), safe="").replace("-", "%2D") for part in (first, last) if part)
+    if len(lines) > 2 and len(lines[-1]) < 3 and len(lines[-2]) > 2 and "|" not in lines[0]:
+        lines = lines[:-1]  # one or two words at the end could stand anywhere
+    first, last = lines[0], lines[-1] if len(lines) > 1 else []
+    if not last and len(first) > 12:
+        first, last = first[:5], first[-5:]
+    wanted = ",".join(quote(" ".join(part), safe="").replace("-", "%2D") for part in (first[:12], last[-5:]) if part)
     return f"{page}#{anchor}:~:text={wanted}"

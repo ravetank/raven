@@ -568,15 +568,26 @@ go to the model, and a follow-up question is searched together with the question
 before it. Temperature, length limit and other sampling settings from the app win
 over Raven's defaults. Pictures can't be read, and Raven says so.
 
-**Sources:** every answer ends with a numbered list of the documents Raven read for
-it, with links. When the model writes "Source 2", that is number 2 in the list. Being
-listed means the model was given that document, not that every sentence comes from it.
-The list is taken out again before the conversation goes back to the model.
+**Sources:** the model puts a number behind each sentence, and Raven makes that number
+a link to the place it stands for: the page of a PDF, the moment of a video, or the
+sentence on a web page, which the browser scrolls to and marks. The list under the
+answer holds what the answer cites. Without numbers in the answer, the list holds what
+the model read, and says so. A number that stands for nothing is taken out.
 
-For programs, the reply also has a `sources` field: `number`, `title`, `url`, `score`,
-`excerpt` and `passages`. In a stream it comes with the last event. Send
-`"list_sources": false` to leave the list out of the text, or set `LIST_SOURCES` to
-`False` for all apps.
+Raven finds the sentence by the words and numbers it shares with the answer. That says
+where a sentence comes from, not that the model understood it, so the link is there for
+you to check.
+
+Your own files open from Raven itself, under `/documents/`, and only files that Raven
+would take into a collection. `preprocess.py` keeps each PDF and picture beside its
+text for this. The links start with `http://localhost:8765`. For chat apps on other
+devices, set `RAVEN_PUBLIC_ADDRESS`, for example to `http://192.168.1.20:8765`. Each
+link then carries a pass for that one document, so your key never stands in a link.
+
+For programs, the reply also has `citations` (`number`, `sentence`, `quote`, `url`,
+`place`) and `sources` (`number`, `title`, `url`, `place`, `cited`, `score`, `excerpt`
+and `passages`). In a stream they come with the last event. Send `"list_sources": false`
+for plain numbers and no list, or set `LIST_SOURCES` to `False` for all apps.
 
 ---
 
@@ -615,7 +626,7 @@ ANSWER_MODEL        = "mistral-small"
 ANSWER_OPTIONS      = {}   # anything else the server takes
 MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2
-LIST_SOURCES        = True # end every answer with a list of its sources
+LIST_SOURCES        = True # link the numbers in an answer, and list its sources under it
 MODEL_TIMEOUT       = 300  # seconds to wait for the model server
 HISTORY_MAX_TOKENS  = 4000 # earlier turns sent with a question
 
@@ -623,6 +634,7 @@ HISTORY_MAX_TOKENS  = 4000 # earlier turns sent with a question
 API_HOST            = "127.0.0.1"  # this computer only, see below
 API_PORT            = 8765
 API_KEY             = ""           # better set as RAVEN_API_KEY
+PUBLIC_ADDRESS      = ""           # how other devices reach Raven, for links to your files
 ALLOWED_ORIGINS     = []           # websites that may use Raven
 ALLOWED_FOLDERS     = []           # folders that links in data/raw may lead to
 ```

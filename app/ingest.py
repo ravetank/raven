@@ -187,6 +187,8 @@ def split_file(path: Path, source: str, file: str, version: str) -> list[Passage
         place: dict = {"section": list(piece.headings)}
         if piece.page:
             place["page"] = piece.page
+        if piece.in_code:
+            place["in_code"] = True
         if piece.pages_at:
             place["pages_at"] = piece.pages_at
         if spoken and (times := spoken.times(piece.text)):
