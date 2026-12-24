@@ -1,6 +1,6 @@
-name: Gather for tuning
+name: Tuning
 
-# What the search finds for every question, before it is put in order.
+# Does tuning with a model's own questions help with questions that it never saw?
 on:
   workflow_dispatch:
   push:
@@ -15,10 +15,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  write:
-    name: Why questions are left out
+  trial:
+    name: Tuning, part ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/5, 2/5, 3/5, 4/5, 5/5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,8 +47,8 @@ jobs:
           curl -sSfL --retry 3 -o model.gguf https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf
           nohup llama-server -m model.gguf --port 8080 -c 16384 -np 2 --reasoning-budget 0 > model.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
-      - name: Write
-        run: uv run --no-sync python -m benchmark.tuning questions shipped.json --part 9/10 --count 16 --show --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 --set MODEL_TIMEOUT=900
-      - name: What there is
+      - name: Tune, and compare both ways on the benchmark's own questions
+        run: uv run --no-sync python -m benchmark.tuning trial trial.json --part ${{ matrix.part }} --count 60 --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 --set MODEL_TIMEOUT=900
+      - name: Every question
         if: always()
-        run: cat shipped.json
+        run: cat trial.json
