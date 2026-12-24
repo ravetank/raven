@@ -9,15 +9,8 @@ wheels/
 # Virtual environments
 .venv
 
-# Data — scraped content, vector DB, OCR output
-data/chroma/
-data/passages/
-data/*.db*
-data/raw/
-data/bm25_cache/
-data/benchmark/
-data/api_key
-data/*.lock
+# Your documents, collections, settings and key
+data/*
 
 # YouTube metadata and curation files
 *_metadata.json

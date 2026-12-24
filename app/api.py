@@ -9,6 +9,7 @@ service as if it were a standard OpenAI-compatible model server.
 
 import json
 import logging
+import os
 import sys
 import time
 import uuid
@@ -52,8 +53,7 @@ SHOWN_AS = {
 }
 
 HOW_TO_START = (
-    "Raven has no collections yet. Put .md or .txt files in a folder under data/raw, "
-    "then ingest it with: uv run python -m app.ingest --corpus <folder>"
+    "Raven has no collections yet. Give it a folder with your documents: raven add FOLDER"
 )
 
 
@@ -511,13 +511,15 @@ def ingest_corpus(request: IngestRequest):
 
 
 @app.get("/health")
-def health(deep: bool = False):
+def health(request: Request, deep: bool = False):
     """
     Say that Raven is up. With ?deep=true, also check everything an answer
     needs, list what is wrong, and say what goes to servers on the internet.
     """
     if not deep:
-        return {"status": "ok", "service": "local-rag"}
+        up = {"status": "ok", "service": "local-rag"}
+        # So that "raven stop" on this computer knows which one to stop
+        return up | {"process": os.getpid()} if access.is_this_computer(request.client.host if request.client else None) else up
     problems = _problems()
     return {
         "status": "degraded" if problems else "ok", "service": "local-rag", "problems": problems,

@@ -1,0 +1,235 @@
+"""
+app/cli.py
+Everything Raven does, as one command: raven setup, raven add, raven ask.
+From a clone of the repository it is: uv run python -m app.cli
+"""
+
+import argparse
+import logging
+import os
+import signal
+import subprocess
+import sys
+import tomllib
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from config import own, settings
+
+NAME = "Raven"
+ALSO = {  # commands with options of their own
+    "research": ("app.research", "find sources on the web for what you want to know"),
+    "facts": ("app.facts", "collect facts, to connect them between documents"),
+    "tune": ("app.tuning", "find the best search settings for a collection"),
+}
+
+
+def version() -> str:
+    return tomllib.loads((settings.BASE_DIR / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+
+
+def _address() -> str:
+    from app import access
+
+    host = settings.API_HOST if access.is_this_computer(settings.API_HOST) else "127.0.0.1"
+    return f"http://{f'[{host}]' if ':' in host else host}:{settings.API_PORT}"
+
+
+def _health(deep: bool = False) -> dict | None:
+    """What a running Raven says about itself, or None when there is none."""
+    import httpx
+
+    try:
+        reply = httpx.get(f"{_address()}/health", params={"deep": deep}, timeout=60 if deep else 5, trust_env=False)
+        said = reply.json()
+        return said if said.get("service") == "local-rag" else None
+    except (httpx.HTTPError, ValueError, AttributeError):
+        return None
+
+
+# ── the commands ───────────────────────────────────────────────────────────────
+
+def setup(given: argparse.Namespace) -> int:
+    from app.setting_up import set_up
+
+    return 0 if set_up(given.yes) else 1
+
+
+def start(given: argparse.Namespace) -> int:
+    """Run Raven until it is stopped, for chat apps and assistants."""
+    import uvicorn
+
+    from app import access
+
+    if _health():
+        print(f"{NAME} is running already, at {_address()}")
+        return 0
+    settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    kept = RotatingFileHandler(settings.DATA_DIR / "raven.log", maxBytes=5_000_000, backupCount=1, encoding="utf-8")
+    kept.setFormatter(logging.Formatter("%(asctime)s %(levelname)s: %(message)s"))
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", handlers=[logging.StreamHandler(), kept])
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    print(f"{NAME} {version()} at {_address()}\n  Chat apps:   {_address()}/v1\n  Assistants:  {_address()}/mcp\nCtrl+C stops it.")
+    if not access.is_this_computer(settings.API_HOST):
+        access.get_key()  # make it now, so that it can be copied into the apps
+        print("Other computers can reach it, and need its key. " + ("It is the one you set." if access.API_KEY else f"It is in {access.KEY_FILE}"))
+    # Raven has no websockets
+    uvicorn.run("app.api:app", host=settings.API_HOST, port=settings.API_PORT, ws="none", log_level="info", log_config=None)
+    return 0
+
+
+def stop(given: argparse.Namespace) -> int:
+    if not (running := _health()):
+        print(f"{NAME} isn't running")
+        return 0
+    os.kill(running["process"], signal.SIGTERM)  # nothing is lost, whatever it was doing
+    print(f"{NAME} stopped")
+    return 0
+
+
+def add(given: argparse.Namespace) -> int:
+    from app import adding
+
+    done = adding.add(Path(given.path), given.to)
+    print(adding.say_it(done))
+    return 0 if done.passages else 1
+
+
+def ask(given: argparse.Namespace) -> int:
+    from app import store
+    from app.query import QueryEngine
+    from app.sources import as_text, weak_as_text
+
+    wanted = given.collection or settings.DEFAULT_COLLECTION or store.EVERYTHING
+    if not (names := store.sizes()):
+        print("There are no collections yet. Make one with: raven add FOLDER")
+        return 1
+    if wanted not in (*names, store.EVERYTHING):
+        print(f"There is no collection '{wanted}'. There are: {', '.join(names)}")
+        return 1
+    answer = QueryEngine(wanted).query(given.question, stream=True)
+    for piece in answer:
+        print(piece, end="", flush=True)
+    print(as_text(answer.sources))
+    if settings.CHECK_ANSWERS and (weak := weak_as_text(answer.check())):
+        print(weak)
+    return 0
+
+
+def collections(given: argparse.Namespace) -> int:
+    from app import store
+
+    for name, passages in store.sizes().items():
+        print(f"{name}: {passages} passages")
+    if not store.sizes():
+        print("There are no collections yet. Make one with: raven add FOLDER")
+    return 0
+
+
+def status(given: argparse.Namespace) -> int:
+    """What is wrong, if anything."""
+    from app import api, outside
+
+    running = _health()
+    print(f"{NAME} {version()}, {'running at ' + _address() if running else 'not running'}\nData: {settings.DATA_DIR}")
+    for leaving in outside.what_leaves():
+        print(f"  → {leaving}, on the internet")
+    problems = api._problems()
+    print("\n".join(f"  ✗ {problem}" for problem in problems) or "  ✓ Everything that an answer needs is there")
+    return 1 if problems else 0
+
+
+def change(given: argparse.Namespace) -> int:
+    """Show your settings, or change one."""
+    known = vars(settings)
+    if not given.name:
+        mine = own.read(settings.OWN_FILE)
+        print(f"Your own settings, in {settings.OWN_FILE}:" if mine else f"Everything is at its default. Your own settings would be in {settings.OWN_FILE}")
+        for name, value in mine.items():
+            print(f"  {name} = {'(hidden)' if name.endswith('_KEY') else own.written(value)}")
+        return 0
+    name = given.name.upper()
+    if given.value is None and not given.default:
+        if name not in own.names(known):
+            own.fitting(name, None, known)  # says that there is none, and what comes close
+        print(f"{name} = {'(hidden)' if name.endswith('_KEY') and known[name] else own.written(known[name]) if known[name] is not None else 'nothing'}")
+        return 0
+    value = None if given.default else _as_value(given.value, known.get(name))
+    own.save(settings.OWN_FILE, {name: value}, known)
+    print(f"{name} is {'back at its default' if value is None else 'set'}." + (" Restart Raven for it: raven stop, and raven start" if _health() else ""))
+    return 0
+
+
+def _as_value(text: str, usual: object) -> object:
+    """What was typed, as a value. Text needs no quotes, and True does as well as true."""
+    if isinstance(usual, str):
+        return text
+    try:
+        return tomllib.loads(f"value = {text.lower() if text in ('True', 'False') else text}")["value"]
+    except tomllib.TOMLDecodeError:
+        return text  # which own.fitting then turns down, with what it should be
+
+
+def autostart(given: argparse.Namespace) -> int:
+    from app import autostart
+
+    print(autostart.switch(given.state == "on"))
+    return 0
+
+
+def main(arguments: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if arguments is None else arguments
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    if arguments and arguments[0] in ALSO:
+        return subprocess.run([sys.executable, "-m", ALSO[arguments[0]][0], *arguments[1:]], cwd=settings.BASE_DIR).returncode
+
+    parser = argparse.ArgumentParser(prog="raven", description="Ask questions of your own documents, answered on your own computer")
+    parser.add_argument("--version", action="version", version=f"{NAME} {version()}")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+
+    def command(name: str, run, what: str) -> argparse.ArgumentParser:
+        made = commands.add_parser(name, help=what, description=what[0].upper() + what[1:])
+        made.set_defaults(run=run)
+        return made
+
+    command("setup", setup, "get ready: find or fetch the models").add_argument("--yes", action="store_true", help="fetch what is missing without asking")
+    one = command("add", add, "add a folder or file to a collection, or bring it up to date")
+    one.add_argument("path", help="a folder or a file. It stays as it is")
+    one.add_argument("--to", default="", metavar="COLLECTION", help="the collection, otherwise named after the folder")
+    one = command("ask", ask, "ask a question")
+    one.add_argument("question")
+    one.add_argument("--in", dest="collection", default="", metavar="COLLECTION", help="only this collection")
+    command("start", start, "run Raven for chat apps and assistants")
+    command("stop", stop, "stop a Raven that is running")
+    command("status", status, "say whether everything is there, and what leaves this computer")
+    command("collections", collections, "list what can be searched")
+    one = command("set", change, "show your settings, or change one")
+    one.add_argument("name", nargs="?", help="such as ANSWER_MODEL")
+    one.add_argument("value", nargs="?")
+    one.add_argument("--default", action="store_true", help="take your value out again")
+    command("autostart", autostart, "start Raven when you sign in").add_argument("state", choices=["on", "off"])
+    for name, (_, what) in ALSO.items():
+        commands.add_parser(name, help=what, add_help=False)
+    if (settings.BASE_DIR / "app" / "installed.py").exists():
+        from app import installed
+
+        installed.commands(command)
+
+    given = parser.parse_args(arguments)
+    from app.errors import RavenError
+
+    try:
+        return given.run(given)
+    except (RavenError, own.WrongSetting) as error:
+        print(f"✗ {getattr(error, 'message', error)}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\nStopped")
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
