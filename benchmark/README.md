@@ -76,6 +76,25 @@ uv run python -m benchmark compare benchmark/scores/latest.json data/benchmark/s
 
 `--set` changes any setting that affects the search, for this run only.
 
+## Comparing where passages are kept
+
+`stores.py` gives several databases the same 100,000 made-up passages and 200 questions. This was measured on December 24, 2026 on one of GitHub's computers with 4 processor cores and no graphics card:
+
+| | LanceDB, as Raven uses it | Chroma 1.5.9 | SQLite with sqlite-vec |
+|---|---|---|---|
+| Taking everything in | 8 s | 84 s | 16 s |
+| Finding by meaning, slowest 5% | 8 ms | 2 ms | 174 ms |
+| The same inside one folder of 5,000 | 7 ms | 50 ms | 96 ms |
+| Right ones found | 100% | 99.7 to 100% | 100% |
+| Finding by keyword, slowest 5% | 5 ms | can't rank by keyword | 166 ms |
+| On disk, straight after | 987 MB | 717 MB | 488 MB |
+
+LanceDB does both kinds of search, and changes a whole folder in one step that is finished or didn't happen. It keeps what was there for ten more minutes, for questions that are still being answered, which is why it needs the most room at first. The made-up vectors have the same shape as real ones, but the numbers will differ on other computers. To measure yours:
+
+```
+uv run python -m benchmark.stores lancedb
+```
+
 ## The check before a release
 
 `gate` says whether a version may be released, and GitHub runs it on every branch named `release/...` and on every tag. It says no when:
