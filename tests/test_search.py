@@ -67,8 +67,8 @@ def test_punctuation_does_not_hide_a_keyword(raven, question):
 
 
 def test_questions_are_embedded_as_questions(filled):
-    """Qwen3 embedders expect an instruction in front of a question, not a document."""
+    """EmbeddingGemma expects other words in front of a question than in front of a document."""
     filled.ollama.requests.clear()
     search(filled, "risuai_docs", "how do lorebooks work")
     asked = filled.ollama.embedded[-1]
-    assert asked.startswith("Instruct: ") and asked.endswith("Query:how do lorebooks work")
+    assert asked == "task: search result | query: how do lorebooks work"

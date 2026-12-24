@@ -69,7 +69,7 @@ def test_a_missing_embedding_model_says_how_to_get_it(filled):
     filled.ollama.models = ()
     response = filled.ask("lorebook")
     assert response.status_code == 503
-    assert "ollama pull qwen3-embedding:0.6b" in message(response)
+    assert "ollama pull embeddinggemma-2:270m" in message(response)
 
 
 def test_an_answer_stopped_by_the_length_limit_says_so(filled):
@@ -117,7 +117,7 @@ def test_a_changed_embedder_is_refused_with_the_way_out(filled, monkeypatch):
     with filled.client() as client:
         response = filled.ask("lorebook", client=client)
         assert response.status_code == 409
-        assert "qwen3-embedding:0.6b" in message(response) and "bge-m3" in message(response)
+        assert "embeddinggemma-2:270m" in message(response) and "bge-m3" in message(response)
         assert "app.ingest" in message(response)
         assert "read with the embedder" in str(client.get("/health", params={"deep": True}).json()["problems"])
     for folder in ("risuai_docs", "audacity_manual"):

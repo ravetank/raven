@@ -110,6 +110,22 @@ uv run python -m benchmark.stores lancedb
 
 The model reads the best ten, so that column counts most, and there the first three are equal within what 202 questions can tell. hs-rerank-1 is quick even without a graphics card and reads eight languages. On a graphics card, Horizon's base model is worth a try: set `RERANKER_MODEL = "Horizon-Labs/multilingual-reranker-base"`.
 
+## Comparing embedders
+
+The GitHub workflow "Compare embedders" asks all questions with one embedder after another, on a processor. The figures are for the 202 of the first 247 questions that have an answer in the documents: how often the right passage is among the first ten, in the right collection. The last column counts what the model gets to read, also after reranking with MiniLM.
+
+| Embedder | Search alone | After reranking | What the model reads | Licence |
+|---|---|---|---|---|
+| EmbeddingGemma 2 (270 million weights for text), Raven's own | 95.0 | 96.0 | 99.5 | Apache 2.0 |
+| DenseOn, English only | 94.6 | 96.5 | 99.0 | Apache 2.0 |
+| Harrier 270m | 92.6 | 95.5 | 98.5 | MIT |
+| bge-m3 | 94.1 | 96.0 | 98.5 | MIT |
+| Granite embedding 311m | 93.1 | 95.5 | 98.0 | Apache 2.0 |
+| Granite embedding 97m | 94.6 | 95.0 | 97.0 | Apache 2.0 |
+| Qwen3 Embedding 0.6B, used before | 95.0 | 95.5 | 99.0 | Apache 2.0 |
+
+With 202 questions, a difference below about three points can be chance. So the choice also counts what else an embedder brings: EmbeddingGemma 2 is small enough for any PC, knows over 100 languages, reads 8,192 tokens and may be sold with Raven. The bigger embedders that need a graphics card are still to be measured.
+
 ## Comparing page readers
 
 `pages.py` makes manuals whose every word is known, prints them to pictures that look like a clean scan, a poor scan and a photo from a phone, and counts what comes back. This was measured on December 24, 2026 on GitHub's computers with 4 processor cores and no graphics card. Each cell holds the sentences, the numbers and the table rows that came through whole, in percent:
