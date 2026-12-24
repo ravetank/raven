@@ -80,18 +80,21 @@ h = 820
 name = "Results"
 title = "Sources, sorted by how well they fit"
 menu = "Research"
+sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
 w = 1440
 h = 1040
 [[rows.screens]]
 name = "Agree"
 title = "Agreed, disputed, single source"
 menu = "Research"
+sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
 w = 1440
 h = 880
 [[rows.screens]]
 name = "Gaps"
 title = "What a collection is missing"
 menu = "Library"
+sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
 w = 1440
 h = 930
 
@@ -101,23 +104,39 @@ title = "Facts, tuning, connections and settings"
 name = "Facts"
 title = "Facts with their version and date"
 menu = "Facts"
+sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
 w = 1440
 h = 900
 [[rows.screens]]
 name = "Quality"
 title = "How good is it on my documents?"
 menu = "Quality"
+sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
 w = 1440
 h = 1000
 [[rows.screens]]
 name = "Connect"
 title = "Connections"
 menu = "Connect"
+sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
 w = 1440
-h = 840
+h = 1130
 [[rows.screens]]
 name = "Settings"
 title = "Settings"
 menu = "Settings"
+sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
 w = 1440
 h = 1640
+[[rows.screens]]
+name = "Advanced"
+title = "Every setting, for people who want them"
+menu = "Settings"
+sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
+w = 1440
+h = 1720
+[[rows.screens]]
+name = "Help"
+title = "How the longer explanations open"
+w = 1440
+h = 860

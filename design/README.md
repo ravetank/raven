@@ -18,6 +18,10 @@ them. Everything around it is quiet: deep aubergine for the menu and the main bu
 - **Doubt has its own sign:** a dotted line under a sentence that goes further than its source. It never relies on colour alone.
 - **Contrast:** text has at least 5 to 1 against what is behind it, in both light and dark.
 
+- **Explanations have two layers.** One plain line is always there. A question mark opens the rest by mouse, keyboard or touch: what it changes, when to raise it and when to lower it.
+- **Settings have two sides.** Simple is for newcomers. Everything gives each job its own model, address and key, plus the numbers behind reading, searching and answering.
+- **The line in the menu about what left the PC is a record, not a promise.** It counts what went out today, and links to the list.
+
 ## How Raven speaks
 
 - It says what happened and what to do next. "TabbyAPI has stopped, so no answer could be written."

@@ -15,6 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FONTS = ("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800"
          "&amp;family=Atkinson+Hyperlegible+Mono&amp;display=swap")
+NOTHING = "Nothing has left this PC today."
 MENU = {
     "Ask": ("Ask", '<path d="M4 5h16v11H11l-5 4v-4H4z"/>'),
     "Library": ("Library", '<path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3-1 2 15-3 1z"/>'),
@@ -27,17 +28,18 @@ MENU = {
 }
 
 
-def menu(current: str) -> str:
-    """The menu at the side, with the open part marked."""
+def menu(current: str, sent: str) -> str:
+    """The menu at the side, with the open part marked, and what has left the PC today."""
+    log = '<a href="Connect.dc.html" style="padding: 0; text-decoration: underline">See what went out</a>'
     lines = []
     for name, (label, icon) in MENU.items():
         here = ' aria-current="page"' if name == current else ""
         lines.append(f'<li><a href="{name}.dc.html"{here}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" '
                      f'stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" '
                      f'aria-hidden="true">{icon}</svg>{label}</a></li>')
-    return ('<nav class="side" aria-label="Raven"><span class="word">Raven</span>\n<ul>\n' + "\n".join(lines) +
-            '\n</ul>\n<p class="small" style="margin-top: auto; padding: 0 12px; color: #d9c6de">Private. '
-            'Nothing has left this PC today.</p></nav>')
+    return (f'<nav class="side" aria-label="Raven"><span class="word">Raven</span>\n<ul>\n{chr(10).join(lines)}\n</ul>\n'
+            f'<div class="small" style="margin-top: auto; padding: 0 12px; color: #d9c6de"><p>{sent}</p>'
+            f'{"" if sent == NOTHING else log}</div></nav>')
 
 
 def page(name: str, about: dict) -> str:
@@ -49,7 +51,7 @@ def page(name: str, about: dict) -> str:
     dark = str(about.get("dark", False)).lower()
     props = {"dark": {"editor": "boolean", "default": about.get("dark", False)},
              "$preview": {"width": about["w"], "height": about["h"]}}
-    side = menu(about["menu"]) if about.get("menu") else ""
+    side = menu(about["menu"], about.get("sent", NOTHING)) if about.get("menu") else ""
     logic = logic or "  values() {\n    return {};\n  }"
     return f"""<!doctype html>
 <html lang="en">

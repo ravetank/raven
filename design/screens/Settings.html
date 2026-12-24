@@ -1,6 +1,6 @@
 <main class="main">
-<div class="row between"><h1>Settings</h1><button class="btn" type="button">Reset everything</button></div>
-<div class="stack" style="gap: 6px; max-width: 560px"><label for="find">Find a setting</label><input type="text" id="find" placeholder="Try “model”, “private” or “longer”" onChange="{{ search }}"></div>
+<div class="row between"><h1>Settings</h1><div class="row" style="gap: 8px"><a class="btn go" href="Settings.dc.html" aria-current="page">Simple</a><a class="btn" href="Advanced.dc.html">Everything</a><button class="btn bare" type="button">Reset all</button></div></div>
+<div class="stack" style="gap: 6px; max-width: 560px"><label for="find">Find a setting</label><input type="text" id="find" placeholder="Try “model”, “offline” or “slower”" onChange="{{ search }}"></div>
 <p class="soft" role="status">{{ told }}</p>
 <div class="card rule" style="padding: 4px 24px">
 <sc-for list="{{ settings }}" as="one" hint-placeholder-count="6"><div class="row" style="padding: 20px 0; gap: 14px 32px; align-items: flex-start">
@@ -28,7 +28,7 @@
       { name: 'Stay offline', says: 'Nothing goes out at all: no web research, no paid models, no update checks.', normal: 'Normally off. Your documents stay on this PC either way.', choices: ['Off', 'On'] },
       { name: 'Search service for research', says: 'It finds web pages. Your search words go to the one you pick, never your documents.', normal: 'Normally none, until you add a key.', choices: ['Tavily, 1,000 free a month', 'Brave', 'My own SearXNG', 'None, I give the links'] },
       { name: 'Instructions for the model', says: 'What Raven tells the model before each answer, such as the tone or the language.', normal: 'Normally short, with links to the sources.', choices: ['Raven’s own', 'Mine'] },
-      { name: 'Updates', says: 'A new version keeps your collections, and you can go back to the one before.', normal: 'Normally Raven tells you and waits for your yes.', choices: ['Tell me and wait', 'Install at night', 'Never look'] },
+      { name: 'Updates', says: 'A new version keeps your collections, and you can go back to the one before.', normal: 'Normally Raven looks once a week, sends only its version number, and waits for your yes.', choices: ['Tell me and wait', 'Install at night', 'Never look'] },
       { name: 'Colours', says: 'Light, dark, or the same as Windows.', normal: 'Normally the same as Windows.', choices: ['Same as Windows', 'Light', 'Dark'] },
     ];
     const shown = all.filter((one) => `${one.name} ${one.says}`.toLowerCase().includes(find.trim().toLowerCase()));

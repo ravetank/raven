@@ -1,5 +1,11 @@
 <main class="main">
-<div class="stack" style="gap: 8px"><h1>Use Raven from your other apps</h1><p class="soft">Chat apps and AI assistants can ask your documents. The documents stay here, and only the passages they need go to the app.</p></div>
+<div class="stack" style="gap: 8px"><h1>What Raven is connected to</h1><p class="soft">Chat apps and AI assistants can ask your documents. The documents stay here, and only the passages they need go to the app.</p></div>
+<section class="stack"><h2>What left this PC today</h2><div style="overflow-x: auto"><table>
+<thead><tr><th scope="col" style="width: 16%">When</th><th scope="col" style="width: 34%">What</th><th scope="col" style="width: 20%">To whom</th><th scope="col" style="width: 30%">Why</th></tr></thead>
+<tbody><tr><td>3:20 PM</td><td><b>24 searches</b>, such as “Tern 3 3.4 tips”</td><td>Tavily</td><td>Your research on the Tern 3</td></tr>
+<tr><td>3:21 PM</td><td><b>12 web page visits</b>. The sites see your internet address</td><td>9 websites</td><td>The same research</td></tr>
+<tr><td>4:12 PM</td><td><b>3 passages</b> from Synths</td><td>Desktop assistant</td><td>You asked it about sync</td></tr></tbody></table></div>
+<div class="row"><button class="btn" type="button">See every word that was sent</button><button class="btn bare" type="button">Earlier days</button></div></section>
 <section class="card stack" style="gap: 14px"><h2>Chat apps on this PC</h2>
 <p>In Open WebUI, SillyTavern or any app that takes an OpenAI address, paste this:</p>
 <div class="row"><code class="mono" style="background: var(--tint); padding: 11px 14px; border-radius: 8px">http://localhost:8765/v1</code><button class="btn" type="button">Copy</button></div>
@@ -7,7 +13,7 @@
 <section class="card stack" style="gap: 14px"><h2>AI assistants</h2>
 <p>An assistant that speaks MCP can search Raven by itself and quote it with sources.</p>
 <div class="row"><code class="mono" style="background: var(--tint); padding: 11px 14px; border-radius: 8px; overflow-wrap: anywhere">raven connect</code><button class="btn" type="button">Copy</button></div>
-<ul class="rule" style="list-style: none; padding: 0"><li class="row between" style="padding: 14px 0"><div class="grow"><b>Desktop assistant</b><p class="soft">Can search Synths and Workshop. Last asked today at 4:12 PM.</p></div><div class="row"><button class="btn" type="button">Change</button><button class="btn bare" type="button">Remove</button></div></li></ul></section>
+<ul class="rule" style="list-style: none; padding: 0"><li class="row between" style="padding: 14px 0"><div class="grow"><b>Desktop assistant</b><p class="soft">Can search Synths and Workshop. Last asked today at 4:12 PM. It may send what it reads on to its own maker.</p></div><div class="row"><button class="btn" type="button">Change</button><button class="btn bare" type="button">Remove</button></div></li></ul></section>
 <section class="card stack" style="gap: 14px"><div class="row between"><h2>Phones and other computers</h2><button class="btn" type="button" aria-pressed="{{ open }}" onClick="{{ flip }}">{{ word }}</button></div>
 <sc-if value="{{ shut }}" hint-placeholder-val="{{ true }}"><p>Off. Only this PC can reach Raven.</p></sc-if>
 <sc-if value="{{ open }}" hint-placeholder-val="{{ false }}"><div class="stack"><p>On, for your home network. Every device needs the key below. Point a phone’s camera at the code to set it up.</p>
