@@ -21,7 +21,6 @@ def gather(part: str) -> list[dict]:
 
     number, parts = map(int, part.split("/"))
     questions = [q for q in read_all() if q.answerable]
-    run.set_up([])
     run.build(list(dict.fromkeys(q.collection for q in questions)))
     from app.embedder import get_embedder
     from app.reranker import get_reranker
@@ -51,13 +50,41 @@ def gather(part: str) -> list[dict]:
     return made
 
 
+def ask_about(part: str, count: int) -> list[dict]:
+    """Questions that a model writes about the benchmark's collections, and what the search finds for them."""
+    from benchmark import run
+
+    number, parts = map(int, part.split("/"))
+    names = sorted({q.collection for q in read_all()})[number - 1::parts]
+    run.build(names)
+    from dataclasses import asdict
+
+    from app import tuning
+    from app.embedder import get_embedder
+    from app.store import Collection
+
+    made = []
+    for name in names:
+        collection = Collection(f"benchmark_{name}", get_embedder().name)
+        asked = tuning.questions_about(collection, count, print)
+        made += [{"collection": name, **asdict(each), **asdict(tuning.case_for(each, collection))} for each in asked]
+        print(name, len(asked), "questions, and the answer came up for", sum(bool(each["right"]) for each in made if each["collection"] == name), flush=True)
+    return made
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Gather what tuning works on")
-    parser.add_argument("what", choices=["gather"])
+    parser.add_argument("what", choices=["gather", "ask"])
     parser.add_argument("save", type=Path)
     parser.add_argument("--part", default="1/1")
+    parser.add_argument("--count", type=int, default=60, help="passages of each collection to ask about")
+    parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
     args = parser.parse_args()
-    args.save.write_text(json.dumps(gather(args.part)), encoding="utf-8")
+    from benchmark import run
+
+    run.set_up(args.set, run.WHERE_IT_RUNS)
+    made = gather(args.part) if args.what == "gather" else ask_about(args.part, args.count)
+    args.save.write_text(json.dumps(made), encoding="utf-8")
 
 
 if __name__ == "__main__":
