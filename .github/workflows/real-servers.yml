@@ -113,7 +113,7 @@ jobs:
           brew install --quiet llama.cpp
           curl -sSfL --retry 3 -o embed.gguf "$HF/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/main/Qwen3-Embedding-0.6B-Q8_0.gguf"
           nohup llama-server -m embed.gguf --port 8081 --embedding --pooling last -c 8192 -ub 8192 > embed.log 2>&1 &
-          docker run -d --name vllm -p 8000:8000 --shm-size=4g --security-opt seccomp=unconfined --cap-add SYS_NICE \
+          docker run -d --name vllm -p 8000:8000 --shm-size=4g -e VLLM_CPU_KVCACHE_SPACE=2 --security-opt seccomp=unconfined --cap-add SYS_NICE \
             vllm/vllm-openai-cpu:latest-x86_64 Qwen/Qwen3-0.6B --max-model-len 10240 --max-num-seqs 1 --dtype bfloat16
           curl -sSf --retry 120 --retry-delay 5 --retry-all-errors http://127.0.0.1:8000/health
       - name: From documents to answers
@@ -123,4 +123,6 @@ jobs:
           EMBED_SERVER_URL=http://127.0.0.1:8081/v1 EMBED_MODEL=qwen3-embedding
       - name: What vLLM says
         if: failure()
-        run: docker logs --tail 80 vllm
+        run: |
+          grep -m1 "model name" /proc/cpuinfo; grep -m1 flags /proc/cpuinfo | grep -oE "avx512[a-z_0-9]*|avx2|amx[a-z_0-9]*" | tr '\n' ' '; free -g
+          docker logs vllm 2>&1 | grep -v "^  *File\|^  *\^" | head -150
