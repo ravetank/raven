@@ -20,7 +20,7 @@ def pumps(raven):
 
 def writes(raven, **said):
     raven.tuning.complete = lambda messages, options: type("Answer", (), {"text": json.dumps(
-        {"words": "", "question": "", "answer": ""} | {name: each(messages[0]["content"]) if callable(each) else each for name, each in said.items()})})
+        {"sentence": 0, "question": "", "answer": ""} | {name: each(messages[0]["content"]) if callable(each) else each for name, each in said.items()})})
 
 
 def number_in(text):
@@ -28,27 +28,42 @@ def number_in(text):
 
 
 def test_questions_come_with_the_passages_that_answer_them(pumps):
-    writes(pumps, words=lambda text: f"The valve number {number_in(text)} opens at", question=lambda text: f"when does valve {number_in(text)} open?", answer="x")
+    writes(pumps, sentence=1, question=lambda text: f"when does valve {number_in(text)} open?", answer="at so many degrees")
     asked = list(pumps.tuning.questions_about(pumps.here, 8))
     assert len(asked) == 8 and len({each.passage for each in asked}) == 8
     case = pumps.tuning.case_for(asked[0], pumps.here)
     assert asked[0].passage in case.right and len(case.listed) == len(case.texts) == 12
 
 
-@pytest.mark.parametrize("words, question", [
-    ("opens at 99 degrees exactly", "when does it open?"),           # the passage doesn't say so
-    ("opens at", "when does it open?"),                              # too little to be sure
-    ("because its spring is of kind", "What does this text say?"),   # nobody would type that
-    ("because its spring is of kind", "why?"),
-    ("because its spring is of kind", "is it because its spring is of kind 3?"),
+@pytest.mark.parametrize("sentence, question, answer", [
+    (9, "when does it open?", "at 20 degrees"),                      # there is no such sentence
+    (0, "", ""),                                                     # nothing that people would look for
+    ("first", "when does it open?", "at 20 degrees"),
+    (1, "What does this text say?", "at 20 degrees"),                # nobody would type that
+    (1, "why?", "its spring"),
+    (1, "does it open at 20 degrees?", "20 degrees"),                # that tells the answer
+    (1, "when does it open?", ""),
 ])
-def test_bad_questions_are_left_out(pumps, words, question):
-    writes(pumps, words=words, question=question)
+def test_bad_questions_are_left_out(pumps, sentence, question, answer):
+    writes(pumps, sentence=sentence, question=question, answer=answer)
     assert list(pumps.tuning.questions_about(pumps.here, 5)) == []
 
 
+def test_a_passage_of_a_small_collection_is_asked_about_in_several_ways(pumps):
+    styles = []
+
+    def question(text):
+        styles.append(next(style for style in pumps.tuning.STYLES if style in text))
+        return f"when does valve {number_in(text)} open, asked in way {pumps.tuning.STYLES.index(styles[-1])}?"
+
+    writes(pumps, sentence=1, question=question, answer="at so many degrees")
+    asked = list(pumps.tuning.questions_about(pumps.here, 30))
+    assert len(asked) == 30 and len({each.passage for each in asked}) == 12 and len(set(styles)) == 4
+    assert len({each.passage for each in asked[:12]}) == 12  # every passage once before any again
+
+
 def good_questions(raven):
-    writes(raven, words=lambda text: f"The valve number {number_in(text)} opens at", question=lambda text: f"when does valve {number_in(text)} open?")
+    writes(raven, sentence=1, question=lambda text: f"when does valve {number_in(text)} open?", answer="at so many degrees")
 
 
 def test_questions_are_kept_and_used_again_while_they_hold(pumps):
@@ -58,7 +73,7 @@ def test_questions_are_kept_and_used_again_while_they_hold(pumps):
     assert len(first) == 5 and len(json.loads((pumps.data / "tuning" / "pumps.json").read_text("utf-8"))) == 5
     pumps.tuning.complete = lambda *_: pytest.fail("they are there already")
     assert pumps.tuning.questions_for("pumps", pumps.here, 5, said.append) == first
-    gone = int(number_in(first[0].words + " "))
+    gone = int(number_in(first[0].words))
     pumps.write("pumps", f"{gone}.md", "# Another pump\n\nNothing about it is known, except that it is green and was never sold.")
     pumps.ingest.ingest_corpus(pumps.raw / "pumps", "pumps")
     good_questions(pumps)
@@ -103,6 +118,15 @@ def test_between_equals_the_usual_way_stays(pumps):
     first, second = choices(pumps, 2)
     verdict = pumps.tuning.compare({first: [1.0, 0.5] * 30, second: [1.0, 0.5] * 30}, first)
     assert verdict.best == first and not verdict.is_better
+
+
+def test_questions_about_one_passage_count_as_one(pumps):
+    """Three passages with twenty questions each are no sixty reasons to trust a way."""
+    usual, other = pumps.tuning.ways("")[:2]
+    better = [1.0] * 40 + [0.0] * 20
+    apart = pumps.tuning.compare({usual: [0.5] * 60, other: better}, usual)
+    alike = pumps.tuning.compare({usual: [0.5] * 60, other: better}, usual, [f"passage {n // 20}" for n in range(60)])
+    assert apart.is_better and not alike.is_better
 
 
 # ── the whole thing ────────────────────────────────────────────────────────────
