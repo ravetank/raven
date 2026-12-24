@@ -6,8 +6,10 @@ the best finds. It runs inside Raven or on a server with a rerank address, such
 as llama.cpp, vLLM or Infinity.
 """
 
+import gc
 import logging
 import math
+import sys
 import threading
 
 import httpx
@@ -21,7 +23,7 @@ from config.settings import (
 log = logging.getLogger("raven")
 TIMEOUT = httpx.Timeout(120, connect=5)
 
-_here: "RerankerHere | None" = None
+_here: dict[str, "RerankerHere"] = {}  # by name, since a collection can have been tuned to one of its own
 _loading = threading.Lock()
 
 
@@ -112,10 +114,21 @@ def _by_question(scores: list[float], questions: int) -> list[list[float]]:
     return [scores[number * each:(number + 1) * each] for number in range(questions)]
 
 
-def get_reranker() -> RerankerHere | RerankerOnServer:
-    global _here
+def get_reranker(name: str = "") -> RerankerHere | RerankerOnServer:
+    """The one from the settings, or another one by its name. Each is loaded once."""
     if RERANKER_SERVER_URL:
         return RerankerOnServer()
+    name = name or RERANKER_MODEL
     with _loading:
-        _here = _here or RerankerHere()
-        return _here
+        if name not in _here:
+            _here[name] = RerankerHere(name)
+        return _here[name]
+
+
+def let_go(name: str) -> None:
+    """Give the memory of one back."""
+    with _loading:
+        _here.pop(name, None)
+    gc.collect()
+    if (torch := sys.modules.get("torch")) and torch.cuda.is_available():
+        torch.cuda.empty_cache()

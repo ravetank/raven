@@ -11,7 +11,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
     DEFAULT_COLLECTION,
     DENSE_TOP_K,
-    RERANKER_MODEL,
     RERANK_TOP_N,
     SPARSE_TOP_K,
 )
@@ -66,16 +65,16 @@ class HybridRetriever:
 
         # ── 2. Have the reranker read the best of them ────────────────────────
         listed = ordering.shortlist([finds for each in searches for finds in each], max(top_k_dense, top_k_sparse))
-        reranked = None
-        if rerank and RERANKER_MODEL and listed:
+        reranked, choice = None, ordering.choice_for(self.collection_name)
+        if rerank and choice.reranker and listed:
             # Score with and without the earlier questions and keep the better
             # one. A follow-up needs them, and a change of subject must not be
             # judged by them.
-            scores = get_reranker().score(questions, [found[key].about_and_text for key in listed])
+            scores = get_reranker(choice.reranker).score(questions, [found[key].about_and_text for key in listed])
             reranked = {key: max(each) for key, each in zip(listed, zip(*scores, strict=True), strict=True)}
 
         # ── 3. Put them in order ──────────────────────────────────────────────
-        fits = ordering.fits(listed, searches, reranked, ordering.weights_for(self.collection_name))
+        fits = ordering.fits(listed, searches, reranked, choice.weights)
         best = sorted(listed, key=fits.__getitem__, reverse=True)[:top_n_rerank]
         for key in best:
             found[key].score = fits[key]
@@ -87,7 +86,8 @@ class HybridRetriever:
         if not collection.has_facts:
             return []
         question = f"{earlier}\n{query}" if earlier else query
-        score = (lambda texts: get_reranker().score([question], texts)[0]) if RERANKER_MODEL else None
+        reranker = ordering.choice_for(self.collection_name).reranker
+        score = (lambda texts: get_reranker(reranker).score([question], texts)[0]) if reranker else None
         return facts.connect(question, self.embedder.questions([question])[0], collection, score, known, room)
 
     def titles(self, query: str, leave_out: set[tuple[str, str]], reach: int = 60) -> list[str]:

@@ -45,7 +45,7 @@ jobs:
           nohup llama-server -m model.gguf --port 8080 -c 16384 -np 2 --reasoning-budget 0 > model.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
       - name: Write
-        run: uv run --no-sync python -m benchmark.tuning ask shipped.json --part 9/10 --count 16 --show --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 --set MODEL_TIMEOUT=900
+        run: uv run --no-sync python -m benchmark.tuning questions shipped.json --part 9/10 --count 16 --show --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 --set MODEL_TIMEOUT=900
       - name: What there is
         if: always()
         run: cat shipped.json
