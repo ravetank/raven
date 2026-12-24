@@ -312,7 +312,7 @@ Text that is in a PDF is taken as it is. A page that is only a picture is read
 twice: by a small reader that runs on any computer, and by PaddleOCR-VL where
 there is a graphics card. If the second reading is far longer or shorter, it is
 made up, and the first one stays. If the two disagree on a number, the page is
-named at the end, so you can check it.
+named at the end, so you can check it. The numbers in front of steps do not count.
 
 Beside each text, a `.pages.json` file keeps where every heading, paragraph and
 table stands on its page.
@@ -326,7 +326,7 @@ is needed.
 | Setting | What it does |
 |---|---|
 | `SCAN_READER` | `"auto"`, `"paddleocr-vl"`, or `"built-in"` for only the small reader |
-| `SCAN_SERVER_URL` | Runs PaddleOCR-VL on a server instead, such as `llama-server -hf PaddlePaddle/PaddleOCR-VL-1.6-GGUF` with `"http://localhost:8080/v1"` |
+| `SCAN_SERVER_URL` | Runs PaddleOCR-VL on a server instead, such as `llama-server -hf PaddlePaddle/PaddleOCR-VL-1.8-GGUF` with `"http://localhost:8080/v1"` |
 | `READING_DEVICE` | The graphics card, such as `"cuda:1"`. `TORCH_DEVICE` sets it for one run |
 
 > **Coming from an older version:** run `preprocess.py` again on your PDFs, and then
