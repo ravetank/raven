@@ -40,6 +40,7 @@ READABLE = {".pdf", *PICTURES}
 
 TEXT, TABLE, FORMULA = "OCR:", "Table Recognition:", "Formula Recognition:"  # what PaddleOCR-VL can be asked
 NUMBER = re.compile(r"\d+(?:[.,:/]\d+)*")
+LIST_MARK = re.compile(r"^(?:\(?(?:\d{1,3}|[a-zA-Z])[.)]|[-–•*·])\s+")  # in front of an item in a list
 # All the words there are when a line only gives the page number
 PAGE_WORDS = {"", "p", "of", "page", "page of", "pagina", "pagina van", "pagina di", "página", "página de",
               "page sur", "seite", "seite von"}
@@ -282,6 +283,9 @@ def _take(item, task: str, after: str) -> Doubt | None:
         item.data = table
     else:
         words = " ".join(after.split())
+        if item.label == "list_item":
+            # Docling keeps the mark of an item by itself, and writes it in front again
+            before, words = LIST_MARK.sub("", before), LIST_MARK.sub("", words)
         if not _holds_up(before, words):
             return Doubt(page, before, words) if words else None
         item.text = words
@@ -400,6 +404,7 @@ class PaddleHere:
             kind = torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
         source = {"revision": settings.SCAN_MODEL_REVISION}
         self.model = AutoModelForImageTextToText.from_pretrained(self.name, dtype=kind, **source).to(self.device).eval()
+        self.version = getattr(self.model.config, "_commit_hash", None) or settings.SCAN_MODEL_REVISION
         self.processor = AutoProcessor.from_pretrained(self.name, padding_side="left", **source)
 
     def read(self, parts: list[tuple["Image", str, int]]) -> list[str]:

@@ -46,7 +46,7 @@ ANSWER_OPTIONS      = {}                # anything else the server takes, such a
 # a server for it, and the small reader that runs anywhere otherwise. "paddleocr-vl"
 # and "built-in" choose one.
 SCAN_READER         = "auto"
-SCAN_MODEL          = "PaddlePaddle/PaddleOCR-VL-1.6"
+SCAN_MODEL          = "PaddlePaddle/PaddleOCR-VL-1.8"
 SCAN_MODEL_REVISION = "main"
 SCAN_DPI            = 200           # how sharp pages are drawn before reading. Small print may need 300
 SCAN_SERVER_URL     = ""            # such as "http://localhost:8080/v1", to run it on llama.cpp or vLLM
