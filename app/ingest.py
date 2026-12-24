@@ -15,8 +15,10 @@ Usage:
 """
 
 import argparse
+import glob
 import hashlib
 import json
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -34,17 +36,18 @@ from config.settings import (
     PASSAGE_NOTES,
     RAW_DIR,
 )
-from app import notes, splitting, store
+from app import notes, places, splitting, store
 from app.embedder import Embedder, get_embedder
 from app.errors import RavenError
 from app.store import Passage
 
 # Raise this when the way documents are split or stored changes, so that the
 # next ingest does every file again.
-PIPELINE_VERSION = 3
+PIPELINE_VERSION = 4
 
 READABLE = {".md", ".txt"}
-COLLECTOR_NOTES = (".meta.json", ".captions.json", ".pages.json")  # what the collectors save beside a document
+# What the collectors save beside a document: notes about it, and the PDF or picture it was read from
+COLLECTOR_NOTES = re.compile(r"\.(meta|captions|pages)\.json$|\.original\.\w+$")
 
 EMBED_AT_ONCE = 64  # passages in a round of embedding
 
@@ -75,6 +78,16 @@ def source_folder(name: str) -> Path:
     return folders[name]
 
 
+def find_document(folder: str, file: str) -> Path:
+    """A document that find_files would take in, by its folder and its path in there."""
+    inside = source_folder(folder)
+    path = inside / file
+    known = path.suffix.lower() in READABLE and not any(part.startswith(".") for part in Path(file).parts)
+    if not known or not path.is_file() or not is_allowed(path) or not is_allowed(original_of(path) or path):
+        raise RavenError(f"There is no document '{file}' in '{folder}'.", 404, "document_not_found")
+    return path
+
+
 def is_allowed(path: Path) -> bool:
     """Whether a path really is in data/raw or an allowed folder, once links are followed."""
     real = path.resolve()
@@ -93,7 +106,7 @@ def find_files(corpus_dir: Path) -> list[Path]:
         if any(part.startswith(".") for part in name.parts) or not path.is_file():
             continue
         if path.suffix.lower() not in READABLE:
-            if not path.name.endswith(COLLECTOR_NOTES):
+            if not COLLECTOR_NOTES.search(path.name):
                 unreadable.append(name.as_posix())
         elif is_allowed(path) and is_allowed(_sidecar(path)):
             files.append(path)
@@ -111,11 +124,21 @@ def _sidecar(path: Path) -> Path:
     return path.parent / f"{path.stem}.meta.json"
 
 
+def _captions(path: Path) -> Path:
+    """When each line of a video was said."""
+    return path.parent / f"{path.stem}.captions.json"
+
+
+def original_of(path: Path) -> Path | None:
+    """The PDF or picture that a text was read from, if it was kept."""
+    return next(iter(sorted(path.parent.glob(f"{glob.escape(path.stem)}.original.*"))), None)
+
+
 def version_of(path: Path, embedder: Embedder) -> str:
     """A mark that changes when the file, its title file or the settings do."""
     settings = json.dumps([PIPELINE_VERSION, embedder.name, embedder.text_format, CHUNK_SIZE, CHUNK_OVERLAP, PASSAGE_NOTES])
     digest = hashlib.sha256(settings.encode())
-    for part in (path, _sidecar(path)):
+    for part in (path, _sidecar(path), _captions(path)):
         content = part.read_bytes() if part.exists() else b""
         digest.update(b"\0" + content.replace(b"\r\n", b"\n"))
     return digest.hexdigest()[:32]
@@ -133,6 +156,16 @@ def _read_sidecar(path: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def _read_captions(path: Path) -> places.Captions | None:
+    if not _captions(path).exists():
+        return None
+    try:
+        return places.Captions(_captions(path))
+    except (ValueError, TypeError, AttributeError) as error:
+        print(f"  ! {_captions(path).name} can't be read, so answers can't link to moments in {path.name}: {error}")
+        return None
+
+
 # ── making passages ────────────────────────────────────────────────────────────
 
 def split_file(path: Path, source: str, file: str, version: str) -> list[Passage]:
@@ -144,10 +177,22 @@ def split_file(path: Path, source: str, file: str, version: str) -> list[Passage
     text = path.read_text(encoding="utf-8", errors="replace").removeprefix("\ufeff")
     details = _read_sidecar(path)
     title = " ".join(str(details.get("title") or "").split())
+    anchors = details.pop("anchors", None) or {}
+    if original := original_of(path):
+        details["original"] = original.name
+    spoken = _read_captions(path)
     passages: list[Passage] = []
     for number, piece in enumerate(splitting.split(text, CHUNK_SIZE, CHUNK_OVERLAP)):
         name = f"{source}/{file}#{number}@{version}"
-        place = {"section": list(piece.headings)} | ({"page": piece.page} if piece.page else {})
+        place: dict = {"section": list(piece.headings)}
+        if piece.page:
+            place["page"] = piece.page
+        if piece.pages_at:
+            place["pages_at"] = piece.pages_at
+        if spoken and (times := spoken.times(piece.text)):
+            place["times_at"] = times
+        if anchor := next((anchors[h] for h in reversed(piece.headings) if h in anchors), None):
+            place["anchor"] = anchor
         passages.append(Passage(
             id=hashlib.sha256(name.encode()).hexdigest()[:32], source=source, file=file, version=version,
             number=number, text=piece.text, about="\n".join(filter(None, (title, " > ".join(piece.headings)))),

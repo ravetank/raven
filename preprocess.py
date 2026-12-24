@@ -15,7 +15,9 @@ with SCAN_ in config/settings.py choose who reads the scans.
 
 import argparse
 import json
+import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -70,6 +72,7 @@ def process_file(path: Path, out_path: Path) -> Path | None:
         return None
 
     write_whole(out_path.with_name(f"{out_path.stem}.pages.json"), json.dumps(reading.as_notes(found), ensure_ascii=False))
+    _keep_original(path, out_path)
     is_pdf = path.suffix.lower() == ".pdf"
     save_document(
         out_path, text, title=path.stem, source_type="pdf" if is_pdf else "picture", original=path.name,
@@ -81,6 +84,23 @@ def process_file(path: Path, out_path: Path) -> Path | None:
         print(f"    ! Page {_listed([doubt.page for doubt in found.doubts])}: a scan was hard to read, "
               "so check any number you rely on")
     return out_path
+
+
+def _keep_original(path: Path, out_path: Path) -> None:
+    """
+    Keep the PDF or picture beside its text, so that an answer can open the
+    page. On the same disk that takes no room, because both names are one file.
+    """
+    kept = out_path.with_name(f"{out_path.stem}.original{path.suffix.lower()}")
+    if kept.exists() and kept.samefile(path):
+        return
+    unfinished = kept.with_name(f"{kept.name}.part")
+    unfinished.unlink(missing_ok=True)
+    try:
+        os.link(path, unfinished)
+    except OSError:  # another disk, or one that can't do this
+        shutil.copy2(path, unfinished)
+    unfinished.replace(kept)
 
 
 def main():

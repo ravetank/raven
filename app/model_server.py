@@ -234,9 +234,8 @@ class AnswerStream:
     even halfway through. Call close() to stop the model early.
     """
 
-    def __init__(self, messages: list[dict], options: dict | None = None, sources: list[dict] | None = None):
+    def __init__(self, messages: list[dict], options: dict | None = None):
         self._heard = Heard()
-        self.sources = sources or []
         self._pieces = self._read(messages, options)
 
     @property
@@ -325,19 +324,3 @@ def _piece(data: str, heard: Heard) -> str:
         heard.finish_reason = choice.get("finish_reason") or heard.finish_reason
         return (choice.get("delta") or {}).get("content") or ""
     return ""
-
-
-class FixedAnswer:
-    """Something Raven says itself, in the same form as a streamed answer."""
-
-    finish_reason = "stop"
-
-    def __init__(self, text: str):
-        self.text = text
-        self.sources: list[dict] = []
-
-    def __iter__(self) -> Iterator[str]:
-        return iter([self.text])
-
-    def close(self) -> None:
-        pass

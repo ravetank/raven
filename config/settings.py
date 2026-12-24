@@ -81,6 +81,9 @@ API_PORT            = 8765          # chosen to avoid conflicts with TabbyAPI/Ol
 # network and keeps it in data/api_key. Set RAVEN_API_KEY rather than writing it here,
 # because this file goes to GitHub.
 API_KEY             = os.environ.get("RAVEN_API_KEY", "")
+# How other devices reach Raven, such as "http://192.168.1.20:8765". Links to your own
+# documents start with it. Empty means that they are only opened on this computer.
+PUBLIC_ADDRESS      = os.environ.get("RAVEN_PUBLIC_ADDRESS", "")
 # Websites that may use Raven from a browser, such as "https://chat.example.com".
 # Pages served by this computer always may.
 ALLOWED_ORIGINS     = []
@@ -91,7 +94,7 @@ ALLOWED_FOLDERS     = []
 MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2           # low for factual RAG answers
 HISTORY_MAX_TOKENS  = 4000          # earlier turns sent with a question, newest kept
-LIST_SOURCES        = True          # end every answer with a list of its sources
+LIST_SOURCES        = True          # end an answer with a list of its sources, and link its numbers to them
 MODEL_TIMEOUT       = 300           # seconds to wait for the model server to say something
 SYSTEM_PROMPT       = """You are an expert technical assistant with deep knowledge \
 of the ingested documentation corpus.
@@ -99,7 +102,6 @@ of the ingested documentation corpus.
 Answer questions based on the provided context excerpts. When answering:
 - Be thorough and complete. Never truncate a response mid-sentence or mid-block.
 - If producing code, modules, or structured output, output them in full.
-- Cite the source section when relevant (e.g. "per the Architecture page...").
 - If the context does not contain enough information to answer fully, say so \
 explicitly and indicate what additional documentation would be needed.
 - Do not hallucinate. If you do not know, say so."""

@@ -1,10 +1,11 @@
 """
 app/query.py
 Query engine: takes a user question, retrieves relevant chunks, and generates
-a complete answer via TabbyAPI (OpenAI-compatible endpoint).
+a complete answer through the model server.
 """
 
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -15,29 +16,33 @@ from config.settings import (
     RERANK_TOP_N,
     SYSTEM_PROMPT,
 )
+from app.citations import Citation, Citer
 from app.context import REACH, Excerpt, excerpts
 from app.errors import RavenError
-from app.model_server import AnswerStream, FixedAnswer, complete
+from app.model_server import AnswerStream, complete
 from app.retriever import HybridRetriever
-from app.sources import as_text, number_sources
+from app.sources import as_data, as_text, with_citations
 from app.store import Passage
 
 
 NOTHING_FOUND = "No relevant documentation found for that query."
+HOW_TO_CITE = (
+    "Behind every sentence that rests on an excerpt, put the excerpt's number in square brackets, like [1] or [2][3]. "
+    "Use no other numbers in brackets, and don't write a list of sources."
+)
 
 
 # ── Context formatting ─────────────────────────────────────────────────────────
 
-def _format_context(read: list[Excerpt], numbers: list[int], sources: list[dict]) -> str:
+def _format_context(read: list[Excerpt], sources: list[dict]) -> str:
     """
-    What was found, as text for the prompt. Each excerpt starts with the number,
-    title and link of its document, and the headings it is under.
+    What was found, as text for the prompt. Each excerpt starts with its number,
+    the title and link of its document, and the headings it is under.
     """
     parts = []
-    for excerpt, number in zip(read, numbers, strict=True):
-        source = sources[number - 1]
+    for excerpt, source in zip(read, sources, strict=True):
         section = " > ".join(excerpt.passages[0].details.get("section") or [])
-        lines = [f"[Source {number}: {source['title']}]", source["url"], section and f"Section: {section}"]
+        lines = [f"[{source['number']}] {source['title']}", source["document_url"], section and f"Section: {section}"]
         parts.append("\n".join(filter(None, lines)) + f"\n\n{excerpt.text}")
     return "\n\n---\n\n".join(parts)
 
@@ -46,7 +51,8 @@ def _build_user_message(question: str, context: str) -> str:
     return (
         f"Using the following documentation excerpts, answer this question completely.\n\n"
         f"DOCUMENTATION:\n{context}\n\n"
-        f"QUESTION: {question}"
+        f"QUESTION: {question}\n\n"
+        f"{HOW_TO_CITE}"
     )
 
 
@@ -99,6 +105,48 @@ def _earlier_questions(history: list[dict], count: int = 2, longest: int = 200) 
 
 # ── Main query function ────────────────────────────────────────────────────────
 
+class CitedStream:
+    """
+    An answer that arrives piece by piece, with its citations followed as they
+    come. Loop over it to get the text. At the end it has `.sources`,
+    `.citations` and `.finish_reason`. Call close() to stop the model early.
+    """
+
+    def __init__(self, answer: AnswerStream | None, read: list[Excerpt], linked: bool) -> None:
+        self._answer, self._read, self._citer = answer, read, Citer(read, linked)
+        self._pieces = self._follow()
+
+    def _follow(self) -> Iterator[str]:
+        if self._answer is None:
+            yield NOTHING_FOUND
+            return
+        for piece in self._answer:
+            if shown := self._citer.add(piece):
+                yield shown
+        if shown := self._citer.rest():
+            yield shown
+
+    def __iter__(self) -> Iterator[str]:
+        return self._pieces
+
+    @property
+    def citations(self) -> list[Citation]:
+        return self._citer.citations
+
+    @property
+    def sources(self) -> list[dict]:
+        return with_citations(as_data(self._read), self.citations)
+
+    @property
+    def finish_reason(self) -> str | None:
+        return self._answer.finish_reason if self._answer else "stop"
+
+    def close(self) -> None:
+        self._pieces.close()
+        if self._answer:
+            self._answer.close()
+
+
 class QueryEngine:
     """
     Full RAG query engine. Retrieves chunks then generates a complete answer.
@@ -127,8 +175,8 @@ class QueryEngine:
         top_n: int,
         history: list[dict] | None,
         system: str,
-    ) -> tuple[list[dict], list[dict]]:
-        """Find the passages. Returns their sources and the messages for the model."""
+    ) -> tuple[list[Excerpt], list[dict]]:
+        """Find the passages. Returns what the model gets to read, and the messages for it."""
         history = history or []
         passages = self.retriever.retrieve(
             query=question,
@@ -141,9 +189,8 @@ class QueryEngine:
 
         full_system = f"{SYSTEM_PROMPT}\n\n{system}" if system else SYSTEM_PROMPT
         read = self.read(passages)
-        numbers, sources = number_sources(read)
-        user_msg = _build_user_message(question, _format_context(read, numbers, sources))
-        return sources, _build_messages(full_system, history, user_msg)
+        user_msg = _build_user_message(question, _format_context(read, as_data(read)))
+        return read, _build_messages(full_system, history, user_msg)
 
     def query(
         self,
@@ -154,24 +201,25 @@ class QueryEngine:
         history: list[dict] | None = None,
         system: str = "",
         options: dict | None = None,
+        linked: bool = False,
     ):
         """
-        Run the full RAG pipeline:
-        1. Retrieve relevant chunks (hybrid + rerank)
-        2. Format context
-        3. Generate answer via TabbyAPI
-        Returns the answer as text, or with stream=True something to loop over
-        that yields it piece by piece and has the sources as `.sources`.
-        Failures raise a RavenError.
+        Find what fits the question and let the model answer from it. Returns
+        the answer as text, or with stream=True a CitedStream. Failures raise
+        a RavenError.
 
         history: earlier turns, as {"role": "user" or "assistant", "content": text}
         system:  the chat app's own system prompt, added after Raven's
         options: the chat app's settings, such as temperature and max_tokens
+        linked:  make the numbers in the answer links to the places they stand for
         """
-        sources, messages = self._prepare(question, rerank, top_n, history, system)
+        read, messages = self._prepare(question, rerank, top_n, history, system)
+        if stream:
+            return CitedStream(AnswerStream(messages, options) if messages else None, read, linked)
         if not messages:
-            return FixedAnswer(NOTHING_FOUND) if stream else NOTHING_FOUND
-        return AnswerStream(messages, options, sources) if stream else complete(messages, options).text
+            return NOTHING_FOUND
+        citer = Citer(read, linked)
+        return citer.add(complete(messages, options).text) + citer.rest()
 
     def query_with_sources(
         self,
@@ -181,19 +229,21 @@ class QueryEngine:
         history: list[dict] | None = None,
         system: str = "",
         options: dict | None = None,
+        linked: bool = False,
     ) -> dict:
         """
         Like query() but returns both the answer and its sources.
         Always non-streaming. Used by the API layer.
         """
-        sources, messages = self._prepare(question, rerank, top_n, history, system)
+        read, messages = self._prepare(question, rerank, top_n, history, system)
         if not messages:
-            return {"answer": NOTHING_FOUND, "sources": [], "finish_reason": "stop", "usage": {}}
+            return {"answer": NOTHING_FOUND, "sources": [], "citations": [], "finish_reason": "stop", "usage": {}}
 
-        answer = complete(messages, options)
+        answer, citer = complete(messages, options), Citer(read, linked)
         return {
-            "answer": answer.text,
-            "sources": sources,
+            "answer": citer.add(answer.text) + citer.rest(),
+            "sources": with_citations(as_data(read), citer.citations),
+            "citations": [citation.as_data() for citation in citer.citations],
             "finish_reason": answer.finish_reason,
             "usage": answer.usage,
         }

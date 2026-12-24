@@ -21,7 +21,7 @@ from bs4 import BeautifulSoup
 # ── project imports ────────────────────────────────────────────────────────────
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from app.collecting import page_text, page_title, save_document
+from app.collecting import page_anchors, page_text, page_title, save_document
 from config.settings import RAW_DIR
 
 # ── constants ──────────────────────────────────────────────────────────────────
@@ -49,7 +49,7 @@ def slugify(text: str) -> str:
 def extract_content(soup: BeautifulSoup, url: str) -> dict:
     """The title and text of a page."""
     title = page_title(soup, fallback=urlparse(url).path)
-    return {"title": title, "url": url, "body": page_text(soup)}
+    return {"title": title, "url": url, "anchors": page_anchors(soup), "body": page_text(soup)}
 
 
 def _inside(url: str, root: str) -> bool:
@@ -88,7 +88,8 @@ def save_page(page: dict, out_dir: Path, taken: dict[str, str]) -> Path:
         slug = f"{slug}_{hashlib.sha256(page['url'].encode()).hexdigest()[:8]}"
     path = out_dir / f"{slug}.md"
     text = f"# {page['title']}\n\n<!-- source: {page['url']} -->\n\n{page['body']}"
-    save_document(path, text, title=page["title"], url=page["url"], source_type="website")
+    save_document(path, text, title=page["title"], url=page["url"], source_type="website",
+                  anchors=page.get("anchors") or None)
     return path
 
 

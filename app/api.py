@@ -20,7 +20,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -37,6 +37,12 @@ from app.query import QueryEngine
 
 log = logging.getLogger("raven")
 
+
+# Anything else, web pages above all, is shown as plain text, so that nothing in it can run
+SHOWN_AS = {
+    ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp", ".tif": "image/tiff", ".tiff": "image/tiff",
+}
 
 HOW_TO_START = (
     "Raven has no collections yet. Put .md or .txt files in a folder under data/raw, "
@@ -210,7 +216,7 @@ class ChatCompletionRequest(BaseModel):
     max_tokens: int | None = None
     # RAG-specific extensions (optional, ignored by frontends that don't use them)
     collection: str | None = None  # overrides the collection picked as the model
-    list_sources: bool = LIST_SOURCES  # an app that shows `sources` itself can turn the text off
+    list_sources: bool = LIST_SOURCES  # an app that shows `sources` and `citations` itself can turn the list and links off
     rerank: bool = True
     top_n: int = Field(default=RERANK_TOP_N, ge=1, le=100)
 
@@ -297,7 +303,10 @@ async def _stream_response(answer, pieces, first: str, model: str, list_sources:
             piece = await run_in_threadpool(next, pieces, _END)
         if list_sources and answer.sources:
             yield _sse_chunk(sources.as_text(answer.sources), model)
-        yield _sse_chunk("", model, finish_reason=answer.finish_reason, sources=answer.sources)
+        yield _sse_chunk(
+            "", model, finish_reason=answer.finish_reason, sources=answer.sources,
+            citations=[citation.as_data() for citation in answer.citations],
+        )
     except RavenError as error:
         log.warning("An answer was cut short: %s", error.message)
         yield _sse_error(error)
@@ -342,6 +351,7 @@ def chat_completions(request: ChatCompletionRequest):
         "options": request.options(),
         "rerank": request.rerank,
         "top_n": request.top_n,
+        "linked": list_sources,
     }
 
     if request.stream:
@@ -381,6 +391,7 @@ def chat_completions(request: ChatCompletionRequest):
             for name in ("prompt_tokens", "completion_tokens", "total_tokens")
         },
         "sources": result["sources"],
+        "citations": result["citations"],
     }
 
 
@@ -393,6 +404,23 @@ def list_collections():
 class IngestRequest(BaseModel):
     corpus: str = Field(min_length=1)
     reset: bool = False
+
+
+@app.get("/documents/{folder}/{file:path}")
+def open_document(folder: str, file: str):
+    """
+    Show a document that was ingested: the PDF or picture it was read from, or
+    else its text. Citations link here, and "#page=12" opens a PDF at that page.
+    """
+    from app import ingest
+
+    path = ingest.find_document(folder, file)
+    shown = ingest.original_of(path) or path
+    kind = SHOWN_AS.get(shown.suffix.lower(), "text/plain; charset=utf-8")
+    return FileResponse(
+        shown, media_type=kind, content_disposition_type="inline", filename=f"{path.stem}{shown.suffix}",
+        headers={"X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN"},
+    )
 
 
 @app.post("/v1/ingest")

@@ -35,6 +35,7 @@ class Piece:
     text: str
     headings: tuple[str, ...]
     page: int | None  # the page it begins on
+    pages_at: list[tuple[int, int]] = field(default_factory=list)  # places in the text where another page begins
 
 
 def count_tokens(text: str) -> int:
@@ -53,7 +54,9 @@ def split(text: str, longest: int, overlap: int) -> Iterator[Piece]:
     for section in sections(text):
         for start, piece in cut(section.text, longest, overlap):
             pages = [page for place, page in section.pages if place <= start]
-            yield Piece(piece, section.headings, pages[-1] if pages else None)
+            inside = [(place - start, page) for place, page in section.pages if start < place < start + len(piece)]
+            yield Piece(piece, section.headings, pages[-1] if pages else None,
+                        [(0, pages[-1]), *inside] if pages and inside else inside)
 
 
 def sections(text: str) -> Iterator[Section]:

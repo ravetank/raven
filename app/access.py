@@ -9,18 +9,20 @@ sites in ALLOWED_ORIGINS, because any page open in the browser can send
 requests to programs on the same computer.
 """
 
+import hashlib
+import hmac
 import ipaddress
 import logging
 import os
 import re
 import secrets
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi.responses import JSONResponse
 
 from app.errors import RavenError
-from config.settings import ALLOWED_ORIGINS, API_KEY, DATA_DIR
+from config.settings import ALLOWED_ORIGINS, API_KEY, DATA_DIR, PUBLIC_ADDRESS
 
 log = logging.getLogger("raven")
 
@@ -63,6 +65,25 @@ def get_key() -> str:
     return key
 
 
+def pass_for(path: str) -> str:
+    """
+    A pass for one document, to go in a link to it. A browser that follows a
+    link can't send the key, and the link must not hold the key itself. Empty
+    when links are only opened on this computer, which needs none.
+    """
+    if not API_KEY and (not PUBLIC_ADDRESS or is_this_computer(urlsplit(PUBLIC_ADDRESS).hostname)):
+        return ""
+    return hmac.new(get_key().encode(), path.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _has_pass(scope) -> bool:
+    if scope["method"] not in ("GET", "HEAD") or not scope["path"].startswith("/documents/"):
+        return False
+    shown = parse_qs(scope.get("query_string", b"").decode("latin-1")).get("pass", [""])[0]
+    wanted = hmac.new(get_key().encode(), scope["path"].encode(), hashlib.sha256).hexdigest()[:32]
+    return secrets.compare_digest(shown.encode(), wanted.encode())
+
+
 def _needs_key(server: str | None, headers: dict[str, str]) -> bool:
     """
     Look at the address the request came in on, not the one it says it came
@@ -90,7 +111,7 @@ def _refusal(scope) -> RavenError | None:
 
     if scope["path"] == "/health" and not scope.get("query_string"):
         return None  # says only that Raven is up
-    if _needs_key((scope.get("server") or (None,))[0], headers):
+    if _needs_key((scope.get("server") or (None,))[0], headers) and not _has_pass(scope):
         key = get_key()  # made now if there is none, so that the message below points at a real file
         scheme, _, sent = headers.get("authorization", "").partition(" ")
         if scheme.lower() != "bearer" or not secrets.compare_digest(sent.strip().encode(), key.encode()):

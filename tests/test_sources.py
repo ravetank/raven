@@ -25,7 +25,7 @@ def odd(raven):
     return raven
 
 
-def test_one_document_is_one_source_with_one_number(raven):
+def test_passages_that_follow_each_other_are_one_source_with_one_number(raven):
     raven.add("notes", {
         "long.md": "\n\n".join(f"# Part {n}\n\nthe dial goes to {n}" for n in range(5)),
         "other.md": "# Other\n\nthe dial is red",
@@ -34,7 +34,7 @@ def test_one_document_is_one_source_with_one_number(raven):
     assert sorted((s["title"], s["passages"]) for s in reply["sources"]) == [("long title", 5), ("other title", 1)]
     assert [s["number"] for s in reply["sources"]] == [1, 2]
     for source in reply["sources"]:  # the model sees the same numbers
-        assert raven.model.last_text.count(f"[Source {source['number']}: {source['title']}]") == 1
+        assert raven.model.last_text.count(f"[{source['number']}] {source['title']}") == 1
     assert "the dial goes to 0\\n\\n# Part 1" in raven.model.last_text  # passages that follow each other are one text
 
 
@@ -42,8 +42,9 @@ def test_awkward_titles_and_links_are_harmless(odd):
     text = odd.ask("the answer", model="notes").json()["choices"][0]["message"]["content"]
     assert r"[A \[B\](https://evil.example) \\ \`c\` \<img\>](<https://site.test/a_(b)>)" in text
     assert "javascript:" not in text
-    assert ". Script" in text and ". Broken" in text
-    assert ". 2.md" in text  # no title, so the file name
+    assert "evil.example)" not in text.replace(r"\[B\](https://evil.example)", "")
+    for title in ("Script", "Broken", "2.md"):  # no link to a website, so Raven's own copy opens
+        assert f". [{title}](http://localhost:8765/documents/notes/" in text
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -77,14 +78,14 @@ def test_earlier_lists_are_not_sent_back_to_the_model(filled, change):
 
 
 def test_words_after_the_list_are_kept(raven):
-    from app.sources import HEADING, as_text, without_list
+    from app.sources import READ, as_text, without_list
 
-    listed = as_text([{"number": 1, "title": "A", "url": "https://a.test/"}])
+    listed = as_text([{"number": 1, "title": "A", "url": "https://a.test/", "place": "", "cited": False}])
     assert without_list(f"Answer.{listed}") == "Answer."
     edited = f"Answer.{listed}\nAnd a line the person added."
     assert without_list(edited) == edited
     assert without_list("Answer.") == "Answer."
-    assert HEADING in listed
+    assert READ in listed
 
 
 @pytest.mark.parametrize("stream", [False, True])

@@ -156,5 +156,5 @@ def test_neighbours_become_one_text_without_repeats(raven):
     assert len(raven.texts("notes")) > 2
     raven.ask("how much does part 30 weigh", model="notes")
     said = raven.model.last_text
-    assert said.count("[Source 1: long title]") == 1
+    assert said.count("[1] long title") == 1
     assert all(said.count(f"Fact number {n} ") <= 1 for n in range(120)) and "Fact number 30 " in said

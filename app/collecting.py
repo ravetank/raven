@@ -50,6 +50,22 @@ def page_text(soup: BeautifulSoup) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n\n---\n\n".join(text for text in texts if text))
 
 
+def page_anchors(soup: BeautifulSoup) -> dict[str, str]:
+    """The headings of a page that a link can go to, each with its anchor. Call this before page_text."""
+    anchors: dict[str, str] = {}
+    for part in find_content(soup):
+        for heading in part.find_all(re.compile("^h[1-6]$")):
+            around = heading.find_parent(["section", "article", "div"], id=True)
+            inside = heading.find(id=True) or heading.find("a", attrs={"name": True})
+            first_there = around is not None and around.find(re.compile("^h[1-6]$")) is heading
+            anchor = heading.get("id") or (inside and (inside.get("id") or inside.get("name"))) or (
+                around["id"] if first_there else None)
+            words = " ".join(markdownify(str(heading), heading_style="ATX").strip(" #\n").split())
+            if anchor and words:
+                anchors.setdefault(words, str(anchor))
+    return anchors
+
+
 def write_whole(path: Path, text: str) -> None:
     """Write a file so that it is either all there or not there, even if Raven is stopped halfway."""
     unfinished = path.with_name(f"{path.name}.part")
