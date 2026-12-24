@@ -377,6 +377,35 @@ def add_to_collection(collection: str, folder: str) -> None:
         library.execute("INSERT OR IGNORE INTO collections VALUES (?, ?)", (collection, folder))
 
 
+def collections_with(folder: str) -> list[str]:
+    """The collections that a folder is in."""
+    with _library() as library:
+        return [name for name, in library.execute("SELECT name FROM collections WHERE folder = ? ORDER BY name", (folder,))]
+
+
+def folders_in(collection: str) -> list[str]:
+    """The folders that make up a collection."""
+    with _library() as library:
+        return [folder for folder, in library.execute("SELECT folder FROM collections WHERE name = ? ORDER BY folder", (collection,))]
+
+
+def forget_collection(collection: str) -> list[str]:
+    """
+    Take a collection away, with the passages and facts of its folders. A
+    folder that is in another collection too stays. Returns the ones that went.
+    """
+    with _library() as library:
+        inside = [folder for folder, in library.execute("SELECT folder FROM collections WHERE name = ?", (collection,)).fetchall()]
+        library.execute("DELETE FROM collections WHERE name = ?", (collection,))
+        still = {folder for folder, in library.execute("SELECT folder FROM collections")}
+        gone = sorted(set(inside) - still)
+        library.executemany("DELETE FROM folders WHERE name = ?", [(folder,) for folder in gone])
+    tidy()
+    for folder in gone:
+        forget_read(folder, keep=set())
+    return gone
+
+
 def tidy() -> None:
     """
     Take new passages into the indexes, remove what no folder uses any more,

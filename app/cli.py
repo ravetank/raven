@@ -134,6 +134,24 @@ def collections(given: argparse.Namespace) -> int:
     return 0
 
 
+def remove(given: argparse.Namespace) -> int:
+    from app import ingest, setting_up, store
+
+    if given.name not in (sizes := store.sizes()):
+        print(f"There is no collection '{given.name}'. There are: {', '.join(sizes) or 'none'}")
+        return 1
+    copies = [] if given.keep_documents else [settings.RAW_DIR / folder for folder in ingest.only_in(given.name)]
+    print(f"This takes '{given.name}' with its {sizes[given.name]} passages out of Raven." + (
+        "\nRaven's own copy of the documents goes too:\n" + "\n".join(f"  {place}" for place in copies)
+        + "\nYour own files stay as they are. What Raven collected from the web would have to be collected again." if copies else ""))
+    if not given.yes and not setting_up.ask("Remove it?", usual=False):
+        print("Nothing was removed." + ("" if sys.stdin and sys.stdin.isatty() else " Add --yes when nobody is there to answer."))
+        return 1
+    ingest.remove_collection(given.name, documents=not given.keep_documents)
+    print(f"'{given.name}' is gone.")
+    return 0
+
+
 def status(given: argparse.Namespace) -> int:
     """What is wrong, if anything."""
     from app import api, outside
@@ -221,6 +239,10 @@ def main(arguments: list[str] | None = None) -> int:
     command("stop", stop, "stop a Raven that is running")
     command("status", status, "say whether everything is there, and what leaves this computer")
     command("collections", collections, "list what can be searched")
+    one = command("remove", remove, "remove a collection")
+    one.add_argument("name", metavar="COLLECTION")
+    one.add_argument("--keep-documents", action="store_true", help="keep Raven's copy of the documents, so that 'raven ingest' can bring it back")
+    one.add_argument("--yes", action="store_true", help="don't ask")
     one = command("set", change, "show your settings, or change one")
     one.add_argument("name", nargs="?", help="such as ANSWER_MODEL")
     one.add_argument("value", nargs="?")

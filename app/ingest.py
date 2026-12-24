@@ -15,10 +15,12 @@ Usage:
 """
 
 import argparse
+import contextlib
 import glob
 import hashlib
 import json
 import re
+import shutil
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -32,11 +34,10 @@ from config.settings import (
     CHUNK_OVERLAP,
     CHUNK_SIZE,
     DATA_DIR,
-    DEFAULT_COLLECTION,
     PASSAGE_NOTES,
     RAW_DIR,
 )
-from app import notes, places, splitting, store
+from app import notes, places, splitting, store, unanswered
 from app.embedder import Embedder, get_embedder
 from app.errors import RavenError
 from app.store import Passage
@@ -55,12 +56,9 @@ EMBED_AT_ONCE = 64  # passages in a round of embedding
 # ── names ──────────────────────────────────────────────────────────────────────
 
 def collection_for(corpus: str) -> str:
-    """The collection a source folder belongs in, unless one is given."""
-    name = corpus.lower().replace("-", "_")
-    # map known corpus dirs to friendly names
-    if "risuai" in name or "kwaroran" in name:
-        return DEFAULT_COLLECTION or "risuai_docs"
-    return name
+    """The collection a folder goes to, unless one is given: the one it is in already, or one of its own name."""
+    already = store.collections_with(corpus)
+    return already[0] if len(already) == 1 else corpus.lower().replace("-", "_")
 
 
 # ── reading files ──────────────────────────────────────────────────────────────
@@ -247,13 +245,49 @@ def ingest_corpus(corpus_dir: Path, collection_name: str, reset: bool = False) -
             f"'{store.EVERYTHING}' is the name that searches every collection. Choose another one with --collection, "
             "or rename the folder.", 400, "name_taken",
         )
+    with _alone():
+        return _ingest(corpus_dir, collection_name, reset)
+
+
+@contextlib.contextmanager
+def _alone() -> Iterator[None]:
+    """Nobody else changes the collections meanwhile."""
     lock = FileLock(DATA_DIR / "ingest.lock")
     try:
-        with lock.acquire(timeout=0):
-            return _ingest(corpus_dir, collection_name, reset)
+        lock.acquire(timeout=0)
     except Timeout as error:
-        raise RavenError("Another ingest is still running. Try again when it is done.", 409, "ingest_running") \
-            from error
+        raise RavenError("Another ingest is still running. Try again when it is done.", 409, "ingest_running") from error
+    try:
+        yield
+    finally:
+        lock.release()
+
+
+def only_in(collection: str) -> list[str]:
+    """The folders that no other collection has."""
+    return [folder for folder in store.folders_in(collection) if store.collections_with(folder) == [collection]]
+
+
+def remove_collection(collection: str, documents: bool = True) -> list[str]:
+    """
+    Take a collection out of Raven, and with `documents` also Raven's own copy
+    of what is in it. Files outside Raven's data folder are never touched.
+    Returns the folders that are gone.
+    """
+    if collection not in store.sizes():
+        raise RavenError(f"There is no collection named '{collection}'.", 404, "collection_not_found")
+    with _alone():
+        gone = store.forget_collection(collection)
+        unanswered.forget(collection)
+        for folder in gone if documents else []:
+            place = RAW_DIR / folder
+            if place.parent != RAW_DIR or folder.startswith("."):
+                continue
+            if place.is_symlink():
+                place.unlink()  # the link, and not what it leads to
+            elif place.is_dir():
+                shutil.rmtree(place)
+    return gone
 
 
 def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:

@@ -164,6 +164,18 @@ def test_settings_from_the_command_line(cli, mine, capsys):
     assert cli.main(["set", "SEARCH_PRICE"]) == 0 and "nothing" in capsys.readouterr().out
 
 
+def test_removing_a_collection_asks_first(cli, mine, monkeypatch, capsys):
+    cli.main(["add", str(mine.folder), "--to", "manuals"])
+    assert cli.main(["remove", "manuals"]) == 1 and "Nothing was removed" in capsys.readouterr().out, "nobody is there to say yes"
+    asked = importlib.import_module("app.setting_up")
+    monkeypatch.setattr(asked, "ask", lambda question, usual: usual is False)
+    before = sorted(path.name for path in mine.folder.rglob("*"))
+    assert cli.main(["remove", "manuals"]) == 0
+    said = capsys.readouterr().out
+    assert "Raven's own copy" in said and "'manuals' is gone" in said and sorted(path.name for path in mine.folder.rglob("*")) == before
+    assert cli.main(["remove", "manuals"]) == 1 and "There is no collection" in capsys.readouterr().out
+
+
 def test_the_collectors_run_in_your_own_folder(cli, monkeypatch, tmp_path):
     (tmp_path / "app").mkdir()
     (tmp_path / "app" / "__init__.py").write_text("raise RuntimeError('not a part of Raven')")
