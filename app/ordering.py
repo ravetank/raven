@@ -15,6 +15,7 @@ from config.settings import DATA_DIR, EMBED_MODEL, MEANING_WEIGHT, RERANKER_MODE
 
 log = logging.getLogger("raven")
 TUNED = DATA_DIR / "tuned.json"  # what app/tuning.py found out for each collection, see Choice
+WRITTEN = DATA_DIR / "tuning"    # the questions that it was found out with
 
 Finds = Sequence[tuple[str, float]]  # passages with their scores, best first
 
@@ -75,6 +76,12 @@ def keep(collection: str, found: dict | None) -> bool:
         beside.write_text(json.dumps(everything, indent=1), "utf-8")
         beside.replace(TUNED)
     return before is not None
+
+
+def forget(collection: str) -> None:
+    """Everything that tuning kept about a collection."""
+    keep(collection, None)
+    (WRITTEN / f"{collection}.json").unlink(missing_ok=True)
 
 
 def shortlist(searches: Iterable[Finds], room: int) -> list[str]:

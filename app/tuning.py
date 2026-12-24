@@ -31,16 +31,15 @@ from app.errors import RavenError
 from app.facts import _squash as squash
 from app.guard import one_line, quoted
 from app.model_server import complete, objects_in
-from app.ordering import Choice, Weights
+from app.ordering import WRITTEN, Choice, Weights
 from app.reranker import get_reranker, let_go
 from app.store import EVERYTHING, Collection, Passage, sizes
 from config.settings import (
-    DATA_DIR, DENSE_TOP_K, EMBED_MODEL, RERANK_TOP_N, RERANKER_MODEL, RERANKER_SERVER_URL, SPARSE_TOP_K,
+    DENSE_TOP_K, EMBED_MODEL, RERANK_TOP_N, RERANKER_MODEL, RERANKER_SERVER_URL, SPARSE_TOP_K,
 )
 
 log = logging.getLogger("raven")
 
-WRITTEN = DATA_DIR / "tuning"  # the questions for each collection, to use them again
 ROOM = max(DENSE_TOP_K, SPARSE_TOP_K)  # passages that the reranker reads
 FEWEST = 30      # questions, below which a difference says nothing
 SURE = 0.98      # how sure it has to be that the new way is better. Then luck alone passes about one time in twenty
