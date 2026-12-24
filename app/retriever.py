@@ -177,7 +177,7 @@ class HybridRetriever:
             with open(unfinished, "wb") as f:
                 pickle.dump(index, f, protocol=pickle.HIGHEST_PROTOCOL)
             unfinished.replace(cache)
-        except Exception as error:  # which kind depends on what went wrong with the download
+        except OSError as error:
             log.warning("The keyword index couldn't be saved, so the next start rebuilds it: %s", error)
             unfinished.unlink(missing_ok=True)
 

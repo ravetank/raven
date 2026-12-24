@@ -1,0 +1,29 @@
+# The least that has to come through when Raven reads the pages that
+# benchmark/pages.py makes, in percent, and the most numbers it may make up per document.
+[file]
+sentences = 100
+numbers = 100
+"table rows" = 100
+headings = 100
+"made-up numbers" = 0
+
+[scan]
+sentences = 98
+numbers = 99
+"table rows" = 90
+headings = 100
+"made-up numbers" = 0.5
+
+[poor-scan]
+sentences = 97
+numbers = 99
+"table rows" = 90
+headings = 100
+"made-up numbers" = 0.5
+
+[photo]
+sentences = 85
+numbers = 98
+"table rows" = 80
+headings = 100
+"made-up numbers" = 0.5

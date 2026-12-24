@@ -59,7 +59,7 @@ def result_of(document: DoclingDocument, from_ocr: bool):
                 if place.page_no == number:
                     box = place.bbox
                     rect = SimpleNamespace(to_bounding_box=lambda box=box: box)
-                    cells.append(SimpleNamespace(rect=rect, from_ocr=from_ocr, text="x" * 20))
+                    cells.append(SimpleNamespace(rect=rect, from_ocr=from_ocr, text=reading._words_of(item)))
         pages.append(SimpleNamespace(page_no=number, size=page.size, cells=cells, parsed_page=object()))
     return SimpleNamespace(document=document, pages=pages)
 
@@ -103,6 +103,28 @@ def test_the_notes_can_rebuild_the_document(document):
     again = DoclingDocument.model_validate(notes["document"])
     assert again.tables[0].prov[0].page_no == 2
     assert reading.as_markdown(reading.Reading(again, 2)) == reading.as_markdown(found)
+
+
+# ── completeness ───────────────────────────────────────────────────────────────
+
+def test_a_line_that_got_lost_is_added_to_its_page(document):
+    result = result_of(document, from_ocr=False)
+    box = at(2, 400).bbox
+    for text in ("Fuse 6.3 A", "482 W", "See overleaf"):  # the second is said once, and stands here twice
+        result.pages[1].cells.append(SimpleNamespace(
+            rect=SimpleNamespace(to_bounding_box=lambda: box), from_ocr=False, text=text))
+    reading._add_what_was_left_out(result)
+    text = reading.as_markdown(reading.Reading(document, 2))
+    end = text[text.index("| Power draw"):]
+    assert "Fuse 6.3 A" in end and "See overleaf" in end and end.count("482 W") == 2
+
+
+def test_nothing_is_added_when_all_is_there(document):
+    before = reading.as_markdown(reading.Reading(document, 2))
+    result = result_of(document, from_ocr=False)
+    result.pages[0].cells[-1].text = "air_out. Keep 40 cm fr-"  # the start of a word that goes on in the next line
+    reading._add_what_was_left_out(result)
+    assert reading.as_markdown(reading.Reading(document, 2)) == before
 
 
 # ── which parts are scans ──────────────────────────────────────────────────────

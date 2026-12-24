@@ -19,7 +19,10 @@ import json
 import random
 import re
 import statistics
+import sys
 import time
+import tomllib
+from collections import Counter
 from pathlib import Path
 
 LOOKS = ("file", "scan", "poor-scan", "photo")  # text in the file, a good scan, a noisy one, and a phone photo
@@ -289,7 +292,7 @@ def score(content: dict, text: str) -> dict[str, float]:
     truth = " ".join([content["title"], content["margin"], *headings, *sentences, *(" ".join(r) for r in rows)])
     real, found = NUMBER.findall(_plain(truth)), NUMBER.findall(_plain(re.sub(r"^--- Page \d+ ---$", "", text, flags=re.M)))
     small = {str(n) for n in range(0, 12)}  # page and step numbers
-    right = sum((real_count(real) & real_count(found)).values())
+    right = sum((Counter(real) & Counter(found)).values())
     made_up = [n for n in found if n not in set(real) | small]
     words = difflib.SequenceMatcher(None, sorted(_plain(truth).split()), sorted(_plain(text).split()), autojunk=False)
     return {
@@ -298,12 +301,6 @@ def score(content: dict, text: str) -> dict[str, float]:
         "words": 100 * sum(b.size for b in words.get_matching_blocks()) / len(_plain(truth).split()),
         "made-up numbers": len(made_up),
     }
-
-
-def real_count(numbers: list[str]):
-    from collections import Counter
-
-    return Counter(numbers)
 
 
 def show_scores(folder: Path) -> dict:
@@ -325,6 +322,16 @@ def show_scores(folder: Path) -> dict:
     return table
 
 
+def below(table: dict, floors: dict) -> list[str]:
+    """What is worse than it may be. The file gives the floors for each look, and the most numbers made up."""
+    failures = []
+    for label, row in table.items():
+        for name, floor in floors.get(label.rsplit(", ", 1)[1], {}).items():
+            if (row[name] > floor) if name == "made-up numbers" else (row[name] < floor):
+                failures.append(f"  {label}: {name} {row[name]}, and it may not go past {floor}")
+    return failures
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare ways of reading PDFs and scans")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -341,13 +348,16 @@ def main() -> None:
     command.add_argument("--only", type=int, default=1000, help="the first so many documents")
     command = commands.add_parser("score")
     command.add_argument("folder", type=Path)
+    command.add_argument("--floors", type=Path, help="a file with the lowest scores that are good enough")
     args = parser.parse_args()
     if args.command == "make":
         make(args.folder, args.count)
     elif args.command == "read":
         read_all(args.folder, args.reader, args.label or args.reader, args.looks, args.model, args.server, args.only)
     else:
-        show_scores(args.folder)
+        table = show_scores(args.folder)
+        if args.floors and (failures := below(table, tomllib.loads(args.floors.read_text("utf-8")))):
+            sys.exit("\n".join(["", "Too little came through:", *failures]))
 
 
 if __name__ == "__main__":

@@ -55,3 +55,11 @@ def test_the_whole_comparison_runs(folder, capsys):
     assert table["plain, file"]["sentences"] == 100
     assert table["plain, scan"]["words"] == 0  # there is no text in a scan
     assert "made-up numbers" in capsys.readouterr().out
+
+
+def test_too_little_coming_through_is_named():
+    table = {"raven, scan": {"numbers": 97.0, "made-up numbers": 2}, "raven, file": {"numbers": 100}}
+    floors = {"scan": {"numbers": 99, "made-up numbers": 0.5}, "file": {"numbers": 100}}
+    failures = pages.below(table, floors)
+    assert len(failures) == 2 and "numbers 97.0" in failures[0] and "made-up numbers 2" in failures[1]
+    assert not pages.below(table, {"file": {"numbers": 100}})

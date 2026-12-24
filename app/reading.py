@@ -16,6 +16,7 @@ import contextlib
 import functools
 import io
 import re
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,6 +36,7 @@ PICTURES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 READABLE = {".pdf", *PICTURES}
 
 TEXT, TABLE, FORMULA = "OCR:", "Table Recognition:", "Formula Recognition:"  # what PaddleOCR-VL can be asked
+NUMBER = re.compile(r"\d+(?:[.,:/]\d+)*")
 # All the words there are when a line only gives the page number
 PAGE_WORDS = {"", "p", "of", "page", "page of", "pagina", "pagina van", "pagina di", "página", "página de",
               "page sur", "seite", "seite von"}
@@ -84,6 +86,7 @@ def read_file(path: Path) -> Reading:
     read = {page.page_no for page in result.pages if page.parsed_page is not None}
     reading = Reading(result.document, len(result.document.pages) or len(result.pages))
     reading.failed = sorted(set(range(1, reading.pages + 1)) - read)
+    _add_what_was_left_out(result)
     scanned = list(_scanned_parts(result))
     reading.scanned = sorted({part.prov[0].page_no for part in scanned})
     reader = scan_reader()
@@ -156,6 +159,39 @@ def _converter():
     return converter
 
 
+# ── completeness ───────────────────────────────────────────────────────────────
+
+def _add_what_was_left_out(result: "ConversionResult") -> None:
+    """
+    Compare every line that is on a page with what was made of the page, and
+    add the lines that got lost. Putting a table together drops text that fits
+    no row or column, for example. Added lines go at the end of their page.
+    """
+    from docling_core.types.doc import ContentLayer, DocItemLabel, ProvenanceItem
+
+    document = result.document
+    said: dict[int, list[str]] = {}
+    for item, _ in document.iterate_items(included_content_layers=set(ContentLayer), traverse_pictures=True):
+        for number in {place.page_no for place in getattr(item, "prov", ())}:
+            said.setdefault(number, []).append(f"{_words_of(item)} {getattr(item, 'orig', '')}")
+
+    for page in result.pages:
+        words = " ".join(said.get(page.page_no, ()))
+        letters = re.sub(r"[\W_]", "", words).lower()  # joined, since a word can be split over two lines
+        numbers = Counter(NUMBER.findall(words))
+        for cell in page.cells:
+            here = NUMBER.findall(cell.text)
+            lost = [n for n in here if numbers[n] == 0] + [
+                word for word in re.findall(r"[^\W\d_]{2,}", cell.text) if word.lower() not in letters
+            ]
+            for number in here:
+                numbers[number] -= 1 if numbers[number] else 0
+            if lost:
+                document.add_text(DocItemLabel.TEXT, cell.text.strip(), prov=ProvenanceItem(
+                    page_no=page.page_no, bbox=cell.rect.to_bounding_box(), charspan=(0, len(cell.text)),
+                ))
+
+
 # ── scanned parts ──────────────────────────────────────────────────────────────
 
 def _scanned_parts(result: "ConversionResult") -> Iterator:
@@ -221,7 +257,7 @@ def _words_of(item) -> str:
 
     if isinstance(item, TableItem):
         return " ".join(cell.text for cell in item.data.table_cells)
-    return item.text
+    return getattr(item, "text", "")
 
 
 def _take(item, task: str, after: str) -> Doubt | None:
@@ -253,7 +289,7 @@ def _holds_up(before: str, after: str) -> bool:
 
 
 def _numbers(text: str) -> list[str]:
-    return sorted(re.findall(r"\d+(?:[.,:/]\d+)*", text))
+    return sorted(NUMBER.findall(text))
 
 
 def _table_from(answer: str):

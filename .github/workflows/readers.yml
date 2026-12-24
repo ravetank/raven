@@ -1,66 +1,38 @@
-name: Compare page readers
+name: Read real pages
 
-# Reads pages with known words and numbers, using the real models, and prints
-# how much of them came through. It runs when a reader or this comparison changes.
+# The tests use stand-ins for the models. This reads pages with the real ones:
+# made-up manuals whose every word is known, and the benchmark's own PDF.
 on:
   push:
-    paths:
-      - app/reading.py
-      - benchmark/pages.py
-      - .github/workflows/readers.yml
+    paths: [app/reading.py, preprocess.py, benchmark/pages.py, benchmark/materials.*, uv.lock, .github/workflows/readers.yml]
 
 permissions:
   contents: read
 
 concurrency:
-  group: readers-${{ github.sha }}
+  group: readers-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  read:
-    name: ${{ matrix.label }}
+  pages:
+    name: Known pages
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { label: raven-built-in, reader: raven-built-in, only: 6, packages: "docling" }
-          - { label: paddleocr-vl-1.6, reader: raven, model: "PaddlePaddle/PaddleOCR-VL-1.6", only: 2, looks: "photo", packages: "docling" }
-          - { label: paddleocr-vl-1.8, reader: raven, model: "PaddlePaddle/PaddleOCR-VL-1.8", only: 2, looks: "photo", packages: "docling" }
-          - { label: pymupdf, reader: pymupdf, only: 6, packages: "pymupdf==1.27.2.3" }
-          - { label: surya-0.14.1, reader: surya, only: 2, looks: "photo", packages: "surya-ocr==0.14.1 transformers==4.53.3 pypdfium2" }
-          - { label: granite-docling-2, reader: granite, only: 6, looks: "photo", packages: "transformers==5.27.1 torchvision docling-core pypdfium2" }
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install
-        env:
-          PACKAGES: ${{ matrix.packages }}
+      - name: Install the locked packages, with PyTorch for the processor
         run: |
           pipx install "uv==0.11.32"
-          uv venv --python 3.12 .reader
-          if [ "$PACKAGES" = docling ]; then
-            PACKAGES="docling-slim[format-pdf,convert-core,feat-ocr-rapidocr-onnx,models-local,models-vlm-inline]==2.159.2 transformers==5.27.1 httpx"
-          fi
-          VIRTUAL_ENV=.reader uv pip install --torch-backend cpu $PACKAGES
-          uv venv --python 3.12 .maker
-          VIRTUAL_ENV=.maker uv pip install reportlab==5.2.0 pypdfium2==5.16.0 numpy pillow
-      - name: Make the pages
-        run: .maker/bin/python -m benchmark.pages make pages
-      - name: Read them
-        env:
-          READER: ${{ matrix.reader }}
-          LABEL: ${{ matrix.label }}
-          MODEL: ${{ matrix.model }}
-          ONLY: ${{ matrix.only }}
-          LOOKS: ${{ matrix.looks || 'file scan poor-scan photo' }}
-        run: .reader/bin/python -m benchmark.pages read pages --reader "$READER" --label "$LABEL" --model "$MODEL" --only "$ONLY" --looks $LOOKS
-      - name: Score
-        if: always()
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Make the pages and read them
         run: |
-          .maker/bin/python -m benchmark.pages score pages
-          tar cz -C pages read | base64 -w 200
+          uv run --no-sync python -m benchmark.pages make pages
+          uv run --no-sync python -m benchmark.pages read pages --reader raven-built-in
+      - name: Score, with the least that has to come through
+        run: uv run --no-sync python -m benchmark.pages score pages --floors benchmark/pages.toml
 
   manual:
     name: The benchmark's own PDF
@@ -78,5 +50,4 @@ jobs:
       - name: Read it
         run: time uv run --no-sync python -m benchmark prepare
       - name: Check the questions against it
-        run: uv run --no-sync python -m benchmark check || true
-      - run: ls -la data/benchmark/raw/science-kit; tar cz -C data/benchmark/raw science-kit | base64 -w 200
+        run: uv run --no-sync python -m benchmark check
