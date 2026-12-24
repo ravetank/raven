@@ -1,0 +1,333 @@
+# Requests for the research collector, with what a careful reader takes from each (test 39).
+#
+#   ask      what someone types
+#   about    words that the name of the thing has to hold. "a|b" is either one
+#   limits   words that have to stand somewhere in the name, the wish or the limits
+#   unclear  true if one question has to be asked, because the name could be several things
+#   found    what a search for the name shows, written by hand for this file
+#
+# Every request still has to be checked by a person.
+
+[[request]]
+id = "synths-01"
+subject = "instruments"
+ask = "everything about playing splits and layers on a Roland Fantom F8"
+about = ["Fantom"]
+unclear = true
+found = ["Roland - FANTOM-8 | Music Workstation, released 2019", "Roland FANTOM-08 Synthesizer, 2022, lighter keyboard", "Roland Fantom-X8 88-key workstation, 2004, used", "Roland FANTOM-8 EX, 2024 update", "Fantom series owners forum"]
+
+[[request]]
+id = "synths-02"
+subject = "instruments"
+ask = "How do I replace the battery in a Korg M1? I want service documents, no videos please"
+about = ["Korg", "M1"]
+limits = ["battery"]
+found = ["Korg M1 internal battery replacement guide", "KORG M1 service manual, 1988", "Korg M1 - Wikipedia: music workstation, 1988 to 1995"]
+
+[[request]]
+id = "synths-03"
+subject = "instruments"
+ask = "sound design tutorials for the Elektron Digitakt II, not the first Digitakt"
+about = ["Digitakt", "II|2"]
+limits = ["sound design"]
+found = ["Digitakt II - Elektron: 16 tracks, stereo sampling, 2024", "Digitakt vs Digitakt II: what is new", "Elektronauts forum: Digitakt II"]
+
+[[request]]
+id = "synths-04"
+subject = "instruments"
+ask = "I need the service manual for a Minimoog Model D"
+about = ["Model D"]
+unclear = true
+found = ["Minimoog Model D, original 1970 to 1981, vintage", "Moog Minimoog Model D reissue 2016", "Moog brings back the Model D, 2022 production, with MIDI and aftertouch", "Moog Model D service manual scan, 1971"]
+
+[[request]]
+id = "computers-01"
+subject = "computers"
+ask = "the best overclocking information for my ASUS ROG Rampage V Edition 10 with a Broadwell-E chip, BIOS 1903 or newer"
+about = ["Rampage V", "Edition 10"]
+limits = ["Broadwell-E", "1903"]
+found = ["ROG RAMPAGE V EDITION 10 | ASUS: X99, LGA 2011-v3", "ASUS Rampage V Edition 10 BIOS 1903", "Broadwell-E overclocking guide, ASUS"]
+
+[[request]]
+id = "computers-02"
+subject = "computers"
+ask = "BIOS settings for an ASUS Rampage V"
+about = ["Rampage V"]
+limits = ["BIOS"]
+unclear = true
+found = ["ASUS RAMPAGE V EXTREME, X99, 2014", "ROG RAMPAGE V EDITION 10, X99, 2016", "Rampage V Extreme vs Edition 10: the differences"]
+
+[[request]]
+id = "computers-03"
+subject = "computers"
+ask = "Undervolting an RTX 3090 for long AI jobs on Windows 10. Forums and tests, nothing about the 3090 Ti"
+about = ["3090"]
+limits = ["undervolt", "Windows 10"]
+found = ["GeForce RTX 3090 undervolting guide", "RTX 3090 vs RTX 3090 Ti", "NVIDIA GeForce RTX 3090, 24 GB, 2020"]
+
+[[request]]
+id = "computers-04"
+subject = "computers"
+ask = "How to replace the battery of an iPad"
+about = ["iPad"]
+limits = ["battery"]
+unclear = true
+found = ["iPad repair manuals: 10th generation, Air, mini, Pro", "How to find your iPad model number", "iPad Air 5 battery replacement", "iPad 9 battery replacement"]
+
+[[request]]
+id = "software-01"
+subject = "software"
+ask = "row level security in PostgreSQL 17, official documentation and good blog posts"
+about = ["PostgreSQL|Postgres"]
+limits = ["17", "row level security|row-level security"]
+found = ["PostgreSQL: Documentation: 17: 5.9. Row Security Policies", "PostgreSQL 17 released, September 2024", "Postgres row level security explained"]
+
+[[request]]
+id = "software-02"
+subject = "software"
+ask = "I want to learn Java"
+about = ["Java"]
+unclear = true
+found = ["Java | Oracle: programming language and platform", "Java - Wikipedia: island of Indonesia", "Java travel guide", "Learn Java for beginners"]
+
+[[request]]
+id = "software-03"
+subject = "software"
+ask = "migrating a Vue 2 app to Vue 3 with Pinia, for someone who knows Vuex well"
+about = ["Vue"]
+limits = ["3", "Pinia"]
+found = ["Vue 3 Migration Guide", "Migrating from Vuex to Pinia", "Vue 2 has reached end of life, December 2023"]
+
+[[request]]
+id = "software-04"
+subject = "software"
+ask = "Ableton Live 12: MIDI mapping for the Push 3 standalone"
+about = ["Ableton|Push"]
+limits = ["12", "Push 3", "standalone", "MIDI"]
+found = ["Push 3 standalone | Ableton", "What's new in Live 12", "Live 12 reference manual: MIDI and key remote control"]
+
+[[request]]
+id = "photo-01"
+subject = "photography"
+ask = "Canon 5D settings for concerts"
+about = ["5D"]
+limits = ["concert"]
+unclear = true
+found = ["Canon EOS 5D, 2005", "Canon EOS 5D Mark II, 2008", "Canon EOS 5D Mark III, 2012", "Canon EOS 5D Mark IV, 2016", "Concert photography settings"]
+
+[[request]]
+id = "photo-02"
+subject = "photography"
+ask = "autofocus settings for birds in flight on the Sony A7 IV, firmware 3 or later"
+about = ["A7 IV|A7IV|ILCE-7M4|a7 IV"]
+limits = ["bird", "firmware", "3"]
+found = ["Sony Alpha 7 IV (ILCE-7M4), 2021", "Sony a7 IV firmware 3.00", "Best Sony a7 IV settings for birds in flight"]
+
+[[request]]
+id = "photo-03"
+subject = "photography"
+ask = "developing Kodak Tri-X 400 in Rodinal at home, stand development, scientific tests welcome"
+about = ["Tri-X"]
+limits = ["Rodinal", "stand"]
+found = ["KODAK PROFESSIONAL TRI-X 400 film, data sheet F-4017", "Stand development with Rodinal", "Tri-X 400 in Rodinal 1+100"]
+
+[[request]]
+id = "cars-01"
+subject = "vehicles"
+ask = "VW Golf workshop manual"
+about = ["Golf"]
+limits = ["manual"]
+unclear = true
+found = ["Volkswagen Golf: eight generations since 1974", "VW Golf Mk4 1999-2005 repair manual", "VW Golf Mk7 2012-2020 repair manual", "VW Golf 8 owner's manual"]
+
+[[request]]
+id = "cars-02"
+subject = "vehicles"
+ask = "timing belt interval and procedure for a 2004 Volvo V70 2.4 petrol, not the diesel"
+about = ["Volvo", "V70"]
+limits = ["2004", "2.4", "timing belt"]
+found = ["Volvo V70 second generation, 2000 to 2007", "Volvo V70 2.4 timing belt replacement", "Volvo five-cylinder petrol timing belt interval"]
+
+[[request]]
+id = "cars-03"
+subject = "vehicles"
+ask = "Bleeding Shimano Deore XT M8120 brakes, maker's documents only"
+about = ["M8120"]
+limits = ["bleed"]
+found = ["Shimano DEORE XT BR-M8120 4-piston brake", "Shimano dealer's manual: disc brake, DM-MADBR01", "How to bleed Shimano brakes"]
+
+[[request]]
+id = "cars-04"
+subject = "vehicles"
+ask = "How do I look after a Jaguar?"
+about = ["Jaguar"]
+unclear = true
+found = ["Jaguar cars: service and maintenance", "Jaguar - Wikipedia: large cat, Panthera onca", "Fender Jaguar electric guitar setup", "Caring for jaguars in zoos: standards manual"]
+
+[[request]]
+id = "home-01"
+subject = "household"
+ask = "Error E24 on a Bosch dishwasher SMS6ZCI49E, what does the manual say and what did others do"
+about = ["SMS6ZCI49E"]
+limits = ["E24"]
+found = ["SMS6ZCI49E free-standing dishwasher | Bosch", "Bosch dishwasher error code E24: waste water not pumped out", "User manual SMS6ZCI49E"]
+
+[[request]]
+id = "home-02"
+subject = "household"
+ask = "setting the outdoor reset curve on a Buderus GB142 gas boiler with an AM10 module"
+about = ["GB142"]
+limits = ["AM10", "outdoor reset"]
+found = ["Buderus Logamax plus GB142 installation manual", "Buderus AM10 module, Logamatic EMS", "Outdoor reset with the RC35"]
+
+[[request]]
+id = "home-03"
+subject = "household"
+ask = "Is it worth insulating a brick house from 1920 from the inside? Building physics research, no adverts"
+about = ["insulat"]
+limits = ["brick", "1920", "inside|interior|internal"]
+found = ["Internal insulation of solid brick walls: moisture risk", "Interior insulation of historic masonry, review", "Insulating a 1920s house"]
+
+[[request]]
+id = "home-04"
+subject = "household"
+ask = "sharpening Japanese kitchen knives made of Aogami Super on water stones"
+about = ["Aogami Super|Japanese kitchen kni"]
+limits = ["Aogami Super", "stone"]
+found = ["Aogami Super (Blue Super) steel by Hitachi", "How to sharpen Japanese knives on water stones", "Aogami Super hardness and heat treatment"]
+
+[[request]]
+id = "cooking-01"
+subject = "cooking"
+ask = "sourdough bread at 2,000 metres altitude, how to change hydration and proofing"
+about = ["sourdough"]
+limits = ["2,000|2000", "altitude"]
+found = ["High-altitude bread baking, university extension", "Sourdough at high altitude", "Why dough rises faster at altitude"]
+
+[[request]]
+id = "cooking-02"
+subject = "cooking"
+ask = "Comment réussir des macarons à la meringue italienne ? Je cherche des explications scientifiques"
+about = ["macaron"]
+limits = ["italienne|italian"]
+found = ["Macarons à la meringue italienne", "La chimie de la meringue", "Macarons : meringue française ou italienne ?"]
+
+[[request]]
+id = "cooking-03"
+subject = "cooking"
+ask = "How long can I keep home-made garlic oil? Food safety authorities only, for Canada"
+about = ["garlic"]
+limits = ["Canad"]
+found = ["Garlic-in-oil: food safety, Government of Canada", "Botulism and home-made garlic oil", "Garlic in oil storage"]
+
+[[request]]
+id = "science-01"
+subject = "science"
+ask = "All about Mercury"
+about = ["Mercury"]
+unclear = true
+found = ["Mercury (planet) - Wikipedia", "Mercury (element) - Wikipedia", "Mercury: NASA Science", "Mercury and health, WHO", "Mercury Marine outboards"]
+
+[[request]]
+id = "science-02"
+subject = "science"
+ask = "perovskite tandem solar cells: stability results from 2025 on, papers only"
+about = ["perovskite"]
+limits = ["stability", "2025"]
+found = ["Perovskite-silicon tandem solar cells: review", "Outdoor stability of perovskite tandems, 2025", "Record efficiency for tandem cells"]
+
+[[request]]
+id = "science-03"
+subject = "science"
+ask = "Do omega-3 supplements lower blood pressure? Meta-analyses, please"
+about = ["omega-3|omega 3"]
+limits = ["blood pressure", "meta-anal"]
+found = ["Omega-3 fatty acids and blood pressure: dose-response meta-analysis, 2022", "Fish oil: what the science says"]
+
+[[request]]
+id = "history-01"
+subject = "history"
+ask = "sources on the Treaty of Paris"
+about = ["Treaty of Paris"]
+unclear = true
+found = ["Treaty of Paris (1763), end of the Seven Years' War", "Treaty of Paris (1783), end of the American Revolutionary War", "Treaty of Paris (1856), Crimean War", "Treaty of Paris (1898), Spain and the United States", "Treaty of Paris (1951), Coal and Steel Community"]
+
+[[request]]
+id = "history-02"
+subject = "history"
+ask = "the Halifax Explosion of 1917, first-hand accounts and archives"
+about = ["Halifax Explosion"]
+limits = ["1917", "first-hand|firsthand|eyewitness|accounts"]
+found = ["Halifax Explosion, 6 December 1917", "Halifax Explosion: Nova Scotia Archives", "Personal narratives of the Halifax Explosion"]
+
+[[request]]
+id = "history-03"
+subject = "history"
+ask = "Quellen zur Hanse in Lübeck im 14. Jahrhundert, am liebsten Urkunden und Fachaufsätze"
+about = ["Hanse"]
+limits = ["Lübeck", "14"]
+found = ["Hanse - Wikipedia", "Hansisches Urkundenbuch", "Lübeck und die Hanse im Spätmittelalter"]
+
+[[request]]
+id = "law-01"
+subject = "law"
+ask = "What do I have to do for the EU AI Act as a two-person company that only uses ChatGPT for texts?"
+about = ["AI Act"]
+limits = ["small|two-person|2-person|two person|deploy|ChatGPT"]
+found = ["AI Act | European Commission: Regulation (EU) 2024/1689", "AI Act for small companies", "Transparency duties, Article 50"]
+
+[[request]]
+id = "law-02"
+subject = "law"
+ask = "tenant rights in Nova Scotia when the landlord sells the house, fixed-term lease"
+about = ["tenan|lease"]
+limits = ["Nova Scotia", "fixed-term|fixed term"]
+found = ["Residential Tenancies Act, Nova Scotia", "Fixed-term leases in Nova Scotia", "When a rented house is sold: guide for tenants"]
+
+[[request]]
+id = "garden-01"
+subject = "garden"
+ask = "pruning a neglected Bramley apple tree, 40 years old, in zone 6"
+about = ["Bramley"]
+limits = ["40", "zone 6|6"]
+found = ["Bramley's Seedling apple", "Renovating old apple trees, RHS", "Pruning neglected fruit trees"]
+
+[[request]]
+id = "garden-02"
+subject = "garden"
+ask = "keeping a ball python: humidity and heating, veterinary sources"
+about = ["ball python|Python regius|royal python"]
+limits = ["humidity", "heat"]
+found = ["Ball python (Python regius) care sheet", "Reptile veterinary care: humidity", "Royal python husbandry"]
+
+[[request]]
+id = "music-01"
+subject = "music production"
+ask = "Rekordbox 7 cloud sync with a Dropbox account, problems people have had since version 7.0.5"
+about = ["Rekordbox"]
+limits = ["7.0.5", "Dropbox"]
+found = ["rekordbox ver. 7 release notes", "rekordbox CloudDirectPlay and Dropbox", "Pioneer DJ forum: cloud library sync"]
+
+[[request]]
+id = "music-02"
+subject = "music production"
+ask = "gain staging for streaming with a Pioneer DJM-V10 into an Apogee Quartet at 96 kHz"
+about = ["DJM-V10"]
+limits = ["Quartet", "96"]
+found = ["DJM-V10 6-channel mixer, 2020", "Apogee Quartet USB audio interface user's guide", "Gain staging for DJ streams"]
+
+[[request]]
+id = "music-03"
+subject = "music production"
+ask = "how loud should a house track be for Spotify and for vinyl? mastering engineers, not marketing blogs"
+about = ["loud|master"]
+limits = ["Spotify", "vinyl"]
+found = ["Loudness normalization - Spotify for Artists", "Mastering for vinyl: what engineers want", "AES recommendation for streaming loudness"]
+
+[[request]]
+id = "music-04"
+subject = "music production"
+ask = "de beste manier om een Technics SL-1200 MK2 toonarm af te stellen"
+about = ["SL-1200"]
+limits = ["MK2|Mk2|MkII|MKII", "toonarm|tonearm|arm"]
+found = ["Technics SL-1200MK2 operating instructions", "Technics SL-1200 tonearm height and VTA", "SL-1200MK2, 1979 to 2010"]

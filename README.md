@@ -745,6 +745,43 @@ unless the place is listed in `ALLOWED_FOLDERS`.
 
 ---
 
+## Research on the web
+
+Say what you want to know about, and Raven looks for sources:
+
+```bash
+uv run python -m app.research "sourdough bread at 2,000 metres altitude, how to change hydration and proofing"
+```
+
+It says back what it understood. When a name could be several things, it asks one
+question. Then the model plans searches for each kind of source, reads what they find,
+sees what is still missing and searches again. Good sources that a page links to are
+read too. Everything goes to a folder under `data/research`, and nothing is added to a
+collection. `--list` shows all research, `--show NAME` what one of them found, and
+`--go-on NAME` goes on with one that was stopped.
+
+**Choose who searches** with `SEARCH_SERVICE`, and put your key in the environment as
+`RAVEN_SEARCH_KEY`:
+
+| Service | What you need | Usual price of 1,000 searches |
+|---|---|---|
+| `tavily` | a key | $8 |
+| `exa` | a key | $7 |
+| `brave` | a key | $5 |
+| `searxng` | your own [SearXNG](https://docs.searxng.org), with `json` among the formats in its settings, at `SEARCH_SERVER_URL` | nothing |
+| none | pages to begin with: `--start https://example.com` | nothing |
+
+Raven tells you the likely cost first and never goes past `RESEARCH_LIMIT`. If the model
+that plans is a paid one, put its price in `RESEARCH_MODEL_PRICE`, so that it counts too.
+
+**Raven is a polite guest.** It gives its own name, `RavenCollector`, does what a site's
+`robots.txt` says, waits between two pages of a site, and doesn't read sites that ask
+not to be read by AI models. It never tries to get round a refusal, a sign-in or a check
+for robots. Such pages are listed with their link, so that you can open them yourself.
+No page can lead it to a device on your own network.
+
+---
+
 ## Hostile documents
 
 Not everyone who writes what you collect means well. A page can hold an instruction

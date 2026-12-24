@@ -91,6 +91,30 @@ GUIDED_SEARCH       = True
 GUIDED_ROUNDS       = 3      # times it may look again
 GUIDED_SEARCHES     = 3      # searches each time
 
+# ── Research on the web ────────────────────────────────────────────────────────
+# Finds sources for what you want to know: uv run python -m app.research "your question"
+# The search service: "tavily", "exa", "brave", "searxng", or "" for none. Without one, Raven
+# only follows links from the pages you give it.
+SEARCH_SERVICE      = ""
+SEARCH_API_KEY      = os.environ.get("RAVEN_SEARCH_KEY", "")
+SEARCH_SERVER_URL   = ""      # where your own SearXNG runs, such as "http://localhost:8888"
+SEARCH_PRICE        = None    # dollars for one search, if yours differs from the usual price
+RESEARCH_LIMIT      = 0.25    # dollars that one piece of research may cost. Raven stops before it
+RESEARCH_SEARCHES   = 12      # searches at most
+RESEARCH_PAGES      = 60      # pages read at most
+RESEARCH_DELAY      = 2.0     # seconds between two pages of the same site, or more if the site asks for it
+RESEARCH_TIMEOUT    = 30      # seconds that a site may take
+RESEARCH_LANGUAGES  = "en"    # of the pages you can read, such as "en,de"
+RESEARCH_WITHOUT    = []      # sites that are never searched or read, such as ["example.com"]
+RESEARCH_CONTACT    = ""      # an address or web page where sites can reach you, if you want to give one
+# The model that plans it. Empty means the one that writes the answers.
+RESEARCH_SERVER_URL = ""
+RESEARCH_API_KEY    = os.environ.get("RAVEN_RESEARCH_KEY", "")
+RESEARCH_MODEL      = ""
+RESEARCH_OPTIONS    = {}
+# What a million tokens cost, read and written, so that a paid model counts towards RESEARCH_LIMIT
+RESEARCH_MODEL_PRICE = (0.0, 0.0)
+
 # ── FastAPI service ────────────────────────────────────────────────────────────
 # Only programs on this computer can reach Raven. "0.0.0.0" opens it to the network,
 # and Raven then asks for a key. RAVEN_HOST sets this without changing the file.

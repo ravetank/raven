@@ -31,7 +31,8 @@ NOT_SCORED = {
     "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "ANSWER_SERVER_URL", "ANSWER_API_KEY",
     "ANSWER_MODEL", "MODEL_TIMEOUT", "RERANKER_DEVICE", "LIST_SOURCES",
     "SCAN_SERVER_URL", "SCAN_API_KEY", "READING_DEVICE", "EMBED_SERVER_URL", "EMBED_API_KEY",
-    "RERANKER_SERVER_URL", "RERANKER_API_KEY", "PUBLIC_ADDRESS", "FACTS_SERVER_URL", "FACTS_API_KEY",
+    "RERANKER_SERVER_URL", "RERANKER_API_KEY", "PUBLIC_ADDRESS", "FACTS_SERVER_URL", "FACTS_API_KEY", "OFFLINE",
+    *(name for name in dir(settings) if name.startswith(("RESEARCH_", "SEARCH_"))),  # it finds sources, and never answers
 }
 
 JUDGE = """You compare a reply with the known right answer to a question. Reply with one word.

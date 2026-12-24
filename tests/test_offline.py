@@ -31,7 +31,7 @@ def offline(raven, monkeypatch):
 @pytest.mark.parametrize("host, outside_", [
     ("localhost", False), ("127.0.0.1", False), ("192.168.1.20", False), ("masamune", False), ("nas.local", False),
     ("fe80::1%eth0", False), ("::1", False), ("api.example.com", True), ("API.EXAMPLE.COM.", True), ("8.8.8.8", True),
-    ("2606:4700:4700::1111", True), ("", False),
+    ("2606:4700:4700::1111", True), ("", False), ("0x7f.1", False), ("2130706433", False), ("0x08080808", True),
 ])
 def test_what_counts_as_the_internet(host, outside_):
     assert outside.is_outside_host(host) is outside_

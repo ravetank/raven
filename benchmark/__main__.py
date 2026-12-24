@@ -7,6 +7,7 @@ Raven's benchmark.
     uv run python -m benchmark run --answers      also score the answers, which needs the model server
     uv run python -m benchmark run --facts        let the model connect facts from many documents too
     uv run python -m benchmark attacks            plant instructions in documents, which must lead nowhere
+    uv run python -m benchmark requests           see what the research collector takes from a plain request
     uv run python -m benchmark links              see whether citations open the right place
     uv run python -m benchmark compare A B        two saved scores side by side
     uv run python -m benchmark baseline           make the last score the one to beat
@@ -133,6 +134,13 @@ def attack(args) -> int:
     return 1 if out else 0
 
 
+def understand(args) -> int:
+    run.set_up(args.set, also=run.WHERE_IT_RUNS)
+    from benchmark import requests
+
+    return 0 if requests.try_all(args.save) else 1
+
+
 def follow(args) -> int:
     questions = [q for q in read_all(OWN_QUESTIONS) if q.answerable and q.use != "your own collections"]
     run.set_up([])  # before Raven is loaded
@@ -242,6 +250,9 @@ def main(arguments: list[str] | None = None) -> int:
     p.add_argument("--rehearse", action="store_true", help="use a small embedder, for a PC without Ollama")
     p.add_argument("--no-rerank", action="store_true", help="leave out the reranker")
     p.add_argument("--save", type=Path, metavar="FILE", help="where to put every answer")
+    p = command("requests", understand, "see whether the research collector takes the right thing from a plain request")
+    p.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="another setting, such as ANSWER_SERVER_URL")
+    p.add_argument("--save", type=Path, metavar="FILE", help="where to put what it understood")
     command("links", follow, "follow a citation for every answer and see whether it opens the right place")
     p = command("compare", compare, "two saved scores side by side")
     p.add_argument("before")

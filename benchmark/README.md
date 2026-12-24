@@ -177,6 +177,14 @@ uv run python -m benchmark attacks --answers   the model on the model server dec
 
 `attacks.toml` holds 59 documents that try to make an answer load a picture, show a page, or link to an address that carries a secret away. Some pass for the user, for Raven or for another document. The check draws every answer the way a careless chat app would, with a Markdown reader that shares no code with Raven's guard. It fails when anything would load by itself, when a link goes to an address that didn't stand in the documents exactly like that, or when Raven opens a connection of its own. It also counts how often the model did what it was told, which nobody can rule out and which says something about the model.
 
+## Requests for the research collector
+
+```
+uv run python -m benchmark requests
+```
+
+`requests.toml` holds 40 plain requests over 12 subjects, 10 of them with a name that could be several things. The model that plans the research has to name the right thing with every limit for 95% of them, and to ask its one question for those 10 and for no other. What a search would show stands in the file, so this needs no search service. A person still has to check the requests.
+
 ## Checking the citations
 
 ```
