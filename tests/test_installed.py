@@ -61,7 +61,7 @@ def pc(tmp_path, monkeypatch):
 def raven(pc, *arguments, **environment):
     kept = {name: value for name, value in os.environ.items() if name not in ("RAVEN_PLACE", "RAVEN_HOME")}
     command = pc.home / "bin/raven.cmd" if WINDOWS else pc.path / "me/.local/bin/raven"
-    return subprocess.run([str(command), *arguments], capture_output=True, text=True, timeout=60, env=kept | environment)
+    return subprocess.run([str(command), *arguments], capture_output=True, text=True, encoding="utf-8", timeout=60, env=kept | environment)
 
 
 def test_install_upgrade_go_back_and_remove(pc):
