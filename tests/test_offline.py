@@ -87,6 +87,7 @@ data = Path({data!r})
 class Keep:
     def setattr(self, where, name, value): setattr(where, name, value)
 keep, ollama, model = Keep(), FakeOllama(), FakeModelServer()
+settings.CHECKER_MODEL = ""
 settings.DATA_DIR, settings.RAW_DIR, settings.OLLAMA_BASE_URL, settings.ANSWER_SERVER_URL = data, data / "raw", ollama.url, model.url + "/v1"
 raven = conftest.Raven(data, ollama, model, keep)
 raven.add("notes", {{"fuse.md": "# Fuse\\n\\nThe fuse is 6.3 A, see https://maker.example.com/fuse."}})

@@ -511,7 +511,7 @@ def ingest_corpus(request: IngestRequest):
 
 
 @app.get("/health")
-def health(request: Request, deep: bool = False):
+def health(request: Request = None, deep: bool = False):
     """
     Say that Raven is up. With ?deep=true, also check everything an answer
     needs, list what is wrong, and say what goes to servers on the internet.
@@ -519,7 +519,7 @@ def health(request: Request, deep: bool = False):
     if not deep:
         up = {"status": "ok", "service": "local-rag"}
         # So that "raven stop" on this computer knows which one to stop
-        return up | {"process": os.getpid()} if access.is_this_computer(request.client.host if request.client else None) else up
+        return up | {"process": os.getpid()} if access.is_this_computer(request.client.host if request and request.client else None) else up
     problems = _problems()
     return {
         "status": "degraded" if problems else "ok", "service": "local-rag", "problems": problems,
