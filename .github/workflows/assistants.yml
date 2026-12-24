@@ -1,0 +1,110 @@
+name: AI assistants
+
+# The official conformance suite for MCP servers, and two assistants that look
+# something up in Raven with a small model on this computer.
+on:
+  workflow_dispatch:
+  push:
+    paths: [app/assistants.py, app/access.py, tests/conformance_server.py, tests/served.py, .github/workflows/assistants.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assistants-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HF: https://huggingface.co
+
+jobs:
+  conformance:
+    name: Conformance to ${{ matrix.revision }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { revision: 2026-07-28 }
+          - { revision: 2025-11-25, known: --expected-failures tests/conformance-2025-11-25.yml }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &install
+        name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Start Raven
+        run: |
+          nohup uv run --no-sync python -m tests.conformance_server 8931 > raven.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:8931/health
+      - name: The official suite
+        run: npx --yes @modelcontextprotocol/conformance@0.2.0 server --url http://127.0.0.1:8931/mcp --requirements ${{ matrix.revision }} ${{ matrix.known }}
+      - name: What Raven says
+        if: failure()
+        run: tail -n 60 raven.log
+
+  assistant:
+    name: ${{ matrix.assistant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        assistant: [opencode, goose]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *install
+      - name: Start the models, and Raven
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet llama.cpp
+          curl -sSfL --retry 3 -o model.gguf "$HF/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
+          curl -sSfL --retry 3 -o embed.gguf "$HF/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/main/Qwen3-Embedding-0.6B-Q8_0.gguf"
+          nohup llama-server -m model.gguf --alias local --port 8080 -c 32768 -np 1 --jinja --reasoning-budget 0 > model.log 2>&1 &
+          nohup llama-server -m embed.gguf --port 8081 --embedding --pooling last -c 8192 -ub 8192 > embed.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
+          curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8081/health
+          nohup uv run --no-sync python -m tests.served 8765 EMBED_SERVER_URL=http://127.0.0.1:8081/v1 EMBED_MODEL=qwen3-embedding > raven.log 2>&1 &
+          curl -sSf --retry 90 --retry-delay 2 --retry-all-errors http://127.0.0.1:8765/health
+      - name: Ask opencode, which connects by address
+        if: matrix.assistant == 'opencode'
+        run: |
+          npm install --global opencode-ai@1.19.6
+          mkdir -p "$RUNNER_TEMP/empty" && cd "$RUNNER_TEMP/empty"
+          cat > opencode.json <<'JSON'
+          {"$schema": "https://opencode.ai/config.json", "autoupdate": false, "model": "here/local", "small_model": "here/local",
+           "provider": {"here": {"npm": "@ai-sdk/openai-compatible", "name": "This computer",
+             "options": {"baseURL": "http://127.0.0.1:8080/v1", "apiKey": "none"}, "models": {"local": {"name": "Local", "limit": {"context": 32768, "output": 2000}}}}},
+           "mcp": {"raven": {"type": "remote", "url": "http://127.0.0.1:8765/mcp", "enabled": true}}}
+          JSON
+          opencode mcp list
+          timeout 1500 opencode run "$ASK" | tee answer.txt
+          cp answer.txt "$GITHUB_WORKSPACE/answer.txt"
+      - name: Ask goose, which starts the small program
+        if: matrix.assistant == 'goose'
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet block-goose-cli
+          timeout 1500 goose run --no-session --no-profile --quiet --max-turns 8 --provider openai --model local \
+            --with-extension "$(which uv) run --no-sync --directory $GITHUB_WORKSPACE python -m app.assistants" -t "$ASK" | tee answer.txt
+        env:
+          OPENAI_HOST: http://127.0.0.1:8080
+          OPENAI_API_KEY: none
+          GOOSE_MODE: auto
+          GOOSE_DISABLE_KEYRING: 1
+      - name: It looked in Raven, and the answer is right
+        run: |
+          grep "USED search" raven.log
+          grep -qE "\b16\b|sixteen" answer.txt
+      - name: What Raven and the model say
+        if: failure()
+        run: tail -n 40 raven.log model.log
+    env:
+      ASK: "Use the raven search tool to look in my documents: how many notes can the Tern 2 play at the same time? Answer with the number and the title of the document."

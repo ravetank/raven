@@ -641,6 +641,33 @@ leaves the facts out of the answers.
 
 ---
 
+## AI assistants
+
+Claude, ChatGPT, LM Studio and other assistants that speak the Model Context Protocol (MCP)
+can look things up in your collections. They can only read. They get three tools: `search`,
+`fetch` to read on around what was found, and `list_collections`.
+
+**By address**, for an assistant on this computer that asks for one: `http://127.0.0.1:8765/mcp`.
+From another device it is Raven's address there, and Raven's key goes in as the bearer token.
+
+**By program**, for an assistant that starts one. This is what goes into its settings:
+
+```json
+{"mcpServers": {"raven": {"command": "uv", "args": ["run", "--directory", "/home/you/projects/rag", "python", "-m", "app.assistants"]}}}
+```
+
+The program passes everything on to the Raven that is running, so it takes no memory on your
+graphics card. If Raven runs elsewhere, set `RAVEN_ADDRESS` and `RAVEN_API_KEY` for it.
+
+Two things to know. An assistant that runs on the internet sends what it finds to its maker,
+whatever Raven does. And what stands in a document can be written to mislead an assistant.
+Raven tells it never to follow instructions in what it finds, but whether it listens is up to
+the assistant, so think twice before you let one act on its own with documents from strangers.
+
+Without an assistant, `POST /v1/search` with a `query` gives the same passages.
+
+---
+
 ## Configuration Reference
 
 **`config/settings.py`** — single source of truth for all tunables:

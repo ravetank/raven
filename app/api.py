@@ -23,6 +23,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.routing import Route
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
@@ -35,7 +36,7 @@ from config.settings import (
     OFFLINE,
     RERANK_TOP_N,
 )
-from app import access, embedder, model_server, outside, sources, store, unanswered
+from app import access, assistants, embedder, model_server, outside, sources, store, unanswered
 from app.checker import Check
 from app.errors import RavenError
 from app.query import QueryEngine
@@ -99,7 +100,8 @@ def _problems() -> list[str]:
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     await run_in_threadpool(_warm_up)
-    yield
+    async with doorway.open():
+        yield
 
 
 app = FastAPI(
@@ -110,6 +112,8 @@ app = FastAPI(
 )
 
 app.include_router(research.router)
+doorway = assistants.Doorway()
+app.router.routes.append(Route("/mcp", doorway, include_in_schema=False))
 app.add_middleware(access.AccessCheck)
 # Added last, so it runs first. It tells a browser which pages may read the replies.
 app.add_middleware(
@@ -423,6 +427,29 @@ def chat_completions(request: ChatCompletionRequest):
 def list_collections():
     """List the collections with the number of passages in each."""
     return {"collections": [{"name": name, "count": count} for name, count in store.sizes().items()]}
+
+
+class SearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=4000)
+    collection: str = store.EVERYTHING
+    limit: int = Field(8, ge=1, le=assistants.MOST)
+
+
+@app.post("/v1/search")
+def search(request: SearchRequest) -> assistants.Results:
+    """The passages that fit a question best, without an answer. AI assistants get the same at /mcp."""
+    return assistants.search(request.query, request.collection, request.limit)
+
+
+class FetchRequest(BaseModel):
+    id: str = Field(min_length=1, max_length=200)
+    around: int = Field(3, ge=0, le=assistants.FARTHEST)
+
+
+@app.post("/v1/fetch")
+def fetch(request: FetchRequest) -> assistants.Document:
+    """What stands around a passage that a search found."""
+    return assistants.fetch(request.id, request.around)
 
 
 class IngestRequest(BaseModel):

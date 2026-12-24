@@ -1,0 +1,13 @@
+# What the older revision of the standard has for servers that ask something of the assistant, or that report changes.
+# Raven only answers, so it has none of it and doesn't say that it has.
+server:
+  - logging-set-level
+  - tools-call-with-logging
+  - tools-call-sampling
+  - tools-call-elicitation
+  - elicitation-sep1034-defaults
+  - elicitation-sep1330-enums
+  - resources-subscribe
+  - resources-unsubscribe
+  # Can't be tried without sessions. Raven keeps none, so a restart never cuts off an assistant
+  - server-sse-multiple-streams
