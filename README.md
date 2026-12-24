@@ -13,6 +13,7 @@ leaves the machine. No output truncation.
 
 ## Table of Contents
 
+0. [Install](#install)
 1. [What This Does](#what-this-does)
 2. [Hardware Environment](#hardware-environment)
 3. [Full Stack Architecture](#full-stack-architecture)
@@ -26,6 +27,50 @@ leaves the machine. No output truncation.
 11. [Tests and Checks](#tests-and-checks)
 12. [Troubleshooting](#troubleshooting)
 13. [Roadmap](#roadmap)
+
+---
+
+## Install
+
+Raven runs on Windows 10 (1809 or newer), Windows 11 and Linux on an ordinary PC. A graphics
+card by NVIDIA makes it much faster, and it works without one. WSL isn't needed.
+
+| | |
+|---|---|
+| **Windows** | Run `raven-VERSION-windows-x64.exe` |
+| **Linux** | `sh raven-VERSION-linux-x64.run` |
+| **From this repository** | `uv sync --extra cu132`, then `uv run python -m app.cli` in the place of `raven` below. `cu126` is for cards before the RTX 20 series, and `cpu` for none |
+
+The installer picks what fits your graphics card, and fetches Python and Raven's packages from
+their makers: about 1 GB without a card, 3 to 4 GB with one. It installs for your account and
+needs no administrator. Then:
+
+```
+raven setup                          find or fetch the models that Raven needs
+raven add "C:\Manuals\Synths"        your documents: PDFs, pictures of pages, .md and .txt
+raven ask "how do I save a scene?"   an answer with its sources
+raven start                          run it for chat apps and assistants
+```
+
+Models run in [Ollama](https://ollama.com/download), which `raven setup` tells you how to get.
+For the answers it also finds TabbyAPI, LM Studio, llama.cpp and vLLM when they run on this PC.
+
+| Command | What it does |
+|---|---|
+| `raven add FOLDER` | Takes a folder or a file into a collection. Run it again after a change, and only what is new, changed or gone is worked on. `--to NAME` chooses the collection. Your own files stay as they are |
+| `raven collections`, `raven status` | What there is to search, and what is missing or leaves this PC |
+| `raven set NAME VALUE` | Changes a setting, such as `raven set TEMPERATURE 0.5`. `raven set` shows yours, and `--default` takes one back |
+| `raven autostart on` | Starts Raven when you sign in |
+| `raven research`, `raven facts` | Finds sources on the web, and collects facts from your documents. Both are described below |
+| `raven versions`, `raven rollback` | Lists the installed versions, and goes back to the one before |
+
+**Upgrade** by running a newer installer. The new version is tried before it takes over, and the
+old one stays for `raven rollback`. **Remove** Raven under Settings, Apps on Windows, and with
+`raven uninstall` on Linux. None of this touches your data.
+
+**Where things are:** `%LOCALAPPDATA%\Raven` on Windows and `~/.local/share/raven` on Linux. Your
+collections, documents and settings are in the folder `data` there, or wherever you chose:
+`--data /big/disk/raven` for the Linux installer, and a page of the Windows one.
 
 ---
 
@@ -321,7 +366,7 @@ table stands on its page.
 PaddleOCR-VL. They are kept in `~/.cache/huggingface/`. After that no internet
 is needed.
 
-**Who reads the scans** is set in `config/settings.py`:
+**Who reads the scans** is set in your settings:
 
 | Setting | What it does |
 |---|---|
@@ -615,7 +660,7 @@ It asks the model for one short reply more before the first words appear. That r
 begins exactly like the one for the answer, so TabbyAPI, llama.cpp and vLLM, which
 remember what they read last, only have the end of it to read. A model that thinks for a
 long time before it says anything makes every answer wait longer. `GUIDED_SEARCH = False`
-in `config/settings.py` turns it off, and a program can send `"guided": false` or `true`
+in your settings turns it off, and a program can send `"guided": false` or `true`
 with a single question. `GUIDED_ROUNDS` and `GUIDED_SEARCHES` set how far it goes.
 
 The reply has `steps`, with what was missing, what Raven searched for and how many new
@@ -683,7 +728,16 @@ Without an assistant, `POST /v1/search` with a `query` gives the same passages.
 
 ## Configuration Reference
 
-**`config/settings.py`** — single source of truth for all tunables:
+**`config/settings.py`** lists every setting with its default and what it does. Don't change it
+there, because an update replaces it. Your own values go in `settings.toml` in the data folder,
+by hand or with `raven set`. Raven names a line that it can't use, and doesn't start with it:
+
+```toml
+ANSWER_SERVER_URL = "http://localhost:5000/v1"
+RERANKER_DEVICE = "cuda:1"
+```
+
+The defaults that matter most:
 
 ```python
 # Embedding
@@ -695,7 +749,7 @@ EMBED_TEXT_FORMAT     = ""
 
 # Reranker
 RERANKER_MODEL      = "hindsight-ai/hs-rerank-1"
-RERANKER_DEVICE     = "cuda:1"
+RERANKER_DEVICE     = ""  # the graphics card with the most room
 RERANKER_MAX_LENGTH = 1024
 RERANKER_SERVER_URL = ""  # a server with a rerank address instead, such as "http://localhost:8080/v1"
 
@@ -714,8 +768,8 @@ NOTES_READ_TOKENS   = 6000 # how much of a document it reads for that
 NOTES_AT_ONCE       = 4    # requests at the same time
 
 # Generation
-ANSWER_SERVER_URL   = "http://172.23.64.1:5000/v1"
-ANSWER_MODEL        = "mistral-small"
+ANSWER_SERVER_URL   = "http://localhost:11434/v1"
+ANSWER_MODEL        = ""   # the first one that the server lists
 ANSWER_OPTIONS      = {}   # anything else the server takes
 MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2
@@ -885,7 +939,7 @@ believing a sentence. It makes sure that nothing comes of it:
 - Nothing a document says makes Raven open a page, a file or a connection.
 
 `uv run python -m benchmark attacks` plants 59 such documents and checks this. For a
-collection in which you trust every word, `UNKNOWN_LINKS = True` in `config/settings.py`
+collection in which you trust every word, `UNKNOWN_LINKS = true` in your settings
 lets the model link to addresses of its own. Pictures still don't load.
 
 A document can still be wrong, or lie. The sources under an answer show where it comes from.
@@ -894,7 +948,7 @@ A document can still be wrong, or lie. The sources under an answer show where it
 
 ## Offline mode
 
-`RAVEN_OFFLINE=1`, or `OFFLINE = True` in `config/settings.py`, stops every connection to
+`RAVEN_OFFLINE=1`, or `OFFLINE = true` in your settings, stops every connection to
 the internet. Servers on your own network still work. Use Raven once before you turn it
 on, because the models have to be there already. The collectors don't run offline, and a
 server on the internet in your settings gives an error that says so.
@@ -906,7 +960,7 @@ server on the internet in your settings gives an error that says so.
 ## Which model writes the answers
 
 Any server that speaks the OpenAI language can write the answers, and so can Claude.
-Change `ANSWER_SERVER_URL` and `ANSWER_MODEL` in `config/settings.py`, and restart Raven:
+Change `ANSWER_SERVER_URL` and `ANSWER_MODEL` in your settings, and restart Raven:
 
 | Server | `ANSWER_SERVER_URL` | `ANSWER_MODEL` |
 |---|---|---|
@@ -920,8 +974,7 @@ Change `ANSWER_SERVER_URL` and `ANSWER_MODEL` in `config/settings.py`, and resta
 | OpenRouter | `https://openrouter.ai/api/v1` | a name from its model list |
 | Claude | `https://api.anthropic.com` | a model of your account |
 
-Put your key in the environment as `RAVEN_ANSWER_KEY`, not in the settings file, because
-that file goes to GitHub. A service on the internet gets your questions and the passages
+Put your key in the environment as `RAVEN_ANSWER_KEY`, or in your settings. A service on the internet gets your questions and the passages
 that fit them. Raven says so in its log when it starts, and under `leaves_this_network` at
 `/health?deep=true`. The embedder, the reranker and the page reader each have their own address and
 key in the same way.
@@ -1051,7 +1104,7 @@ Or manually get the new IP from WSL2:
 ```bash
 ip addr show eth0 | grep 'inet ' | awk '{print $2}' | cut -d/ -f1
 ```
-And update `ANSWER_SERVER_URL` in `config/settings.py` if the Windows host IP also changed.
+And update `ANSWER_SERVER_URL` in your settings if the Windows host IP also changed.
 
 ### "These folders were read with the embedder ..."
 Vectors of two embedders can't be compared, so Raven doesn't search a mix. After

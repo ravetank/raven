@@ -208,6 +208,20 @@ is stable. High value: lets RAG answer questions about Jackson's own codebase.
 
 ---
 
+## Moving this computer to the settings file
+
+The defaults in `config/settings.py` fit any PC now. These values are for this one, and go in
+`data/settings.toml`:
+
+```toml
+ANSWER_SERVER_URL = "http://172.23.64.1:5000/v1"
+ANSWER_API_KEY = "TabbyAdminKey"
+RERANKER_DEVICE = "cuda:1"
+DEFAULT_COLLECTION = "risuai_docs"
+```
+
+---
+
 ## Recent Config Changes (committed this session)
 
 ```python
