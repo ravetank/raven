@@ -10,7 +10,7 @@ import math
 import re
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
@@ -197,6 +197,8 @@ def best_quote(sentence: str, passages: list[Passage], nearest: str = "", questi
         if shared > most:
             best, most = number, shared
     if not most or most / total < UNSURE:
+        if question:  # what the answer is about still opens closer than the top of the page
+            return replace(best_quote(question, passages), fit=0.0)
         return Quote(passages[0], 0, "", 0.0)
     passage, start, text = parts[best]
     return Quote(passage, start + len(text) - len(text.lstrip()), text.strip(), min(1.0, most / total))
