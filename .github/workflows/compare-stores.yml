@@ -2,7 +2,9 @@ name: Compare storage
 
 # LanceDB beside what else was considered, with the same 100,000 made-up passages.
 on:
+  workflow_dispatch:
   push:
+    branches: [feat/storage]
     paths: [benchmark/stores.py, .github/workflows/compare-stores.yml]
 
 permissions:

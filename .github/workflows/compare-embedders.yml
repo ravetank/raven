@@ -3,7 +3,9 @@ name: Compare embedders
 # The benchmark's questions, searched with one embedder after another. The
 # reranker comes second, so that both the search itself and the result show.
 on:
+  workflow_dispatch:
   push:
+    branches: [feat/embedder-choice]
     paths: [benchmark/run.py, .github/workflows/compare-embedders.yml]
 
 permissions:

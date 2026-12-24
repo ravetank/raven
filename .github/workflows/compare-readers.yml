@@ -3,7 +3,9 @@ name: Compare page readers
 # Every reader that was considered, on the same pages. It takes about an hour, so it
 # only runs when the comparison itself changes.
 on:
+  workflow_dispatch:
   push:
+    branches: [feat/document-reading]
     paths:
       - benchmark/pages.py
       - .github/workflows/compare-readers.yml
