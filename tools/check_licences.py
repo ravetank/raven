@@ -21,21 +21,22 @@ ACCEPTED = {
     "apache-2.0", "apache-2.0 with llvm-exception", "apache2.0", "bsd", "bsd-2-clause", "bsd-3-clause", "bsl-1.0",
     "cc0-1.0", "cnri-python", "isc", "mit", "mit-cmu", "mozilla public 2.0", "mpl-2.0", "osi approved", "psf-2.0",
     "python software foundation", "zlib",
-    # Not open source, but NVIDIA lets these libraries be shipped inside another program (CUDA EULA, attachment A).
-    "licenseref-nvidia-proprietary", "nvidia proprietary software",
+    # Not open source. The CUDA libraries may be shipped inside another program (CUDA EULA, attachment A).
+    # cuDNN and NVSHMEM have terms of their own, to be read before an installer holds them.
+    "licenseref-nvidia-proprietary",
     # The list of open source parts inside PDFium: BSD, MIT, Apache, FreeType, IJG, libtiff and ICU.
     "licenseref-pdfiumthirdparty",
 }
-# Packages that don't say what their licence is.
-BY_HAND = {"cuda-toolkit": "licenseref-nvidia-proprietary"}
 
 
 def licence_of(package) -> str:
+    if package.name.lower().startswith(("nvidia-", "cuda-toolkit")):  # each names it in another way
+        return "LicenseRef-NVIDIA-Proprietary"
     notes = package.metadata
     named = [c.split(" :: ")[-1] for c in notes.get_all("Classifier") or [] if c.startswith("License ::")]
     return (
         notes.get("License-Expression") or "; ".join(named) or (notes.get("License") or "").split("\n")[0].strip()
-        or BY_HAND.get(package.name.lower(), "none given")
+        or "none given"
     )
 
 
