@@ -2,32 +2,56 @@
 app/tuning.py
 Finds the search settings that suit a collection. The answering model writes
 questions about passages picked at random, so it is known which passage each
-one should find. Every way of ordering is then tried on them.
+one should find. Several rerankers and ways of ordering are then tried on them,
+and the best one is kept for this collection, if it is clearly better than the
+usual one on questions that it wasn't chosen with.
 
-    uv run python -m app.tuning COLLECTION
+    raven tune COLLECTION
+    raven tune --show                what was found for every collection
+    raven tune COLLECTION --undo     back to the usual search
 """
 
+import argparse
+import json
 import logging
 import random
 import re
-from collections.abc import Callable
+import sys
+import time
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from datetime import date
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import ordering
 from app.embedder import get_embedder
+from app.errors import RavenError
+from app.facts import _squash as squash
 from app.guard import one_line, quoted
 from app.model_server import complete, objects_in
-from app.facts import _squash as squash
-from app.reranker import get_reranker
-from app.store import Collection, Passage
-from config.settings import RERANKER_MODEL
+from app.ordering import WRITTEN, Choice, Weights
+from app.reranker import get_reranker, let_go
+from app.store import EVERYTHING, Collection, Passage, sizes
+from config.settings import (
+    DENSE_TOP_K, EMBED_MODEL, RERANK_TOP_N, RERANKER_MODEL, RERANKER_SERVER_URL, SPARSE_TOP_K,
+)
 
 log = logging.getLogger("raven")
 
-DEPTH = 50       # passages that each search brings, to order them in other ways
+ROOM = max(DENSE_TOP_K, SPARSE_TOP_K)  # passages that the reranker reads
+FEWEST = 30      # questions, below which a difference says nothing
+SURE = 0.98      # how sure it has to be that the new way is better. Then luck alone passes about one time in twenty
+TRY = {          # rerankers that did well in Raven's benchmark, with the size of their download in GB
+    "hindsight-ai/hs-rerank-1": 0.5,
+    "Horizon-Labs/multilingual-reranker-small": 0.6,
+    "Horizon-Labs/multilingual-reranker-base": 1.2,
+}
+MEANING, WORDS = (0.0, 0.8, 1.6, 3.2, 4.8, 6.4), (0.0, 0.8, 1.6, 3.2, 4.8)
 SHORTEST = 200   # characters of a passage that a question can be asked about
 AT_ONCE = 4
+TRIES = 4        # passages for each question, at most
 
 STYLES = (
     "a whole question, the way you would ask a person",
@@ -66,12 +90,14 @@ class Asked:
     passage: str  # the id of the one it was written about
 
 
-def questions_about(collection: Collection, count: int, say: Callable[[str], None] = lambda _: None, seed: int = 1) -> list[Asked]:
+def questions_about(collection: Collection, count: int, say: Callable[[str], None] = lambda _: None, leave_out: Sequence[Asked] = ()) -> Iterator[Asked]:
     """
     Questions with known answers, spread over the documents. Those that the
-    passage doesn't bear out are left out, so there can be fewer.
+    passage doesn't bear out are left out, and other passages take their place,
+    up to a point.
     """
-    chosen = _spread([p for p in collection.everything() if len(p.text) >= SHORTEST], count, random.Random(seed))
+    known = {each.passage for each in leave_out}
+    chosen = _spread([p for p in collection.everything() if len(p.text) >= SHORTEST and p.id not in known], TRIES * count, random.Random(1))
 
     def one(job: tuple[int, Passage]) -> Asked | None:
         number, passage = job
@@ -84,14 +110,19 @@ def questions_about(collection: Collection, count: int, say: Callable[[str], Non
             log.debug("Left out: %s", said)
         return asked
 
-    made: dict[str, Asked] = {}
+    made = {each.question.casefold() for each in leave_out}
+    good, told, jobs = 0, 0, list(enumerate(chosen, len(leave_out)))
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        for number, asked in enumerate(pool.map(one, enumerate(chosen)), 1):
-            if asked:
-                made.setdefault(asked.question.casefold(), asked)
-            if number % 10 == 0 or number == len(chosen):
-                say(f"  {number} of {len(chosen)} passages, {len(made)} good questions")
-    return list(made.values())
+        while good < count and jobs:
+            for asked in pool.map(one, jobs[:AT_ONCE]):
+                if asked and good < count and asked.question.casefold() not in made:
+                    made.add(asked.question.casefold())
+                    good += 1
+                    yield asked
+            jobs = jobs[AT_ONCE:]
+            if good >= told + 10 or good >= count or not jobs:
+                told = good
+                say(f"  {good} of {count} questions")
 
 
 def _spread(passages: list[Passage], count: int, chance: random.Random) -> list[Passage]:
@@ -122,35 +153,239 @@ def _checked(said: dict, passage: Passage) -> Asked | None:
     return Asked(question, words, passage.id)
 
 
-# ── what the search finds for them ─────────────────────────────────────────────
+def questions_for(name: str, collection: Collection, count: int, say: Callable[[str], None], new: bool = False) -> list[Asked]:
+    """Those from the last time that still hold, and new ones for the rest."""
+    kept: list[Asked] = []
+    path = WRITTEN / f"{name}.json"
+    if not new:
+        try:
+            before = [Asked(**each) for each in json.loads(path.read_text("utf-8"))]
+            there = {p.id: squash(p.text) for p in collection.everything()} if before else {}
+            kept = [each for each in before if squash(each.words) in there.get(each.passage, "")][:count]
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, TypeError) as error:
+            log.warning("Raven can't read %s, so it writes new questions: %s", path, error)
+    if kept:
+        say(f"  {len(kept)} questions from the last time still hold")
+    if len(kept) < count:
+        WRITTEN.mkdir(parents=True, exist_ok=True)
+        for asked in questions_about(collection, count - len(kept), say, list(kept)):
+            kept.append(asked)  # saved one by one, so that nothing is lost when someone stops it
+            path.write_text(json.dumps([asdict(each) for each in kept], ensure_ascii=False, indent=1), "utf-8")
+    return kept
+
+
+# ── trying ways of ordering ────────────────────────────────────────────────────
 
 @dataclass
 class Case:
-    """What came up for a question, before it is put in order. Passages are named by numbers here."""
-    meaning: list[list[float]]  # number and score of what the search by meaning found, best first
-    words: list[list[float]]    # and the search by words
-    rerank: list[float]         # what the reranker thinks of each
-    right: list[int]            # the ones that hold the answer
+    """What the search brings for a question, before a reranker sees it."""
+    asked: Asked
+    finds: tuple[ordering.Finds, ordering.Finds]  # by meaning and by words
+    listed: list[str]
+    texts: list[str]
+    right: set[str]  # those that hold the answer
 
 
 def case_for(asked: Asked, collection: Collection) -> Case:
-    """Search for a question, and see which of the passages answer it."""
     vector = get_embedder().questions([asked.question])[0]
-    meaning, words = collection.by_meaning(vector, DEPTH), collection.by_words(asked.question, DEPTH)
-    found = {p.id: p for p in [*meaning, *words]}
-    place = {key: number for number, key in enumerate(found)}
-    wanted = squash(asked.words)
-    scores = get_reranker().score([asked.question], [p.about_and_text for p in found.values()])[0] if found and RERANKER_MODEL else [0.5] * len(found)
-    return Case(
-        [[place[p.id], round(p.score, 5)] for p in meaning], [[place[p.id], round(p.score, 4)] for p in words],
-        [round(float(score), 6) for score in scores],
-        [place[p.id] for p in found.values() if p.id == asked.passage or wanted in squash(p.text)],
-    )
+    both = collection.by_meaning(vector, DENSE_TOP_K), collection.by_words(asked.question, SPARSE_TOP_K)
+    found = {p.id: p for passages in both for p in passages}
+    finds = tuple([(p.id, p.score) for p in passages] for passages in both)
+    listed, wanted = ordering.shortlist(finds, ROOM), squash(asked.words)
+    return Case(asked, finds, listed, [found[key].about_and_text for key in listed],
+                {key for key in listed if key == asked.passage or wanted in squash(found[key].text)})
 
 
-def in_order(case: Case, weights: ordering.Weights, depth: int) -> list[int]:
-    """The passages of a case, best first, as app/retriever.py would have them."""
-    searches = [(case.meaning[:depth], case.words[:depth])]
-    listed = ordering.shortlist(searches[0], depth)
-    fits = ordering.fits(listed, searches, {key: case.rerank[key] for key in listed}, weights)
-    return sorted(listed, key=fits.__getitem__, reverse=True)
+def gain(case: Case, reranked: dict[str, float] | None, weights: Weights) -> float:
+    """1 when a right passage stands first, a half when it is second, and nothing when the model wouldn't see it."""
+    fits = ordering.fits(case.listed, [case.finds], reranked, weights)
+    best = sorted(case.listed, key=fits.__getitem__, reverse=True)[:RERANK_TOP_N]
+    return next((1 / place for place, key in enumerate(best, 1) if key in case.right), 0.0)
+
+
+def ways(reranker: str) -> list[Choice]:
+    usual = ordering.USUAL
+    each = {Weights(meaning, words) for meaning in MEANING for words in WORDS} | {usual}
+    near = sorted(each, key=lambda w: abs(w.meaning - usual.meaning) + abs(w.words - usual.words))
+    return [Choice(reranker, weights) for weights in near if reranker or weights.meaning or weights.words]
+
+
+@dataclass
+class Verdict:
+    """What came out of trying."""
+    best: Choice
+    usual: list[float]   # the gain of every question with the usual way
+    honest: list[float]  # and with the best way, chosen without looking at that question
+    sure: float          # how likely it is that the best way is really better
+
+    @property
+    def is_better(self) -> bool:
+        return self.sure >= SURE
+
+
+def compare(gains: dict[Choice, list[float]], usual: Choice, parts: int = 5, seed: int = 1) -> Verdict:
+    """
+    The way that puts right passages highest, and whether to trust it. Among
+    many ways one always looks good by luck. So each fifth of the questions is
+    judged with the way that did best on the other four, and only that counts.
+    The order of `gains` decides between equals.
+    """
+    count, chance = len(gains[usual]), random.Random(seed)
+    shuffled = chance.sample(range(count), count)
+
+    def best_on(numbers: Sequence[int]) -> Choice:
+        return max(gains, key=lambda way: round(sum(gains[way][n] for n in numbers), 9))
+
+    honest = [0.0] * count
+    for part in range(parts):
+        left_out = shuffled[part::parts]
+        way = best_on([n for n in range(count) if n not in set(left_out)])
+        for n in left_out:
+            honest[n] = gains[way][n]
+    apart = [new - old for new, old in zip(honest, gains[usual], strict=True)]
+    draws = [sum(chance.choices(apart, k=count)) for _ in range(4000)]
+    return Verdict(best_on(range(count)), gains[usual], honest, sum(draw > 1e-9 for draw in draws) / len(draws))
+
+
+def scores_of(reranker: str, cases: list[Case], within: float, say: Callable[[str], None]) -> tuple[list[dict[str, float]], float] | None:
+    """What a reranker makes of every case, and its usual time for one. Nothing when it is slower than `within` seconds."""
+    model = get_reranker(reranker)
+    made, times = [], []
+    for case in cases:
+        began = time.perf_counter()
+        scores = model.score([case.asked.question], case.texts)[0] if case.texts else []
+        times.append(time.perf_counter() - began)
+        made.append(dict(zip(case.listed, scores, strict=True)))
+        if len(times) in (4, 10, 30) and (took := _middle(times[1:])) > within:  # the first one warms up
+            say(f"  {reranker}: about {took:.1f} seconds for a question on this computer, too slow")
+            return None
+    took = _middle(times[1:] or times)
+    say(f"  {reranker}: {took:.1f} seconds for a question")
+    return made, took
+
+
+def _middle(numbers: list[float]) -> float:
+    return sorted(numbers)[len(numbers) // 2]
+
+
+def tune(name: str, count: int, rerankers: Sequence[str], within: float, say: Callable[[str], None] = print, new: bool = False) -> tuple[Verdict, dict]:
+    """Find what suits a collection. Says what it found, and what to keep of it, and changes nothing."""
+    collection, usual = Collection(name, get_embedder().name), Choice(RERANKER_MODEL, ordering.USUAL)
+    say("Writing questions about it" if new or not (WRITTEN / f"{name}.json").exists() else "Looking for the questions")
+    asked = questions_for(name, collection, count, say, new)
+    if len(asked) < FEWEST:
+        raise RavenError(
+            f"There are only {len(asked)} good questions about '{name}', and it takes {FEWEST} to tell luck from a better search. "
+            "The collection is too small for tuning, or the model that writes the questions is.", status=422, code="too_few_questions")
+    say(f"Searching for {len(asked)} questions")
+    cases = [case_for(each, collection) for each in asked]
+    gains: dict[Choice, list[float]] = {}
+    times: dict[str, float] = {}
+    for reranker in dict.fromkeys([usual.reranker, *rerankers]):
+        try:
+            tried = scores_of(reranker, cases, float("inf") if reranker == usual.reranker else max(within, times[usual.reranker]), say) \
+                if reranker else ([None] * len(cases), 0.0)
+        except RavenError as error:
+            if reranker == usual.reranker:
+                raise
+            say(f"  {reranker} is left out. {error.message}")
+            continue
+        finally:
+            if reranker != usual.reranker:
+                let_go(reranker)
+        if tried:
+            told, times[reranker] = tried
+            gains |= {way: [gain(case, each, way.weights) for case, each in zip(cases, told, strict=True)] for way in ways(reranker)}
+    verdict = compare(gains, usual)
+    return verdict, {
+        "embedder": EMBED_MODEL, "usual_reranker": RERANKER_MODEL, "reranker": verdict.best.reranker,
+        "meaning": verdict.best.weights.meaning, "words": verdict.best.weights.words,
+        "on": date.today().isoformat(), "questions": len(cases), "seconds": round(times[verdict.best.reranker], 2),
+        "first_before": _first(verdict.usual), "first_after": _first(verdict.honest),
+        "mean_before": round(sum(verdict.usual) / len(cases), 4), "mean_after": round(sum(verdict.honest) / len(cases), 4),
+    }
+
+
+def _first(gains: list[float]) -> int:
+    """Of 100 questions, how many have a right passage first."""
+    return round(100 * sum(each == 1 for each in gains) / len(gains))
+
+
+# ── the command ────────────────────────────────────────────────────────────────
+
+def _in_words(kept: dict) -> str:
+    reranker = kept["reranker"] or "no reranker"
+    return (f"{reranker}, meaning {kept['meaning']:g}, words {kept['words']:g}. The right passage came first for "
+            f"{kept['first_after']} of 100 questions, in place of {kept['first_before']}. Found {kept['on']}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Find the search settings that suit a collection")
+    parser.add_argument("collection", nargs="?", help="the collection, as in 'raven collections'")
+    parser.add_argument("--questions", type=int, default=120, help="how many to write and try (default: 120)")
+    parser.add_argument("--rerankers", nargs="+", metavar="MODEL", help="rerankers to try, by their names on Hugging Face. 'none' tries only the order")
+    parser.add_argument("--within", type=float, default=2.0, metavar="SECONDS",
+                        help="the longest that reranking may take for a question on this computer (default: 2, or what it takes now)")
+    parser.add_argument("--new-questions", action="store_true", help="don't use those from the last time again")
+    parser.add_argument("--yes", action="store_true", help="begin without asking")
+    parser.add_argument("--show", action="store_true", help="show what was found for every collection")
+    parser.add_argument("--undo", action="store_true", help="go back to the usual search for this collection")
+    given = parser.parse_args()
+    if given.show:
+        for name, kept in ordering.tuned().items():
+            stands = ordering.choice_for(name) != Choice(RERANKER_MODEL, ordering.USUAL)
+            print(f"{name}: {_in_words(kept)}{'' if stands else '. Not used now, because the embedder or the reranker in your settings changed since'}")
+        if not ordering.tuned():
+            print("No collection is tuned yet. Begin with: raven tune COLLECTION")
+        return 0
+    if not given.collection:
+        parser.error("which collection? 'raven collections' lists them")
+    name = given.collection
+    if given.undo:
+        print(f"'{name}' has the usual search again" if ordering.keep(name, None) else f"'{name}' wasn't tuned")
+        return 0
+    try:
+        if name == EVERYTHING or name not in sizes():
+            raise RavenError(f"There is no collection '{name}'. 'raven collections' lists them", status=404, code="unknown_collection")
+        if given.rerankers:
+            others = [each for each in given.rerankers if each != "none"]
+        else:
+            others = [] if RERANKER_SERVER_URL or not RERANKER_MODEL else [each for each in TRY if each != RERANKER_MODEL]
+        if not given.yes and not _agrees(name, given.questions, others):
+            return 1
+        verdict, found = tune(name, max(FEWEST, given.questions), others, given.within, new=given.new_questions)
+    except RavenError as error:
+        print(f"✗ {error.message}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\nStopped. Nothing has changed, and the questions so far are kept")
+        return 130
+    if verdict.best == Choice(RERANKER_MODEL, ordering.USUAL):
+        ordering.keep(name, None)
+        print(f"✓ The usual search suits '{name}' best, so it stays")
+    elif not verdict.is_better:
+        ordering.keep(name, None)
+        print(f"✓ Nothing was clearly better than the usual search, so it stays. The best other way: {_in_words(found)}")
+    else:
+        ordering.keep(name, found)
+        print(f"✓ '{name}' is tuned: {_in_words(found)}\n  It counts from the next question on. Back to the usual search: raven tune {name} --undo")
+    return 0
+
+
+def _agrees(name: str, count: int, others: list[str]) -> bool:
+    print(f"Raven has your model write {count} questions about '{name}', and tries how well the search finds their answers.")
+    if others:
+        print("It tries these rerankers too, and downloads those that aren't here yet:")
+        for each in others:
+            print(f"  {each}" + (f", about {TRY[each]:g} GB" if TRY.get(each) else ""))
+    try:
+        return input("Begin? [Y/n] ").strip().casefold() in ("", "y", "yes")
+    except EOFError:
+        print("\nAdd --yes to begin without being asked")
+        return False
+
+
+if __name__ == "__main__":
+    sys.exit(main())

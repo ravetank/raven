@@ -37,7 +37,7 @@ from config.settings import (
     PASSAGE_NOTES,
     RAW_DIR,
 )
-from app import notes, places, splitting, store, unanswered
+from app import notes, ordering, places, splitting, store, unanswered
 from app.embedder import Embedder, get_embedder
 from app.errors import RavenError
 from app.store import Passage
@@ -279,6 +279,7 @@ def remove_collection(collection: str, documents: bool = True) -> list[str]:
     with _alone():
         gone = store.forget_collection(collection)
         unanswered.forget(collection)
+        ordering.forget(collection)
         for folder in gone if documents else []:
             place = RAW_DIR / folder
             if place.parent != RAW_DIR or folder.startswith("."):

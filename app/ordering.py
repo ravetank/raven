@@ -14,7 +14,8 @@ from dataclasses import dataclass
 from config.settings import DATA_DIR, EMBED_MODEL, MEANING_WEIGHT, RERANKER_MODEL, WORDS_WEIGHT
 
 log = logging.getLogger("raven")
-TUNED = DATA_DIR / "tuned.json"  # what app/tuning.py found out for each collection
+TUNED = DATA_DIR / "tuned.json"  # what app/tuning.py found out for each collection, see Choice
+WRITTEN = DATA_DIR / "tuning"    # the questions that it was found out with
 
 Finds = Sequence[tuple[str, float]]  # passages with their scores, best first
 
@@ -29,6 +30,13 @@ class Weights:
 USUAL = Weights(MEANING_WEIGHT, WORDS_WEIGHT)
 
 
+@dataclass(frozen=True)
+class Choice:
+    """How the finds of a collection are put in order."""
+    reranker: str
+    weights: Weights
+
+
 def tuned() -> dict[str, dict]:
     """Every collection that was tuned, with what came out of it."""
     try:
@@ -41,15 +49,39 @@ def tuned() -> dict[str, dict]:
         return {}
 
 
-def weights_for(collection: str) -> Weights:
-    """The weights of a collection. Those from tuning hold for the models they were found with."""
-    kept = tuned().get(collection)
-    if not isinstance(kept, dict) or (kept.get("embedder"), kept.get("reranker")) != (EMBED_MODEL, RERANKER_MODEL):
-        return USUAL
+def choice_for(collection: str) -> Choice:
+    """
+    What tuning chose for a collection, or else the settings. Whoever changes
+    the embedder or the reranker in the settings wants the new one, so what was
+    chosen before that doesn't count any more.
+    """
+    usual, kept = Choice(RERANKER_MODEL, USUAL), tuned().get(collection)
+    if not isinstance(kept, dict) or (kept.get("embedder"), kept.get("usual_reranker")) != (EMBED_MODEL, RERANKER_MODEL):
+        return usual
     try:
-        return Weights(float(kept["meaning"]), float(kept["words"]))
+        return Choice(str(kept["reranker"]), Weights(float(kept["meaning"]), float(kept["words"])))
     except (KeyError, TypeError, ValueError):
-        return USUAL
+        return usual
+
+
+def keep(collection: str, found: dict | None) -> bool:
+    """Remember what tuning found for a collection, or forget it. Says whether there was anything before."""
+    everything = tuned()
+    before = everything.pop(collection, None)
+    if found is not None:
+        everything[collection] = found
+    if found is not None or before is not None:
+        TUNED.parent.mkdir(parents=True, exist_ok=True)
+        beside = TUNED.with_suffix(".new")
+        beside.write_text(json.dumps(everything, indent=1), "utf-8")
+        beside.replace(TUNED)
+    return before is not None
+
+
+def forget(collection: str) -> None:
+    """Everything that tuning kept about a collection."""
+    keep(collection, None)
+    (WRITTEN / f"{collection}.json").unlink(missing_ok=True)
 
 
 def shortlist(searches: Iterable[Finds], room: int) -> list[str]:

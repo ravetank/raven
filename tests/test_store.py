@@ -106,10 +106,14 @@ def test_a_removed_collection_is_gone_with_its_documents(two):
     fact = two.store.Fact("p1", "gear", "a.md", "mixer", "Mixer", "", "curve settings", "three", "", "three settings")
     two.store.replace_facts("gear", two.settings.EMBED_MODEL, [], [(fact, np.float32(embed("mixer")).tobytes())])
     two.store.keep_read("gear", "mark", [])
+    ordering = two.ingest.ordering
+    ordering.keep("gear", {"reranker": "x"})
+    ordering.WRITTEN.mkdir()
+    (ordering.WRITTEN / "gear.json").write_text("[]")
     assert two.ingest.remove_collection("gear") == ["gear"]
     assert set(two.store.sizes()) == {"work", "everything_else"} and not (two.raw / "gear").exists() and (two.raw / "work").exists()
     assert {p.source for p in open_(two, "all").everything()} == {"work"}
-    assert not two.store.read_for_facts("gear")
+    assert not two.store.read_for_facts("gear") and not ordering.tuned() and not list(ordering.WRITTEN.iterdir())
     assert two.client().delete("/v1/collections/gear").status_code == 404
     assert two.client().delete("/v1/collections/work").json() == {"collection": "work", "removed": []}
     with pytest.raises(Exception, match="no collection named 'gear'"):
