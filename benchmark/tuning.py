@@ -9,6 +9,7 @@ way of ordering can then be tried in a moment.
 
 import argparse
 import json
+import logging
 import time
 from pathlib import Path
 
@@ -106,12 +107,16 @@ def main() -> None:
     parser.add_argument("save", type=Path)
     parser.add_argument("--part", default="1/1")
     parser.add_argument("--count", type=int, default=60, help="passages of each collection to ask about")
+    parser.add_argument("--show", action="store_true", help="show the questions that are left out")
     parser.add_argument("--room", type=int, default=30, help="passages that the reranker gets")
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
     args = parser.parse_args()
     from benchmark import run
 
     run.set_up(args.set, run.WHERE_IT_RUNS)
+    if args.show:
+        logging.basicConfig(level=logging.INFO)
+        logging.getLogger("raven").setLevel(logging.DEBUG)
     made = {"gather": lambda: gather(args.part), "ask": lambda: ask_about(args.part, args.count), "rerank": lambda: reranked(args.part, args.room)}[args.what]()
     args.save.write_text(json.dumps(made), encoding="utf-8")
 
