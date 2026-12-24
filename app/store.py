@@ -272,7 +272,7 @@ class Collection:
     def facts_by_words(self, words: str, limit: int) -> list[Fact]:
         if not self.has_facts:
             return []
-        found = self._facts.search(words, query_type="fts", fts_columns="words")
+        found = self._facts.search(MatchQuery(words, "words"), query_type="fts")
         return _facts_in(found.where(self._here, prefilter=True), limit, "_score")
 
     def names(self) -> list[str]:
