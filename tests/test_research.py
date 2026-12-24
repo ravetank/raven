@@ -13,9 +13,10 @@ FIRST = {
     "about": "Roland Fantom F8", "wants": "playing it on stage", "limits": [{"name": "firmware", "value": "3.0 or newer", "must": True}],
     "kinds": ["manual", "forum"], "sites": [], "without": [], "language": "en",
 }
-SURE = {"unclear": False, "question": "", "choices": [], "about": "Roland Fantom 8", "other_names": ["Fantom-8"]}
+SURE = {"things": ["Roland Fantom 8 (2019)", "Roland Fantom 08 (2022)"], "meant": 1, "same_sources": False, "question": "", "about": "Roland Fantom 8", "other_names": ["Fantom-8"]}
 UNSURE = {
-    "unclear": True, "question": "Which Fantom do you have?", "choices": ["Roland Fantom 8 (2019)", "Roland Fantom 08 (2022)"],
+    "things": ["Roland Fantom 8 (2019)", "Roland Fantom 08 (2022)"], "meant": 0, "same_sources": False,
+    "question": "Which Fantom do you have?",
     "about": "Roland Fantom F8", "other_names": [],
 }
 
@@ -91,14 +92,14 @@ def test_an_unclear_name_leads_to_one_question_and_never_to_a_second(world):
     world.model.second = UNSURE
     run = world.find.Research.begin("Roland Fantom F8")
     assert (run.state, run.subject.question) == ("question", "Which Fantom do you have?")
-    assert run.subject.choices == UNSURE["choices"]
+    assert run.subject.choices == UNSURE["things"]
     run.answer("Roland Fantom 8 (2019)")
     assert run.state == "ready" and not run.subject.question, "the model would ask again, and Raven doesn't"
     assert "THEY ANSWERED: Roland Fantom 8 (2019)" in world.model.requests[-1]
 
 
 @pytest.mark.parametrize("second", [
-    {**UNSURE, "choices": ["Only one"]}, {**UNSURE, "question": ""}, {**UNSURE, "unclear": "no"}, {"hello": 1}, {},
+    {**UNSURE, "things": ["Only one"]}, {**UNSURE, "question": ""}, {**UNSURE, "meant": "0"}, {**UNSURE, "same_sources": True}, {"hello": 1}, {},
 ])
 def test_a_reply_that_makes_no_sense_never_leads_to_a_question(world, second):
     world.model.second = second
@@ -345,3 +346,11 @@ def test_a_request_counts_as_understood_when_every_part_was_taken(world):
     assert requests.missing(wanted, subject) == []
     subject.about, subject.limits = "Shimano brakes", []
     assert requests.missing(wanted, subject) == ["M8120", "XT|Deore"]
+
+
+@pytest.mark.parametrize("wants, kept", [("replacing the battery, service documents", True), ("service documents", False)])
+def test_what_a_model_leaves_out_of_a_request_is_put_back(world, wants, kept):
+    world.model.first = {**FIRST, "about": "Korg M1", "wants": wants, "limits": []}
+    request = "How do I replace the battery in a Korg M1? I want service documents"
+    subject, _ = world.find.understand(request, world.search.Purse(1))
+    assert subject.wants == (wants if kept else request)
