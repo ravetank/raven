@@ -185,6 +185,13 @@ uv run python -m benchmark requests
 
 `requests.toml` holds 40 plain requests over 12 subjects, 10 of them with a name that could be several things. The model that plans the research has to name the right thing with every limit for 95% of them, and to ask its one question for those 10 and for no other. What a search would show stands in the file, so this needs no search service. A person still has to check the requests.
 
+```
+uv run python -m benchmark sorting
+uv run python -m benchmark claims
+```
+
+`sorting.toml` holds 48 short invented pages for 6 requests, each with the pile it belongs in at the stop Exact. It counts how many pages under "fits" really fit, and how many of those that fit are found there. The real test wants 300 real pages, labelled by a person. `claims.toml` holds 50 invented claims. Each one is once copied by a second page, once contradicted, and once confirmed by someone else. A copy must never count as a second source, and at least 40 of the contradictions have to come out as disputed.
+
 ## Checking the citations
 
 ```

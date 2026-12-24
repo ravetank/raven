@@ -37,6 +37,7 @@ from config.settings import (
 from app import access, embedder, model_server, outside, sources, store
 from app.errors import RavenError
 from app.query import QueryEngine
+from app.research import api as research
 
 log = logging.getLogger("raven")
 
@@ -106,6 +107,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
+app.include_router(research.router)
 app.add_middleware(access.AccessCheck)
 # Added last, so it runs first. It tells a browser which pages may read the replies.
 app.add_middleware(

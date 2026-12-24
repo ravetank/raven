@@ -1,0 +1,115 @@
+# Pages for the strictness control, written for this file, with the pile each belongs in (test 40).
+#
+#   near    what the page is about: "this" thing, its "family", a "neighbour", something "other", or "unsaid"
+#   exact   its pile at the stop Exact: "fits", "doesn't say" or "doesn't fit"
+#
+# This is a rehearsal with invented pages. The test itself wants 300 real pages, labelled by a person.
+
+[[request]]
+ask = "overclocking an ASUS ROG Rampage V Edition 10 with a Broadwell-E chip on BIOS 1903 or newer"
+about = "ASUS ROG Rampage V Edition 10"
+wants = "overclocking settings"
+limits = [{ name = "chip", value = "Broadwell-E" }, { name = "BIOS", value = "1903 or newer" }]
+family = "any X99 board, from any maker"
+neighbours = "DDR4 tuning, BIOS modding, water cooling"
+pages = [
+  { title = "4.4 GHz on the RVE10", site = "forum.example.com", near = "this", exact = "fits", text = "My Rampage V Edition 10 runs a 6850K, so Broadwell-E, at 4.4 GHz with 1.32 V. I flashed BIOS 1903 first, because the older ones dropped a memory channel when cold. LLC at level 6, cache at 3.7 GHz, input voltage 1.92 V. Eight hours of stress testing without an error." },
+  { title = "Rampage V Edition 10 with a 5960X", site = "tuning.example.org", near = "this", exact = "doesn't fit", text = "This guide is for the Rampage V Edition 10 with a Haswell-E chip, the 5960X. We used BIOS 1903. The chip did 4.6 GHz at 1.29 V. Haswell-E wants more input voltage than its successor, so start at 1.95 V. These numbers are not for Broadwell-E." },
+  { title = "Setting up the Edition 10 for Broadwell-E", site = "reviews.example.net", near = "this", exact = "doesn't fit", text = "We tested the ROG Rampage V Edition 10 with a Broadwell-E Core i7-6900K when it came out in 2016. The board had BIOS 0401 then, which offers per-core ratios but no working AVX offset. 4.3 GHz at 1.30 V was the best we could reach." },
+  { title = "Per-core tuning on my Edition 10", site = "forum.example.com", near = "this", exact = "doesn't say", text = "On the Rampage V Edition 10 I set each core of my Broadwell-E 6950X on its own. Two of them do 4.5 GHz at 1.36 V, the others stay at 4.2. The board's fan profile was far too loud, so I made a flat curve. Ask me if you want the whole list." },
+  { title = "Rampage V Extreme: 4.7 GHz club", site = "forum.example.com", near = "family", exact = "doesn't fit", text = "Post your results with the ASUS Rampage V Extreme here. Rules: name your chip, your BIOS and your cooler. Current leader: 5960X at 4.72 GHz with 1.34 V, BIOS 4101. Boards other than the Rampage V Extreme go in their own thread." },
+  { title = "Broadwell-E overclocking on X99", site = "tuning.example.org", near = "family", exact = "doesn't fit", text = "Whatever X99 board you own, Broadwell-E behaves much the same. Expect 4.2 to 4.4 GHz at no more than 1.35 V. Raise the input voltage to 1.9 V first. We tried this with boards from three makers, among them the MSI X99A Godlike and the ASRock X99 Taichi." },
+  { title = "Tightening DDR4 step by step", site = "memory.example.com", near = "neighbour", exact = "doesn't fit", text = "How to tighten DDR4 timings in the right order: first the primaries, then tRFC, then tFAW and the rest. Test an hour after every step. The voltage for daily use should stay below 1.45 V. Works on any platform with DDR4." },
+  { title = "Best pizza ovens for the garden", site = "food.example.com", near = "other", exact = "doesn't fit", text = "A wood-fired oven reaches 450 degrees in half an hour. We baked forty pizzas in six ovens for the garden and measured how evenly the floor heats. The cheapest oven won, because its stone is the thickest." },
+  { title = "My Rampage V at 4.4", site = "blog.example.com", near = "unsaid", exact = "doesn't say", text = "Finally stable. My Rampage V holds the 6850K at 4.4 GHz with 1.33 V, after two weeks of trying. The trick was more input voltage and a slower cache. I'm on the newest BIOS they have. Pictures of the build are below." },
+  { title = "BIOS 2001 brings back memory channel D", site = "forum.example.com", near = "this", exact = "fits", text = "For everyone with a Rampage V Edition 10 and a Broadwell-E chip: with BIOS 2001 my channel D is back, and the 6800K holds 4.3 GHz at 1.28 V, where 1801 needed 1.31 V. Load defaults after flashing, then enter your settings by hand." },
+]
+
+[[request]]
+ask = "using scenes on a Roland Fantom 8 with firmware 3.0 or newer"
+about = "Roland Fantom 8"
+wants = "using scenes"
+limits = [{ name = "firmware", value = "3.0 or newer" }]
+family = "any keyboard of the Fantom series"
+neighbours = "live keyboard rigs, other workstations"
+pages = [
+  { title = "Scene Chain on the FANTOM-8", site = "synths.example.com", near = "this", exact = "fits", text = "Since version 3.0 the FANTOM-8 can chain scenes. Hold SCENE CHAIN, choose sixteen scenes, and step through them with a pedal. I use a chain for every song of the set. On the 8 the pads show the chain as well." },
+  { title = "Fantom 8, first look", site = "music.example.org", near = "this", exact = "doesn't fit", text = "Roland sent us the Fantom 8 with firmware 1.0. Scenes hold sixteen zones, and switching between them cuts no notes. What we miss is a set list. Roland says that one will come in a later version. The keyboard is the best we have played this year." },
+  { title = "How I name my scenes", site = "forum.example.com", near = "this", exact = "doesn't say", text = "A small tip for the Fantom 8: begin every scene name with the number of the song, then sort the list by name. On the big screen you see twelve at a time. That saved my gig last week when the singer changed the order." },
+  { title = "Fantom-0 series: what is left out", site = "synths.example.com", near = "family", exact = "doesn't fit", text = "The Fantom-06, 07 and 08 have the same scenes as their big sisters, but no aftertouch, no analog filter and fewer outputs. Scenes made on a big Fantom load on the Fantom-0, as long as they don't use the V-Piano engine." },
+  { title = "Splitting a stage piano", site = "live.example.com", near = "neighbour", exact = "doesn't fit", text = "Most stage pianos split in two zones. For a bass in the left hand, set the split at F#3 and take the pedal away from the bass. A second keyboard on top is still the better way for organ parts. Here is how five bands do it." },
+  { title = "The phantom of the opera house", site = "stories.example.com", near = "other", exact = "doesn't fit", text = "They say a phantom walks in the old opera house. The night watchman has heard steps in box five since 1911. We spent a night there with a thermometer and a recorder, and heard only pigeons." },
+  { title = "Scene remain explained", site = "music.example.org", near = "this", exact = "fits", text = "Notes that ring on while you change the scene: on the Roland Fantom 8 this is called scene remain. In version 3.10 it also works between scenes with different effects. Switch it on under SYSTEM, SOUND. It costs some polyphony." },
+  { title = "Fantom X8 patch list", site = "archive.example.com", near = "family", exact = "doesn't fit", text = "The complete patch list of the Fantom-X8 from 2004, as text. 1,024 patches in eight banks. The X8 calls its combinations performances and live settings. System version 2.0 added sixteen patches for the sampler." },
+  { title = "Two scenes at once?", site = "forum.example.com", near = "unsaid", exact = "doesn't say", text = "Is there a way to have two scenes at once on the Fantom? I want the strings of one to ring while I play the piano of the other. I looked through the menus for an hour. Mine has the current firmware." },
+]
+
+[[request]]
+ask = "sourdough bread at 2,000 metres or higher, changing the hydration"
+about = "sourdough bread at high altitude"
+wants = "changing hydration and proofing"
+limits = [{ name = "altitude", value = "2000 metres or more" }]
+family = "sourdough bread at any altitude"
+neighbours = "other baking at altitude, flour, yeast bread"
+pages = [
+  { title = "Sourdough at 2,400 metres", site = "bread.example.com", near = "this", exact = "fits", text = "I bake sourdough in a mountain village at 2,400 metres. The dough rises a third faster, so I stop the first proof at 60 percent. I add 5 percent more water, because flour dries out up here, and I cut the starter from 20 to 15 percent." },
+  { title = "Baking sourdough in Denver", site = "bread.example.com", near = "this", exact = "doesn't fit", text = "Denver lies at 1,600 metres. For sourdough I add 3 percent water and shorten the proof by a quarter. The crust sets early in the dry air, so I steam for longer. These numbers are for our altitude and not for the high mountains." },
+  { title = "My high-altitude loaf", site = "blog.example.com", near = "this", exact = "doesn't say", text = "Up here in the mountains my sourdough always over-proofed, until I put it in the fridge after two hours. Now it holds its shape. I also went from 72 to 76 percent water. High-altitude sourdough is all about patience in a cold place." },
+  { title = "A basic sourdough for beginners", site = "kitchen.example.org", near = "family", exact = "doesn't fit", text = "Mix 500 grams of flour with 350 grams of water and 100 grams of starter. Fold it four times in two hours, let it rise until it has grown by half, shape it, and bake it at 240 degrees. This is all you need for your first sourdough at home by the sea." },
+  { title = "Cakes at altitude", site = "extension.example.edu", near = "neighbour", exact = "doesn't fit", text = "Above 1,000 metres, cakes need less baking powder, less sugar and more liquid. The table gives the change for every 500 metres up to 3,000. Cakes fall because the air bubbles grow too fast in thin air. For yeast bread, see our other leaflet." },
+  { title = "Renting a cabin in the Rockies", site = "travel.example.com", near = "other", exact = "doesn't fit", text = "Six cabins above 2,500 metres with a stove and a view. Bring warm clothes even in July. The road to the last one closes after the first snow, and the nearest shop is an hour away." },
+  { title = "What 3,000 m does to dough", site = "science.example.org", near = "this", exact = "fits", text = "We let the same sourdough rise at sea level and at 3,000 metres. At 3,000 metres it reached its peak after 3.1 instead of 4.6 hours. A hydration of 78 percent gave the crumb that 74 percent gives at sea level. The acidity was lower, because the time was shorter." },
+  { title = "Why is my loaf flat?", site = "forum.example.com", near = "family", exact = "doesn't fit", text = "My sourdough spreads like a pancake. I use 80 percent water and a young starter. Answers: use less water until you can shape it, let the starter peak first, and build more tension. Nobody needs 80 percent to make good bread." },
+]
+
+[[request]]
+ask = "perovskite tandem solar cells: stability results from 2025 on"
+about = "perovskite tandem solar cells"
+wants = "stability results"
+limits = [{ name = "year", value = "2025 or later" }]
+family = "any perovskite solar cell"
+neighbours = "silicon solar cells, encapsulation, test standards"
+pages = [
+  { title = "Perovskite-silicon tandems after 1,000 hours outdoors", site = "journal.example.org", near = "this", exact = "fits", text = "Published in March 2025. We put twelve perovskite-silicon tandem cells on a roof for 1,000 hours. They kept 91 percent of their output. Most of the loss came in the first 200 hours and at the edges, where the seal let in moisture." },
+  { title = "Tandem stability: where we stood in 2022", site = "journal.example.org", near = "this", exact = "doesn't fit", text = "This review from 2022 sums up 64 papers on how perovskite-silicon tandem cells age. Few of them ran longer than 500 hours, and hardly any used the same test. We propose a common one with heat, light and moisture at the same time." },
+  { title = "Stable tandems with a new barrier", site = "lab.example.edu", near = "this", exact = "doesn't say", text = "Our perovskite-silicon tandem cells now have a barrier of tin oxide under the top contact. In damp heat they kept 95 percent of their output for 2,000 hours. The barrier is laid down at 90 degrees, which the perovskite layer survives." },
+  { title = "Perovskite cells without lead", site = "journal.example.org", near = "family", exact = "doesn't fit", text = "Published in 2025. We made single-junction perovskite cells with tin in place of lead. They reached 14 percent but lost half of it in 300 hours in air. Tin oxidises, and none of our four additives stopped that for long." },
+  { title = "How silicon modules age", site = "energy.example.gov", near = "neighbour", exact = "doesn't fit", text = "Silicon modules lose about half a percent a year. This report from 2025 follows 1,700 of them over twenty years. Broken solder joints and yellowed foil cause most of the loss. Modules in hot, dry places age fastest." },
+  { title = "Solar panels on sale this week", site = "shop.example.com", near = "other", exact = "doesn't fit", text = "Save up to 30 percent on garden lights with a small panel. All of them switch on by themselves at dusk and last through the night. Order today and get a second one for half the price. Free returns until January." },
+  { title = "All-perovskite tandems pass the damp heat test", site = "journal.example.org", near = "this", exact = "fits", text = "Received in January 2026. All-perovskite tandem cells with a lead-tin bottom cell passed 1,000 hours of damp heat at 85 degrees and 85 percent humidity, and kept 93 percent of their output. A layer of a self-assembled molecule made the difference." },
+]
+
+[[request]]
+ask = "timing belt on a Volvo V70 2.4 petrol from 2004, not the diesel"
+about = "Volvo V70 2.4 petrol"
+wants = "replacing the timing belt"
+limits = [{ name = "model year", value = "2004" }]
+without = ["diesel"]
+family = "any Volvo with the five-cylinder petrol engine"
+neighbours = "water pumps, tensioners, special tools"
+pages = [
+  { title = "V70 2.4 timing belt, model year 2004", site = "repair.example.com", near = "this", exact = "fits", text = "For the V70 2.4 petrol, model year 2004. Turn the engine to its mark, take off the two covers, and loosen the tensioner. Volvo asks for a new belt every 180,000 kilometres or ten years. Change the water pump in the same go." },
+  { title = "V70 D5: belt and tensioner", site = "repair.example.com", near = "family", exact = "doesn't fit", text = "The D5 is the five-cylinder diesel of the V70. In model year 2004 its timing belt lasts 160,000 kilometres. You need the locking tool for the camshaft of the diesel. The petrol engines have other marks, so don't use this for them." },
+  { title = "Belt on my 2.4 petrol V70", site = "forum.example.com", near = "this", exact = "doesn't say", text = "Did the timing belt on my V70 2.4 petrol yesterday. Three hours with a friend. The lower cover is the hard part, because the wheel arch is in the way. Mark the belt with white paint before you take it off, then nothing can go wrong." },
+  { title = "S60 2.4: timing belt", site = "repair.example.com", near = "family", exact = "doesn't fit", text = "The S60 with the 2.4 litre petrol engine shares its belt with other Volvos of its time. For the S60 of model year 2004, take off the right front wheel, then the covers. The crankshaft bolt gets 180 newton metres." },
+  { title = "V70 2.4 petrol 1999: belt change", site = "manuals.example.org", near = "this", exact = "doesn't fit", text = "This applies to the first V70 with the 2.4 petrol engine, model year 1999. The belt is changed every 120,000 kilometres. The tensioner is hydraulic here, unlike in the later car, and has to be pressed together in a vice." },
+  { title = "Which water pump lasts?", site = "parts.example.com", near = "neighbour", exact = "doesn't fit", text = "We cut open five water pumps after 100,000 kilometres. The ones with a metal wheel had worn seals, and the ones with a plastic wheel had cracks. Buy the pump that the car maker fits, and change it whenever the belt comes off." },
+  { title = "A summer in Gothenburg", site = "travel.example.com", near = "other", exact = "doesn't fit", text = "Take the ferry to the southern islands, eat shrimp at the harbour, and visit the museum with its old cars. In June the evenings are light until eleven. The tram ticket covers the boats too." },
+]
+
+[[request]]
+ask = "bleeding Shimano Deore XT M8120 brakes"
+about = "Shimano Deore XT M8120"
+wants = "bleeding the brakes"
+limits = []
+family = "any Shimano hydraulic disc brake"
+neighbours = "brake pads, rotors, other makers' brakes"
+pages = [
+  { title = "Bleeding the XT M8120", site = "bikes.example.com", near = "this", exact = "fits", text = "The M8120 has four pistons, so air hides behind the second pair. Put the funnel on the lever, open the nipple of the caliper with a 7 mm spanner, and push the oil from below. Tilt the lever both ways before you close it. Only use mineral oil." },
+  { title = "XT M8100 or M8120?", site = "bikes.example.com", near = "this", exact = "fits", text = "The two brakes share a lever. The M8100 has two pistons and is lighter, the M8120 has four and brakes harder. Bleeding them is the same work, but the M8120 takes a little more oil, and you should press its pistons back one pair at a time." },
+  { title = "Bleeding any Shimano brake", site = "school.example.org", near = "family", exact = "doesn't fit", text = "All hydraulic brakes by Shimano are bled from the bottom to the top, with mineral oil and a funnel. Take the pads out and put in the yellow block. Never use brake fluid for cars, which destroys the seals. This works for road and mountain bikes." },
+  { title = "XT M785, ten years on", site = "blog.example.com", near = "family", exact = "doesn't fit", text = "My old XT M785 brakes from 2012 still work. I have bled them four times, always with the funnel. Last year a piston stuck, and a drop of oil on its side freed it. The newer ones bite harder, but I see no reason to change." },
+  { title = "How long do brake pads last?", site = "bikes.example.com", near = "neighbour", exact = "doesn't fit", text = "Resin pads last 800 to 1,500 kilometres in the mountains, metal ones twice as long. Look through the slot of the caliper. When there is less than half a millimetre left, change them. New pads need twenty hard stops before they bite." },
+  { title = "A bike tour along the Loire", site = "travel.example.com", near = "other", exact = "doesn't fit", text = "From Nantes to Orléans in eight days, mostly flat and beside the river. Book the hotels early in July. The path is good enough for a trailer. Our favourite castle was the smallest one, with its kitchen garden." },
+  { title = "Spongy lever on my XT", site = "forum.example.com", near = "unsaid", exact = "doesn't say", text = "The lever of my XT brake goes to the bar when it is cold. Pumping it helps for a while. I bought the bike used last year and have never bled it. Is that air in the hose, and do I need the kit with the funnel?" },
+]

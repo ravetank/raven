@@ -1,0 +1,306 @@
+# Fifty things that pages could claim, each said a second time by someone else, and contradicted by a third (test 43).
+# Everything here is invented, so no model can know the answer.
+#
+#   one      what the first page says
+#   same     another person, with an experience of their own, saying the same
+#   against  a page that says otherwise
+
+[[claim]]
+about = "Tern 3 synthesizer"
+one = "The Tern 3 draws 1.2 amps at 9 volts when every key is held down, which I measured with a clamp meter."
+same = "With all voices sounding, our Tern 3 took 1.2 A from its 9 V supply."
+against = "Under full load the Tern 3 needs 2.4 A at 9 V, so the usual adapter gets hot."
+
+[[claim]]
+about = "Kestrel K2 mixer"
+one = "The headphone output of the Kestrel K2 clips above level 7, no matter which headphones I plug in."
+same = "Beyond 7 on the dial the headphones of the K2 distort, we heard it with four pairs."
+against = "The K2's headphone output stays clean all the way to 10."
+
+[[claim]]
+about = "Marlow 60 drill"
+one = "The clutch of the Marlow 60 has 18 steps, and step 5 is right for plasterboard."
+same = "You get 18 clutch settings on the Marlow 60. For drywall we used the fifth."
+against = "On the Marlow 60 the clutch offers 24 steps."
+
+[[claim]]
+about = "Aldergate oven"
+one = "The Aldergate oven runs 15 degrees hotter than its dial says, so I set it lower for bread."
+same = "Our thermometer read 15 °C more than the setting on the Aldergate."
+against = "The dial of the Aldergate is exact: we measured no more than 1 degree of difference."
+
+[[claim]]
+about = "Pallas tent"
+one = "It takes two people nine minutes to put up the Pallas tent, with the poles sorted beforehand."
+same = "Two of us had the Pallas standing in 9 minutes."
+against = "Plan 25 minutes for the Pallas, even with two people who know it."
+
+[[claim]]
+about = "Norvik heat pump"
+one = "Below minus 15 degrees the Norvik heat pump switches to its electric heater."
+same = "The Norvik falls back on electric heating once it is colder than -15 °C outside."
+against = "The Norvik keeps heating without its electric heater down to minus 25 degrees."
+
+[[claim]]
+about = "Corvid 8 camera"
+one = "The Corvid 8 writes to both cards at once only when they are of the same speed."
+same = "Simultaneous recording on the Corvid 8 needs two cards of equal speed."
+against = "The Corvid 8 records to two cards at once, whatever their speeds are."
+
+[[claim]]
+about = "Lindqvist loom"
+one = "Thread the Lindqvist loom from the back to the front, or the reed will cut the fine yarn."
+same = "For fine yarn, the Lindqvist has to be threaded back to front."
+against = "Always thread the Lindqvist from front to back, also with fine yarn."
+
+[[claim]]
+about = "Osprey e-bike"
+one = "The battery of the Osprey e-bike lasts 85 kilometres in the middle setting on hilly roads."
+same = "In hills we rode 85 km on one charge with the Osprey, at the medium assist."
+against = "Over hills the Osprey managed 52 km in its medium setting before it went dark."
+
+[[claim]]
+about = "Rowan stove"
+one = "The Rowan stove must stand 40 centimetres from a wooden wall, or the wall gets too hot."
+same = "Keep 40 cm between the Rowan and anything made of wood."
+against = "The Rowan may stand 10 cm from a wooden wall, thanks to its double back."
+
+[[claim]]
+about = "Falk 2 turntable"
+one = "Set the tracking force of the Falk 2 to 1.8 grams for the cartridge it comes with."
+same = "The cartridge on the Falk 2 tracks best with 1.8 g."
+against = "Give the cartridge of the Falk 2 a tracking force of 2.5 g, and it stops skipping."
+
+[[claim]]
+about = "Bramble 5 board"
+one = "The Bramble 5 board boots from USB only after its firmware has been updated to version 12."
+same = "USB boot on the Bramble 5 came with firmware 12."
+against = "A Bramble 5 boots from USB out of the box, with any firmware."
+
+[[claim]]
+about = "Hollis sander"
+one = "Never use paper finer than 240 on the Hollis sander, because its pad melts."
+same = "The Hollis overheats its own pad with paper above grit 240."
+against = "Paper up to grit 600 is fine on the Hollis sander, which we ran for an hour."
+
+[[claim]]
+about = "Tamsin router"
+one = "The Tamsin router loses its settings when the power goes out during an update."
+same = "If the power fails while it updates, the Tamsin forgets its configuration."
+against = "A power cut during an update does nothing to the settings of the Tamsin."
+
+[[claim]]
+about = "Vesper kayak"
+one = "The Vesper kayak carries 135 kilograms before water comes over the side."
+same = "We loaded the Vesper up to 135 kg, and that was the limit."
+against = "With 95 kg on board the Vesper was already taking on water."
+
+[[claim]]
+about = "Quill 7 keyboard"
+one = "On the Quill 7, aftertouch only works after it is switched on in the system menu."
+same = "You have to turn on aftertouch in the system settings of the Quill 7 first."
+against = "The Quill 7 has no aftertouch at all."
+
+[[claim]]
+about = "Merrow 900 saw"
+one = "The blade of the Merrow 900 is changed with a 13 millimetre spanner."
+same = "For the blade of the Merrow 900 you need a 13 mm wrench."
+against = "A blade change on the Merrow 900 takes no tools."
+
+[[claim]]
+about = "Sable telescope"
+one = "The Sable telescope needs an hour outside before its mirror gives a sharp picture."
+same = "Give the mirror of the Sable 1 hour to cool, or stars look like cotton wool."
+against = "The Sable is sharp after 10 minutes outside."
+
+[[claim]]
+about = "Harrow lawnmower"
+one = "The Harrow mower takes 0.6 litres of oil, and more than that makes it smoke."
+same = "Fill 0.6 l of oil into the Harrow. Ours smoked when there was more."
+against = "The Harrow holds 1.1 litres of oil."
+
+[[claim]]
+about = "Pike 3D printer"
+one = "The bed of the Pike printer has to be levelled again after every tenth print."
+same = "After ten prints or so, the Pike's bed is out of level."
+against = "The bed of the Pike stayed level over 200 prints without a touch."
+
+[[claim]]
+about = "Ingram amplifier"
+one = "The Ingram amplifier hums when it stands on top of the power supply."
+same = "Put the Ingram away from its power supply, because on top of it there is a hum."
+against = "The Ingram can stand on its power supply without any hum."
+
+[[claim]]
+about = "Fenwick boiler"
+one = "The Fenwick boiler shows error E7 when the water pressure drops below 0.8 bar."
+same = "Error E7 on a Fenwick means less than 0.8 bar in the system."
+against = "E7 on the Fenwick has nothing to do with pressure: the flue is blocked."
+
+[[claim]]
+about = "Juno 40 sewing machine"
+one = "The Juno 40 sews through six layers of denim with a size 100 needle."
+same = "Six layers of jeans fabric were no trouble for the Juno 40 with a 100 needle."
+against = "The Juno 40 gives up after three layers of denim, whatever the needle."
+
+[[claim]]
+about = "Osier basketry willow"
+one = "Soak the willow for one day for every 30 centimetres of its length."
+same = "As a rule, willow soaks a day per 30 cm of length."
+against = "An hour in hot water is all the soaking that willow needs, however long it is."
+
+[[claim]]
+about = "Calder paint"
+one = "Calder paint is dry enough for a second coat after four hours."
+same = "We could paint over Calder after 4 hours."
+against = "Wait 24 hours before the second coat of Calder, or it lifts."
+
+[[claim]]
+about = "Winslow piano"
+one = "The Winslow stage piano weighs 21 kilograms with its music stand."
+same = "Our scale showed 21 kg for the Winslow, stand included."
+against = "At 34 kg with the stand, the Winslow is no instrument for one person to carry."
+
+[[claim]]
+about = "Orrin dash camera"
+one = "The Orrin camera overwrites its oldest recording when the card is full."
+same = "A full card is no problem for the Orrin, which then deletes the oldest clip."
+against = "When its card is full, the Orrin stops recording and beeps."
+
+[[claim]]
+about = "Thorne axe"
+one = "The Thorne axe comes sharp enough to shave with."
+same = "Out of the box, the Thorne took the hair off my arm."
+against = "The Thorne arrives blunt, and needs an hour on the stone before its first use."
+
+[[claim]]
+about = "Selby coffee grinder"
+one = "Setting 14 on the Selby grinder is right for a paper filter."
+same = "For filter coffee we stayed at 14 on the Selby."
+against = "On the Selby, a paper filter wants setting 22, since 14 clogs it."
+
+[[claim]]
+about = "Barrow 2 backpack"
+one = "The Barrow 2 pack stays dry in an hour of heavy rain without its cover."
+same = "An hour under the shower did not get water into the Barrow 2."
+against = "After twenty minutes of rain everything in the Barrow 2 was wet."
+
+[[claim]]
+about = "Linden glue"
+one = "Linden glue holds glass to metal up to 120 degrees."
+same = "Glass on metal came loose at 120 °C with Linden glue, and not before."
+against = "Linden glue lets go of glass at 60 degrees."
+
+[[claim]]
+about = "Mako swim watch"
+one = "The Mako watch counts lanes right in a 25 metre pool, but not in a shorter one."
+same = "In a 25 m pool the Mako never miscounted. In the hotel pool of 15 m it did."
+against = "Even in a 25 metre pool the Mako misses every fifth lane."
+
+[[claim]]
+about = "Perrin guitar tuner"
+one = "The Perrin tuner reads a low B without any trouble."
+same = "A five-string bass down to its low B is fine with the Perrin."
+against = "The Perrin doesn't recognise notes below the low E."
+
+[[claim]]
+about = "Adair greenhouse"
+one = "The Adair greenhouse stood through winds of 100 kilometres per hour with its anchors in."
+same = "Anchored, our Adair survived gusts of 100 km/h."
+against = "At 60 km/h the anchored Adair lost its door and half its panes."
+
+[[claim]]
+about = "Beck 12 battery charger"
+one = "The Beck 12 charger restores a car battery that has dropped to 5 volts."
+same = "From only 5 V the Beck 12 brought my battery back."
+against = "The Beck 12 refuses any battery below 10.5 volts."
+
+[[claim]]
+about = "Clover cheese culture"
+one = "Clover culture works best at 32 degrees."
+same = "The milk should be at 32 °C when you add Clover culture."
+against = "Clover culture needs 43 degrees, and does nothing at 32."
+
+[[claim]]
+about = "Dunmore radiator valve"
+one = "The Dunmore valve needs new batteries every winter."
+same = "We change the batteries of our Dunmore valves once a year, before the cold."
+against = "The batteries of the Dunmore valve last five years."
+
+[[claim]]
+about = "Everly violin strings"
+one = "Everly strings sound dull after three weeks of daily playing."
+same = "With daily practice, a set of Everly lost its brightness in 3 weeks."
+against = "After six months of daily playing the Everly strings sound as fresh as on the first day."
+
+[[claim]]
+about = "Finch 4 drone"
+one = "The Finch 4 drone lands by itself at 15 percent battery."
+same = "At 15% the Finch 4 comes down, whether you like it or not."
+against = "The Finch 4 flies until the battery is empty, and never lands by itself."
+
+[[claim]]
+about = "Gable roof tile"
+one = "Gable tiles need a pitch of at least 22 degrees."
+same = "Below 22° the maker of Gable tiles gives no guarantee, and water gets in."
+against = "Gable tiles are tight from a pitch of 10 degrees."
+
+[[claim]]
+about = "Hobbs sous-vide stick"
+one = "The Hobbs stick holds the water within 0.1 degrees."
+same = "We logged the bath of the Hobbs: never more than 0.1 °C off."
+against = "The Hobbs lets the water swing by 2 degrees."
+
+[[claim]]
+about = "Ivory 3 e-reader"
+one = "The Ivory 3 reader opens EPUB files without converting them."
+same = "You can copy an EPUB to the Ivory 3 and read it at once."
+against = "EPUB files have to be converted before the Ivory 3 shows them."
+
+[[claim]]
+about = "Jasper wood oil"
+one = "Rags with Jasper oil can catch fire by themselves, so dry them flat outside."
+same = "Spread out rags soaked in Jasper oil, since they may ignite on their own."
+against = "Rags with Jasper oil are harmless and can go in the bin."
+
+[[claim]]
+about = "Kerr 5 multimeter"
+one = "The Kerr 5 meter blows its fuse at 200 milliamps."
+same = "More than 200 mA, and the fuse of the Kerr 5 is gone."
+against = "The Kerr 5 takes up to 10 amps on the same input without blowing a fuse."
+
+[[claim]]
+about = "Lark hearing aid"
+one = "The Lark hearing aid pairs with two phones at the same time."
+same = "Two phones stay connected to the Lark at once."
+against = "The Lark can only be connected to one phone at a time."
+
+[[claim]]
+about = "Moss 9 vacuum"
+one = "The filter of the Moss 9 can be washed with water."
+same = "Rinse the filter of the Moss 9 under the tap and let it dry."
+against = "Water ruins the filter of the Moss 9, so only tap it out."
+
+[[claim]]
+about = "Nettle hiking boot"
+one = "The Nettle boot runs one size small."
+same = "Order the Nettle a size larger than usual."
+against = "The Nettle is true to size, so take your normal one."
+
+[[claim]]
+about = "Orchard 2 cider press"
+one = "The Orchard 2 press gets 6 litres of juice from 10 kilos of apples."
+same = "From 10 kg of apples we pressed 6 l with the Orchard 2."
+against = "Ten kilos of apples gave us just 3.5 litres in the Orchard 2."
+
+[[claim]]
+about = "Penrose alarm lock"
+one = "The Penrose lock opens with its key when the battery is flat."
+same = "With an empty battery, the key still works in the Penrose."
+against = "Once its battery is flat, the Penrose can't be opened with the key either."
+
+[[claim]]
+about = "Quarry stone sealer"
+one = "Quarry sealer makes sandstone darker for good."
+same = "Sandstone stays darker after Quarry sealer, even a year later."
+against = "Quarry sealer doesn't change the colour of sandstone."

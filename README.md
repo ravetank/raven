@@ -756,9 +756,33 @@ uv run python -m app.research "sourdough bread at 2,000 metres altitude, how to 
 It says back what it understood. When a name could be several things, it asks one
 question. Then the model plans searches for each kind of source, reads what they find,
 sees what is still missing and searches again. Good sources that a page links to are
-read too. Everything goes to a folder under `data/research`, and nothing is added to a
-collection. `--list` shows all research, `--show NAME` what one of them found, and
-`--go-on NAME` goes on with one that was stopped.
+read too. Everything goes to a folder under `data/research`. `--list` shows all
+research, `--show NAME` what one of them found, and `--go-on NAME` goes on with one that
+was stopped.
+
+**Every page lands in one of three piles**: it fits, it doesn't fit, or it doesn't say.
+The words on the page that decided it are shown with it. You choose how strict to be:
+
+| `--stop` | What fits |
+|---|---|
+| `exact` | exactly this thing, with every limit you named, and the page says so |
+| `close` | exactly this thing, whatever it says about the limits |
+| `related` | also its family, such as every board of the same kind |
+| `wide` | also the subjects beside it |
+
+Changing the stop only sorts again, so it is there at once and costs nothing. A rule
+such as `--never Haswell` holds at every stop. `--claims` compares what the pages say:
+agreed when at least two independent sources say it, disputed when they contradict each
+other. Pages that copied each other count as one. Raven doesn't say who is right.
+
+**You decide what gets into a collection**, page by page:
+
+```bash
+uv run python -m app.research --collect NAME --into fantom --pages 1 3 5-9
+```
+
+A page that you take off the list with `--remove` stays out of later research too. All of
+this also works over HTTP, under `/v1/research`.
 
 **Choose who searches** with `SEARCH_SERVICE`, and put your key in the environment as
 `RAVEN_SEARCH_KEY`:

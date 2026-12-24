@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import secrets
+import threading
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -21,14 +22,17 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import date
 from pathlib import Path
 
+from app import offline
 from app.collecting import write_whole
 from app.errors import RavenError
 from app.guard import one_line
 from app.research import model
 from app.research.model import WORDS, form, listing, shape
 from app.research.page import Page, same_page, site_of, tidy_address
+from app.research.claims import Finding
 from app.research.request import KINDS, Subject, understand
 from app.research.search import Found, LimitReached, Purse, left_out, price, search, service
+from app.research.sort import Labels, Rule, rules_of
 from app.research.web import Reader, Refusal
 from config import settings
 
@@ -72,6 +76,11 @@ Now look for what is missing: a kind of source that isn't there, a part of what 
 that the sources mention and that leads on. If nothing is missing, give no searches.
 """
 
+LIKE = """
+They found this page especially useful, "{title}" at {site}{about}, and want more like it. Look for pages of the same kind, \
+at the same depth, by others. It begins like this: {text}
+"""
+
 PLAN_FORM = form("searches", searches=listing(shape(words=WORDS, why=WORDS)))
 
 
@@ -89,6 +98,14 @@ class Source:
     language: str = ""
     found_by: list[str] = field(default_factory=list)  # the searches, or the page that links to it
     anchors: dict[str, str] = field(default_factory=dict)
+    links: list[str] = field(default_factory=list)     # to other pages of the list
+    labels: Labels | None = None                       # what it is about
+    removed: bool = False                              # by the owner
+    collected: str = ""                                # the collection it was put in
+
+    @classmethod
+    def of(cls, data: dict) -> "Source":
+        return cls(**{**data, "labels": Labels.of(data["labels"]) if data.get("labels") else None})
 
 
 @dataclass
@@ -150,13 +167,23 @@ class Research:
         self.without: list[str] = []          # sites that the owner doesn't want in this one
         self.waiting: list[str] = []          # found and not read yet, best first
         self.purse = Purse(settings.RESEARCH_LIMIT)
+        self.rules: list[Rule] = []           # the limits, which the owner can change
+        self.around: dict[str, str] = {}      # the family of the thing, and the subjects beside it
+        self.stop = "exact"                   # how strict to be: exact, close, related or wide
+        self.findings: list[Finding] | None = None  # what the pages agree on and what they don't
         self._candidates: dict[str, Candidate] = {}
+        self._halt = threading.Event()        # the owner wants it to stop
+        self._reader: Reader | None = None
+        self._saving = threading.Lock()
+        self._leads: dict[str, set[str]] = {}  # what the pages link to
         self._led_here: set[str] = set()      # addresses that lead to a page that was read
+        self._never = removed_before()        # pages that the owner removed, from any research
         self._tell: Callable[[str], None] = lambda said: None
 
     @classmethod
     def begin(cls, request: str, starts: Iterable[str] = (), without: Iterable[str] = (), limit: float | None = None) -> "Research":
         """Work out what is asked for. Look at `subject.question` before you go on."""
+        offline.refuse("Research")
         if not request.strip():
             raise RavenError("Say what you want to know about.", 400, "request_empty")
         name = re.sub(r"[^\w]+", "-", request.lower()).strip("-_")[:40].rstrip("-") or "research"
@@ -179,7 +206,7 @@ class Research:
         self._understood(*understand(self.subject.request, self.purse, said, self.subject))
 
     def _understood(self, subject: Subject, found: list[Found]) -> None:
-        self.subject = subject
+        self.subject, self.rules = subject, rules_of(subject)
         self.state = "question" if subject.question else "ready"
         if service():
             self.searches.append({"words": subject.answer or subject.about, "why": "to be sure of the name", "found": len(found)})
@@ -190,20 +217,26 @@ class Research:
 
     def run(self, tell: Callable[[str], None] = lambda said: None, reader: Reader | None = None) -> None:
         """Search and read until the numbers in the settings are reached, the limit is, or nothing new turns up."""
+        offline.refuse("Research")
+        self._halt.clear()
         self._tell, self.state, self.note = tell, "searching", ""
         starts = [*self.starts, *(there for name in self.subject.sites
                                   if re.fullmatch(r"(https?://)?[\w.-]+\.\w{2,}(/\S*)?", name)
                                   and (there := tidy_address(name if "://" in name else f"https://{name}")))]
-        opened = reader or Reader()
+        opened = self._reader = reader or Reader()
         try:
             self._read([url for url in starts if not self._known(url)], opened)
             for share in SHARES:
+                if self._halt.is_set():
+                    break
                 before = len(self.sources)
                 self._search(share)
-                self._read(self._best(round(settings.RESEARCH_PAGES * share) - len(self.sources)), opened)
-                if len(self.sources) == before or len(self.sources) >= settings.RESEARCH_PAGES:
+                if self._halt.is_set():
                     break
-            self.state = "done"
+                self._read(self._best(round(settings.RESEARCH_PAGES * share) - len(self.sources)), opened)
+                if self._halt.is_set() or len(self.sources) == before or len(self.sources) >= settings.RESEARCH_PAGES:
+                    break
+            self.state = "stopped" if self._halt.is_set() else "done"
         except KeyboardInterrupt:
             self.state = "stopped"
             raise
@@ -217,13 +250,42 @@ class Research:
             self.waiting = [each.url for each in self._ranked()]
             self.save()
 
-    def _search(self, share: float) -> None:
+    def stop_now(self) -> None:
+        """Stop after the pages that are being read. run() goes on from there."""
+        self._halt.set()
+        if self._reader:
+            self._reader.stop()
+
+    def allow(self) -> None:
+        """The owner wants something new, so an earlier stop is over."""
+        self._halt.clear()
+
+    @property
+    def halted(self) -> bool:
+        return self._halt.is_set()
+
+    def more_like(self, source: Source, tell: Callable[[str], None] = lambda said: None, reader: Reader | None = None) -> int:
+        """Look for more pages of the same sort, and return how many there are now that weren't before."""
+        offline.refuse("Research")
+        self._halt.clear()
+        self._tell, self.note, before = tell, "", len(self.sources)
+        opened = self._reader = reader or Reader()
+        try:
+            self._search(1.0, more=3, like=source)
+            self._read(self._best(10), opened)
+        finally:
+            if not reader:
+                opened.__exit__()
+            self.save()
+        return len(self.sources) - before
+
+    def _search(self, share: float, more: int = 0, like: Source | None = None) -> None:
         """Let the model plan searches, and make them."""
-        room = round(settings.RESEARCH_SEARCHES * share) - (len(self.searches) - 1)
+        room = more or round(settings.RESEARCH_SEARCHES * share) - (len(self.searches) - 1)
         if not service() or room <= 0:
             return
         try:
-            planned = self._plan(room)
+            planned = self._plan(room, like)
             with ThreadPoolExecutor(SEARCHES_AT_ONCE) as pool:
                 under_way = [(each, pool.submit(search, each["words"], self.purse)) for each in planned]
                 failed = None
@@ -246,12 +308,15 @@ class Research:
         except LimitReached:
             self.note = f"Raven stopped searching at your limit of ${self.purse.limit:.2f}."
 
-    def _plan(self, most: int) -> list[dict]:
+    def _plan(self, most: int, like: Source | None = None) -> list[dict]:
         subject, done = self.subject, [each["words"] for each in self.searches]
         first = len(self.searches) <= 1
         so_far = "" if first else SO_FAR.format(searches="; ".join(done), sources="\n".join(
             f"- {one_line(each.title)} ({each.site}{', ' + (each.changed or each.published) if each.changed or each.published else ''})"
             for each in self.sources[:SHOWN]) or "(nothing)")
+        if like:
+            about = f", which is about {one_line(like.labels.about)}" if like.labels and like.labels.about else ""
+            so_far += LIKE.format(title=one_line(like.title), site=like.site, about=about, text=one_line(self.text_of(like)[:1500]))
         said = model.ask(model.planner(), PLAN.format(
             about=one_line(subject.about), wants=one_line(subject.wants) or "everything worth knowing", most=most,
             names=f" (also called {'; '.join(map(one_line, subject.other_names))})" if subject.other_names else "",
@@ -275,9 +340,9 @@ class Research:
         new = 0
         for place, each in enumerate(found):
             url = tidy_address(each.url)
-            if not url or left_out(url, tuple(self.without)):
-                continue
             key = same_page(url)
+            if not url or key in self._never or left_out(url, tuple(self.without)):
+                continue
             if key not in self._candidates:
                 self._candidates[key] = Candidate(url)
                 new += 1
@@ -359,18 +424,29 @@ class Research:
             page.url, page.title, page.site, page.kind, file, page.words, page.published, page.changed, page.language,
             asked.found_by if asked else ["your own list"], page.anchors,
         ))
+        self._leads[page.url] = {same_page(url) for url, _ in page.links}
+        for each in self.sources:  # who leads to whom tells later whether two pages are independent
+            there = self._leads.get(each.url, set())
+            each.links = [*each.links, *(other.url for other in self.sources
+                                         if other is not each and same_page(other.url) in there and other.url not in each.links)]
         self._add([Found(url, words) for url, words in page.links if site_of(url)], f"a link on {page.title}", linked=True)
         return True
 
     # ── keeping it ────────────────────────────────────────────────────────
 
     def save(self) -> None:
+        with self._saving:
+            self._save()
+
+    def _save(self) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         write_whole(self.folder / "run.json", json.dumps({
             "state": self.state, "note": self.note, "started": self.started, "subject": self.subject and self.subject.as_dict(),
             "starts": self.starts, "without": self.without, "limit": self.purse.limit, "spent": round(self.purse.spent, 6),
             "searches": self.searches, "sources": [asdict(each) for each in self.sources],
             "refused": [asdict(each) for each in self.refused], "waiting": self.waiting,
+            "rules": [asdict(each) for each in self.rules], "around": self.around, "stop": self.stop,
+            "findings": None if self.findings is None else [each.as_dict() for each in self.findings],
         }, indent=2, ensure_ascii=False))
 
     @classmethod
@@ -378,11 +454,13 @@ class Research:
         """A piece of research from its folder. One that was stopped goes on with run()."""
         data = json.loads((folder / "run.json").read_text("utf-8"))
         run = cls(folder)
-        for name in ("state", "note", "started", "starts", "without", "searches", "waiting"):
+        for name in ("state", "note", "started", "starts", "without", "searches", "waiting", "around", "stop"):
             setattr(run, name, data[name])
         known = {each.name for each in fields(Subject)}
         run.subject = Subject(**{name: value for name, value in data["subject"].items() if name in known})
-        run.sources = [Source(**each) for each in data["sources"]]
+        run.sources = [Source.of(each) for each in data["sources"]]
+        run.rules = [Rule(**each) for each in data["rules"]]
+        run.findings = None if data["findings"] is None else [Finding.of(each) for each in data["findings"]]
         run.refused = [Refusal(**each) for each in data["refused"]]
         run.purse = Purse(data["limit"], data["spent"])
         for place, url in enumerate(run.waiting):
@@ -429,3 +507,22 @@ def _fit(goal: str, texts: list[str]) -> list[float]:
             log.warning("The reranker can't help to choose pages, so the words decide. %s", error)
     wanted = _sameness(goal) - SMALL_WORDS
     return [len(wanted & _sameness(text)) / (len(wanted) or 1) for text in texts]
+
+
+# ── pages that the owner doesn't want ──────────────────────────────────────────
+
+def _removed_file() -> Path:
+    return settings.DATA_DIR / "research" / "removed.json"
+
+
+def removed_before() -> set[str]:
+    """Pages that the owner has removed. No later research brings them back."""
+    file = _removed_file()
+    return set(json.loads(file.read_text("utf-8"))) if file.exists() else set()
+
+
+def remember_removed(url: str, removed: bool) -> None:
+    pages = removed_before()
+    (pages.add if removed else pages.discard)(same_page(url))
+    _removed_file().parent.mkdir(parents=True, exist_ok=True)
+    write_whole(_removed_file(), json.dumps(sorted(pages), indent=1, ensure_ascii=False))

@@ -1,0 +1,464 @@
+"""The review list: three piles, strictness, claims, and collecting only what was approved."""
+
+import importlib
+import json
+import re
+import time
+
+import pytest
+
+from tests.test_research import FIRST, Planner, world  # noqa: F401  (the fixture)
+from tests.websites import page
+
+PAGES = {
+    "http://maker.example.com/fantom-8": ("this", "Fantom 8 is told here", "yes", "firmware 3.10"),
+    "http://maker.example.com/manual": ("this", "Fantom 8 manual is told here", "no", "firmware 1.50"),
+    "http://shop.example.com/buy": ("other", "Buy a Fantom 8 is told here", "unsaid", ""),
+    "http://forum.example.com/live": ("this", "Live setups for the Fantom 8", "unsaid", ""),
+    "http://blog.example.com/scenes": ("family", "Scenes that remain", "yes", "firmware 3.10"),
+    "http://deep.example.com/fantom": ("neighbour", "Service notes is told here", "unsaid", ""),
+}
+
+
+class Reviewer(Planner):
+    """A model that also labels pages and compares claims."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.first = {**FIRST, "limits": [{**FIRST["limits"][0], "must": False}]}
+        self.claims: dict[str, list[dict]] = {}
+        self.compared: list[dict] = []
+        self.kinds: list[str] = []
+
+    def __call__(self, body: dict) -> str:
+        text, name = body["messages"][-1]["content"], body["response_format"]["json_schema"]["name"]
+        self.kinds.append(name)
+        if name == "ladder":
+            return json.dumps({"family": "any keyboard of the Fantom series", "neighbours": "stage piano setups"})
+        if name == "label":
+            self.requests.append(text)
+            url = next(url for url in PAGES if f'"{TITLES[url]}", at' in text)
+            fits, words, answer, says = PAGES[url]
+            checks = [{"number": int(n), "answer": "yes" if "Page is about" in rule or "about, or for" in rule else answer, "says": says,
+                       "words": says if "firmware" in rule else words} for n, rule in re.findall(r"^(\d+)\. (.*)$", text, re.M)]
+            return json.dumps({"about": "Fantom", "fits": fits, "fits_words": words, "kind": "guide", "date": "", "checks": checks})
+        if name == "claims":
+            return json.dumps({"claims": next((found for title, found in self.claims.items() if f'THE PAGE, "{title}"' in text), [])})
+        if name == "questions":
+            return json.dumps({"questions": self.compared})
+        return super().__call__(body)
+
+
+TITLES = {
+    "http://maker.example.com/fantom-8": "Fantom 8", "http://maker.example.com/manual": "Fantom 8 manual",
+    "http://shop.example.com/buy": "Buy a Fantom 8", "http://forum.example.com/live": "Live setups",
+    "http://blog.example.com/scenes": "Scenes that remain", "http://deep.example.com/fantom": "Service notes",
+}
+
+
+@pytest.fixture
+def desk(world):  # noqa: F811
+    world.model = world.raven.model.answer = Reviewer()
+    for name in ("review", "sort", "claims"):
+        setattr(world, name, importlib.import_module(f"app.research.{name}"))
+    more = {"maker.example.com": {"/fantom-8": "It runs firmware 3.10.", "/manual": "It covers firmware 1.50."},
+            "blog.example.com": {"/scenes": "Written for firmware 3.10."}}
+    for site, pages in more.items():
+        for path, text in pages.items():
+            world.sites[site][path] = world.sites[site][path].replace("</main>", f"<p>{text}</p></main>")
+    world.sites["forum.example.com"]["/live"] = page("Live setups", "Live setups for the Fantom 8, told by people who play it on "
+                                                     "stage every week, with everything they do between two songs and why.")
+    return world
+
+
+@pytest.fixture
+def sorted_run(desk):
+    run = desk.find.Research.begin("Roland Fantom F8 on stage")
+    run.run()
+    desk.review.look_closely(run)
+    return run
+
+
+def names(desk, run, stop):
+    return {pile: sorted(source.title for source, _ in pages) for pile, pages in desk.review.piles(run, stop).items()}
+
+
+# ── the three piles: tests 40 and 44 ───────────────────────────────────────────
+
+def test_the_piles_at_every_stop(desk, sorted_run):
+    assert names(desk, sorted_run, "exact") == {
+        "fits": ["Fantom 8"], "doesn't say": ["Live setups"],
+        "doesn't fit": ["Buy a Fantom 8", "Fantom 8 manual", "Scenes that remain", "Service notes"]}
+    assert names(desk, sorted_run, "close") == {
+        "fits": ["Fantom 8", "Fantom 8 manual", "Live setups"], "doesn't say": [],
+        "doesn't fit": ["Buy a Fantom 8", "Scenes that remain", "Service notes"]}
+    assert "Scenes that remain" in names(desk, sorted_run, "related")["fits"]
+    assert names(desk, sorted_run, "wide")["doesn't fit"] == ["Buy a Fantom 8"]
+
+
+def test_moving_the_control_searches_nothing_and_asks_nothing(desk, sorted_run):
+    visits, requests = len(desk.visits), len(desk.model.kinds)
+    for stop in ("wide", "close", "exact", "related"):
+        desk.review.move(sorted_run, stop)
+        desk.review.piles(sorted_run)
+    assert (len(desk.visits), len(desk.model.kinds)) == (visits, requests)
+    assert desk.find.Research.load(sorted_run.folder).stop == "related"
+    with pytest.raises(desk.find.RavenError):
+        desk.review.move(sorted_run, "loose")
+
+
+def test_every_placement_shows_the_words_behind_it(desk, sorted_run):
+    for stop in desk.sort.STOPS:
+        for pile, pages in desk.review.piles(sorted_run, stop).items():
+            for source, placing in pages:
+                assert placing.why, (stop, pile, source.title)
+                for reason, words in placing.why:
+                    assert words in f"{source.title}\n{sorted_run.text_of(source)}"
+                    assert words or reason.startswith("doesn't say")
+
+
+def test_each_stop_says_what_it_means(desk, sorted_run):
+    assert desk.sort.stops(sorted_run.subject, sorted_run.rules, sorted_run.around) == {
+        "exact": "Roland Fantom 8, firmware: 3.0 or newer, and the page says so",
+        "close": "Roland Fantom 8, with any firmware",
+        "related": "any keyboard of the Fantom series",
+        "wide": "Also stage piano setups",
+    }
+    sorted_run.rules[0].pinned = True
+    assert desk.sort.stops(sorted_run.subject, sorted_run.rules, sorted_run.around)["related"] == \
+        "any keyboard of the Fantom series, firmware: 3.0 or newer"
+
+
+def test_a_new_rule_only_asks_about_itself(desk, sorted_run):
+    before = len(desk.model.kinds)
+    rule = desk.review.add_rule(sorted_run, "Fantom-06", never=True)
+    desk.review.look_closely(sorted_run)
+    asked = desk.model.kinds[before:]
+    assert asked == ["label"] * 6 and "about, or for: Fantom-06" in desk.model.requests[-1] and "firmware" not in \
+        desk.model.requests[-1].split("THE PAGE")[0].split("CHECKS")[1]
+    assert all(rule.key in source.labels.rules for source in sorted_run.sources)
+    assert not desk.review.piles(sorted_run, "wide")["fits"], "a pinned rule holds at every stop"
+    desk.review.drop_rule(sorted_run, rule.key)
+    assert desk.review.piles(sorted_run, "wide")["fits"]
+    desk.review.look_closely(sorted_run)
+    assert len(desk.model.kinds) == before + 6, "nothing is asked twice"
+
+
+# ── what the model says is only taken when the page bears it out ───────────────
+
+@pytest.fixture
+def sorting(raven):
+    module = importlib.import_module("app.research.sort")
+    module.Subject = importlib.import_module("app.research.request").Subject
+    return module
+
+
+@pytest.mark.parametrize("name, text, there", [
+    ("Roland Fantom 8 (2019)", "The Fantom-X8 is", False), ("Roland Fantom 8", "the FANTOM-8 now", True),
+    ("Roland Fantom 8", "Fantom 08", False), ("ASUS Rampage V Edition 10", "Rampage V Extreme", False),
+    ("ASUS Rampage V Edition 10", "my Rampage 5 Edition 10", True), ("Technics SL-1200 MK2", "the SL-1200MKII arm", True),
+    ("Technics SL-1200 MK2", "the SL-1200 MK7", False), ("Sony A7 IV", "a7 III", False), ("Canon EOS 5D Mark IV", "5D Mark 4", True),
+    ("Canon EOS 5D Mark IV", "5D MkIII", False), ("PostgreSQL 17", "Postgres 17", True), ("sourdough bread", "anything", True),
+])
+def test_a_number_tells_a_thing_from_its_neighbours(sorting, name, text, there):
+    assert sorting._names_it(sorting.Subject("x", name), text) is there
+
+
+def test_a_page_about_a_neighbour_is_not_taken_for_the_thing(sorting):
+    said = {"about": "Rampage V Extreme", "fits": "this", "fits_words": "settings for the Rampage V Extreme", "kind": "forum", "date": ""}
+    labels = sorting._about(said, "Rampage V\nMy settings for the Rampage V Extreme", sorting.Subject("x", "ASUS Rampage V Edition 10"))
+    assert labels.fits == "unsaid"
+
+
+@pytest.mark.parametrize("wanted, says, answer", [
+    ("1903 or newer", "BIOS 1801", "no"), ("1903 or newer", "2001", "yes"), ("1903 or newer", "1903", "yes"),
+    ("3.0 or later", "firmware 3", "yes"), ("from 2025 on", "2024", "no"), ("up to 2000 m", "1500 m", "yes"),
+    ("before 1950", "1960", "no"), ("Broadwell-E", "6850K", ""), ("1903 or newer", "1801 and 1903", ""),
+])
+def test_numbers_are_compared_by_raven_itself(sorting, wanted, says, answer):
+    assert sorting._compared(wanted, says) == answer
+
+
+@pytest.mark.parametrize("words, found", [
+    ("It runs at 1.35 V.", "It runs at 1.35 V."), ("runs with 1.35 V on it", "It runs at 1.35 V on it, all day."),
+    ("It runs at 1.45 V.", ""), ("the moon is made of cheese", ""), ("", ""),
+])
+def test_words_that_are_not_on_the_page_are_not_shown(sorting, words, found):
+    text = "Notes\nIt runs at 1.35 V. It runs at 1.35 V on it, all day." if "with" in words else "Notes\nIt runs at 1.35 V. The end."
+    assert sorting.found_words(words, text) == found
+
+
+def test_an_answer_without_words_counts_as_not_said(sorting):
+    rule = sorting.Rule("chip", "Broadwell-E")
+    assert sorting._checked({"answer": "yes", "says": "Broadwell-E", "words": "made for Haswell"}, rule, "A page.").answer == "unsaid"
+    assert sorting._checked({"answer": "maybe"}, rule, "A page.").answer == "unsaid"
+
+
+def test_a_long_page_is_read_where_it_speaks_of_the_thing(sorting):
+    filler = "\n\n".join(f"Paragraph {n} tells of the weather and the sea at length, and of nothing else that matters." for n in range(900))
+    text = f"Start here.\n\n{filler}\n\nOn the Fantom 8 with firmware 3.10 it works.\n\n{filler}"
+    short = sorting.excerpt(text, sorting.Subject("x", "Roland Fantom 8"), [sorting.Rule("firmware", "3.0 or newer")])
+    assert short.startswith("Start here.") and "On the Fantom 8 with firmware 3.10 it works." in short and "[...]" in short
+    assert len(short) < len(text) / 4
+
+
+# ── removing and more like it ──────────────────────────────────────────────────
+
+def test_a_removed_page_stays_out_of_later_runs(desk, sorted_run):
+    desk.review.remove(sorted_run, "http://www.maker.example.com/manual/")
+    assert "Fantom 8 manual" not in sum(names(desk, sorted_run, "wide").values(), [])
+    desk.model.plans = [["Fantom 8 owner's manual"]]
+    later = desk.find.Research.begin("Fantom")
+    later.run()
+    assert "Fantom 8 manual" not in {source.title for source in later.sources} and later.sources
+    desk.review.bring_back(sorted_run, "http://maker.example.com/manual")
+    desk.model.plans = [["Fantom 8 owner's manual"]]
+    last = desk.find.Research.begin("Fantom")
+    last.run()
+    assert "Fantom 8 manual" in {source.title for source in last.sources}
+
+
+def test_more_like_a_good_page(desk, sorted_run):
+    desk.results["stage keyboard diary"] = ["http://diary.example.com/tour"]
+    desk.sites["diary.example.com"] = {"/tour": page("Fantom 8 tour diary")}
+    desk.model.plans = [["stage keyboard diary"]]
+    source = desk.review.find_source(sorted_run, "http://forum.example.com/live")
+    assert sorted_run.more_like(source) == 1
+    assert '"Live setups" at forum.example.com' in next(text for text in reversed(desk.model.requests) if "more like it" in text)
+
+
+# ── collecting ─────────────────────────────────────────────────────────────────
+
+def test_only_what_was_approved_gets_into_a_collection(desk, sorted_run):
+    raw = desk.settings.RAW_DIR
+    assert not list(raw.iterdir()), "finding and sorting add nothing"
+    result = desk.review.collect(sorted_run, "My Fantom!", ["http://maker.example.com/fantom-8", "http://forum.example.com/live"])
+    assert result.collection == "my_fantom" or result.collection == "My_Fantom"
+    assert sorted(path.name for path in raw.rglob("*.md")) == ["Fantom_8.md", "Live_setups.md"]
+    details = json.loads(next(raw.rglob("Fantom_8.meta.json")).read_text("utf-8"))
+    assert details["url"] == "http://maker.example.com/fantom-8" and details["product"] == "Fantom"
+    assert result.passages == 2 and {p.details["title"] for p in desk.raven.passages(result.collection)} == {"Fantom 8", "Live setups"}
+    desk.review.collect(sorted_run, "My Fantom!", ["http://maker.example.com/fantom-8"])
+    assert len(list(raw.rglob("*.md"))) == 2, "a page that is there already isn't doubled"
+
+
+def test_nothing_is_collected_without_an_address(desk, sorted_run):
+    for urls, code in (([], "nothing_approved"), (["http://elsewhere.example.com/"], "source_not_found")):
+        with pytest.raises(desk.find.RavenError) as error:
+            desk.review.collect(sorted_run, "x", urls)
+        assert error.value.code == code
+    desk.review.remove(sorted_run, "http://forum.example.com/live")
+    with pytest.raises(desk.find.RavenError, match="You removed this page"):
+        desk.review.collect(sorted_run, "x", ["http://forum.example.com/live"])
+    assert not list(desk.settings.RAW_DIR.iterdir())
+
+
+def test_another_page_with_the_same_title_is_kept_too(desk, sorted_run):
+    folder = desk.settings.RAW_DIR / "x"
+    folder.mkdir()
+    (folder / "Fantom_8.md").write_text("mine", encoding="utf-8")
+    desk.review.collect(sorted_run, "x", ["http://maker.example.com/fantom-8"])
+    assert (folder / "Fantom_8.md").read_text("utf-8") == "mine" and len(list(folder.glob("*.md"))) == 2
+
+
+def test_videos_and_pdfs_are_collected_by_their_own_readers(desk, sorted_run, monkeypatch):
+    import preprocess
+    import yt_fetch_transcripts
+
+    monkeypatch.setattr(yt_fetch_transcripts, "_download_transcript", lambda video: [(1.0, "word " * 60)] if video == "abcdefghijk" else [])
+    monkeypatch.setattr(preprocess, "process_file", lambda pdf, out: out.write_text("--- Page 1 ---\n\nThe fuse is 6.3 A.", "utf-8") and
+                        out.with_name(f"{out.stem}.meta.json").write_text('{"title": "001-x", "pages": 1}', "utf-8"))
+    make = desk.find.Source
+    sorted_run.sources += [
+        make("https://www.youtube.com/watch?v=abcdefghijk", "Tour", "youtube.com", "video", "x", 9, published="2026-01-02"),
+        make("https://www.youtube.com/watch?v=00000000000", "Silent", "youtube.com", "video", "x", 9),
+        make("https://docs.example.com/a.pdf", "Service manual", "docs.example.com", "pdf", "x", 9),
+    ]
+    result = desk.review.collect(sorted_run, "x", [source.url for source in sorted_run.sources[-3:]])
+    assert result.missed == {"https://www.youtube.com/watch?v=00000000000": "The video has no captions that Raven can read."}
+    folder = desk.settings.RAW_DIR / "x"
+    assert (folder / "Tour.captions.json").exists()
+    assert json.loads((folder / "Service_manual.meta.json").read_text("utf-8")) == {
+        "title": "Service manual", "pages": 1, "url": "https://docs.example.com/a.pdf"}
+
+
+# ── claims: test 43 ────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def claims(raven):
+    return importlib.import_module("app.research.claims")
+
+
+def texts(claims, **pages):
+    return {url: claims.Text(url, url, text, "2026-01-01", links) for url, (text, links) in
+            {f"https://{site.replace('_', '.')}/": each if isinstance(each, tuple) else (each, set()) for site, each in pages.items()}.items()}
+
+
+ONE = "After a month of tests I run the memory at 1.35 volts, which stayed cool and never gave an error in all that time."
+
+
+@pytest.mark.parametrize("other, alone", [
+    ("In our lab the modules were stable with 1.35 V for a week, and the heat spreader hardly got warm.", True),
+    (f"Found on a forum: {ONE} Good to know!", False),
+    ("According to one.example.com the right value is 1.35 V, as many have written since.", False),
+    (("Others had the same result with 1.35 V in their own machines.", {"https://one.example.com/"}), False),
+])
+def test_copies_and_pages_that_lead_to_each_other_count_once(claims, other, alone):
+    pages = texts(claims, one_example_com=ONE, two_example_net=other)
+    made = [claims.Claim(url, "memory", "", "safe voltage", "1.35 V", page.text) for url, page in pages.items()]
+    assert claims.independent(*made, pages) is alone
+    assert claims._origins(made, pages) == (2 if alone else 1)
+
+
+def test_two_pages_of_one_owner_count_once(claims):
+    pages = texts(claims, one_example_com=ONE, forum_example_com="Something quite different, 1.35 V.")
+    assert claims._origins([claims.Claim(url, "m", "", "q", "a", page.text) for url, page in pages.items()], pages) == 1
+    assert claims._owner("https://shop.maker.co.uk/x") == "maker.co.uk"
+
+
+def compare(claims, monkeypatch, made, pages, said):
+    monkeypatch.setattr(claims.model, "ask", lambda *_: {"questions": said})
+    return claims.compare(made, pages, lambda texts: [[1.0, 0.0]] * len(texts), None)
+
+
+def test_agreed_disputed_and_single(claims, monkeypatch):
+    pages = texts(claims, one_example_com=ONE, two_example_net="Stable at 1.35 V here for a week.", three_example_org="Give it 1.5 V or it fails.")
+    made = [claims.Claim(url, "memory", "", "safe voltage", answer, page.text)
+            for (url, page), answer in zip(pages.items(), ("1.35 volts", "1.35 V", "1.5 V"), strict=True)]
+    states = [each.state for each in compare(claims, monkeypatch, made[:2], pages, [{"question": "voltage", "answers": [[1, 2]]}])]
+    assert states == ["agreed"]
+    found = compare(claims, monkeypatch, made, pages, [{"question": "voltage", "answers": [[3], [1, 2]]}])
+    assert [each.state for each in found] == ["disputed"]
+    assert [[claim.answer for claim in answer] for answer in found[0].answers] == [["1.35 volts", "1.35 V"], ["1.5 V"]]
+    assert [each.state for each in compare(claims, monkeypatch, made, pages, [])] == ["single source"] * 3
+    odd = [{"question": "x", "answers": [[9, "a"], None]}, "nothing", {"answers": 3}]
+    assert [each.state for each in compare(claims, monkeypatch, made, pages, odd)] == ["single source"] * 3
+
+
+def test_two_numbers_that_the_model_puts_together_are_still_a_dispute(claims, monkeypatch):
+    pages = texts(claims, one_example_com="Use 1.35 V.", two_example_net="I give it 1.45 V.")
+    made = [claims.Claim(url, "memory", "", "safe voltage", page.text[-7:-1], page.text) for url, page in pages.items()]
+    assert compare(claims, monkeypatch, made, pages, [{"question": "voltage", "answers": [[1, 2]]}])[0].state == "disputed"
+
+
+def test_other_versions_and_other_products_are_never_compared(claims):
+    def alike(*pairs):
+        made = [claims.Claim(f"https://s{n}.example.com/", about, version, "highest speed", "1", "x") for n, (about, version) in enumerate(pairs)]
+        return claims._alike(made, lambda texts: [[1.0, 0.0]] * len(texts))
+
+    assert alike(("Tern 3", ""), ("the Tern 3", "")) == [[0, 1]]
+    assert alike(("Tern 3", ""), ("Tern 2", "")) == [] and alike(("Tern 3", "firmware 1"), ("Tern 3", "firmware 2")) == []
+    assert alike(("Tern 3", "firmware 1"), ("Tern 3", "")) == [[0, 1]]
+
+
+def test_the_planted_copies_and_confirmations_are_told_apart(claims):
+    """The part of the claims test that needs no model: who has it from whom."""
+    from benchmark import research
+
+    for kind, claim, pages in research.cases():
+        made = {url: claims.Text(url, title, text) for url, title, text in pages}
+        words = [claim["one"], {"copied": claim["one"], "contradicted": claim["against"], "confirmed": claim["same"]}[kind]]
+        both = [claims.Claim(url, "x", "", "x", "x", said) for url, said in zip(made, words, strict=True)]
+        assert claims.independent(*both, made) is (kind != "copied"), (kind, claim["about"])
+
+
+def test_the_test_pages_are_whole(sorting):
+    from benchmark import research
+
+    pages = [page for request in research.read("sorting") for page in request["pages"]]
+    assert len(pages) == 48 and {page["exact"] for page in pages} == {"fits", "doesn't say", "doesn't fit"}
+    assert {page["near"] for page in pages} == {"this", "family", "neighbour", "other", "unsaid"}
+    assert all(page["near"] == "this" for page in pages if page["exact"] == "fits")
+
+
+@pytest.mark.parametrize("number, value", [("2,000", 2000.0), ("1.350", 1.35), ("1,35", 1.35), ("0.500", 0.5), ("1.200.000", 1200000.0)])
+def test_numbers_as_people_write_them(claims, number, value):
+    assert claims._value(number) == value
+
+
+def test_claims_of_the_pages_that_fit(desk, sorted_run):
+    desk.model.claims = {
+        "Fantom 8": [{"about": "Fantom 8", "version": "", "question": "firmware", "answer": "3.10", "words": "It runs firmware 3.10."},
+                     {"about": "Fantom 8", "version": "", "question": "weight", "answer": "27 kg", "words": "It weighs 27 kg."}],
+        "Live setups": [{"about": "Fantom 8", "version": "", "question": "who plays it", "answer": "people",
+                         "words": "told by people who play it on stage every week"}],
+    }
+    desk.model.compared = []
+    found = desk.review.check_claims(sorted_run)
+    assert {(each.state, each.question) for each in found} == {("single source", "firmware"), ("single source", "who plays it")}, \
+        "27 kg stands nowhere on the page"
+    assert desk.find.Research.load(sorted_run.folder).findings == found
+
+
+# ── over HTTP ──────────────────────────────────────────────────────────────────
+
+def wait(client, name):
+    for _ in range(200):
+        told = client.get(f"/v1/research/{name}").json()
+        if not told["busy"]:
+            return told
+        time.sleep(0.05)
+    raise AssertionError("still busy")
+
+
+def test_the_whole_way_over_http(desk):
+    from tests.test_research import UNSURE
+
+    desk.model.second = UNSURE
+    with desk.raven.client() as client:
+        cost = client.get("/v1/research/cost").json()
+        assert cost["service"] == "SearXNG" and cost["said"] == "This costs nothing."
+        told = client.post("/v1/research", json={"request": "Roland Fantom F8"})
+        name = told.json()["id"]
+        assert told.status_code == 201 and told.json()["subject"]["choices"]
+        assert client.post(f"/v1/research/{name}/start").json()["error"]["code"] == "question_open"
+        assert client.post(f"/v1/research/{name}/answer", json={"answer": "Roland Fantom 8 (2019)"}).json()["state"] == "ready"
+        assert client.post(f"/v1/research/{name}/answer", json={"answer": "x"}).status_code == 409
+        client.post(f"/v1/research/{name}/start")
+        told = wait(client, name)
+        assert told["state"] == "done" and not told["error"] and any("Sorted" in line for line in told["progress"])
+        assert sum(map(len, told["piles"].values())) == 6 and set(told["stops"]) == {"exact", "close", "related", "wide"}
+        first = told["piles"]["fits"][0] if told["piles"]["fits"] else told["piles"]["doesn't say"][0]
+        assert first["why"] and first["found_by"]
+        assert client.post(f"/v1/research/{name}/strictness", json={"stop": "wide"}).json()["stop"] == "wide"
+        assert client.post(f"/v1/research/{name}/strictness", json={"stop": "x"}).status_code == 400
+        client.post(f"/v1/research/{name}/rules", json={"value": "Fantom-06", "never": True})
+        rules = wait(client, name)["rules"]
+        client.delete(f"/v1/research/{name}/rules", params={"key": rules[-1]["key"]})
+        url = "http://forum.example.com/live"
+        assert client.post(f"/v1/research/{name}/remove", json={"url": url}).json()["removed"][0]["url"] == url
+        assert not client.post(f"/v1/research/{name}/bring-back", json={"url": url}).json()["removed"]
+        client.post(f"/v1/research/{name}/more-like", json={"url": url})
+        wait(client, name)
+        client.post(f"/v1/research/{name}/claims")
+        assert wait(client, name)["findings"] == []
+        saved = client.post(f"/v1/research/{name}/collect", json={"collection": "stage", "urls": [url]}).json()
+        assert saved["saved"] == [url] and saved["passages"] == 1
+        assert client.get("/v1/research").json()["research"][0]["pages"] == 6
+        assert client.get("/v1/research/nope").status_code == 404
+        assert client.delete(f"/v1/research/{name}").json() == {"deleted": name}
+        assert client.get("/v1/research").json() == {"research": []}
+
+
+def test_it_can_be_stopped_and_goes_on_later(desk):
+    desk.results["Fantom 8 owner's manual"] = [f"http://slow.example.com/{n}" for n in range(12)]
+    desk.sites["slow.example.com"] = {f"/{n}": lambda visit: (time.sleep(0.15), page(f"Fantom 8 part {visit.path}"))[1] for n in range(12)}
+    with desk.raven.client() as client:
+        name = client.post("/v1/research", json={"request": "Fantom"}).json()["id"]
+        client.post(f"/v1/research/{name}/start")
+        assert client.post(f"/v1/research/{name}/claims").json()["error"]["code"] == "research_busy"
+        time.sleep(0.4)
+        told = client.post(f"/v1/research/{name}/stop").json()
+        assert told["state"] == "stopped" and not told["busy"]
+        read = len([path for path in desk.asked("slow.example.com")])
+        assert read < 12
+        client.post(f"/v1/research/{name}/start")
+        assert wait(client, name)["state"] == "done"
+        paths = desk.asked("slow.example.com")
+        assert len(paths) == len(set(paths)) == 12, "no page is read twice"
+
+
+def test_offline_it_says_so(desk, monkeypatch):
+    monkeypatch.setattr(desk.settings, "OFFLINE", True)
+    with desk.raven.client() as client:
+        assert client.post("/v1/research", json={"request": "Fantom"}).json()["error"]["code"] == "offline"

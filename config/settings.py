@@ -103,6 +103,7 @@ RESEARCH_LIMIT      = 0.25    # dollars that one piece of research may cost. Rav
 RESEARCH_SEARCHES   = 12      # searches at most
 RESEARCH_PAGES      = 60      # pages read at most
 RESEARCH_DELAY      = 2.0     # seconds between two pages of the same site, or more if the site asks for it
+RESEARCH_AT_ONCE    = 4       # pages that the model reads at the same time
 RESEARCH_TIMEOUT    = 30      # seconds that a site may take
 RESEARCH_LANGUAGES  = "en"    # of the pages you can read, such as "en,de"
 RESEARCH_WITHOUT    = []      # sites that are never searched or read, such as ["example.com"]

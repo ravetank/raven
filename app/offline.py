@@ -67,6 +67,13 @@ def why(error: BaseException | None) -> RavenError | None:
     return None
 
 
+def refuse(what: str) -> None:
+    """The same for a request to the service."""
+    if settings.OFFLINE:
+        raise RavenError(f"{what} needs the internet, and Raven is offline. Turn offline mode off first: OFFLINE in "
+                         "config/settings.py, and RAVEN_OFFLINE in the environment.", status=503, code="offline")
+
+
 def needs_the_internet(what: str) -> None:
     """Ends a program that has nothing to do offline, with the reason."""
     if settings.OFFLINE:

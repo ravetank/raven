@@ -36,6 +36,8 @@ class Planner:
             return json.dumps(self.first)
         if name == "which_one":
             return json.dumps(self.second)
+        if name in ("ladder", "label", "claims", "questions"):
+            return "{}"
         plan = self.plans.pop(0) if self.plans else []
         return json.dumps({"searches": [{"words": words, "why": "manual"} for words in plan]})
 
@@ -325,23 +327,28 @@ def test_the_command_asks_first_and_shows_what_it_found(world, monkeypatch, caps
     monkeypatch.setattr(sys, "argv", ["research", "--show", name])
     command.main()
     assert capsys.readouterr().out.count(name) >= 2
+    monkeypatch.setattr(sys, "argv", ["research", "--collect", name, "--into", "stage", "--pages", "1-2", "4"])
+    assert command.main() == 0 and len(list(world.settings.RAW_DIR.rglob("*.md"))) == 3
+    monkeypatch.setattr(sys, "argv", ["research", "--collect", name, "--into", "stage", "--pages", "99"])
+    with pytest.raises(world.find.RavenError, match="There is no page '99'"):
+        command.main()
 
 
 # ── the test requests ──────────────────────────────────────────────────────────
 
 def test_there_are_forty_requests_and_ten_are_unclear(world):
-    from benchmark import requests
+    from benchmark import research
 
-    every = requests.read_all()
+    every = research.read("requests")
     assert len({each["id"] for each in every}) == 40 and sum(each.get("unclear", False) for each in every) == 10
     assert len({each["subject"] for each in every}) >= 8
 
 
 def test_a_request_counts_as_understood_when_every_part_was_taken(world):
-    from benchmark import requests
+    from benchmark import research
 
     wanted = {"about": ["M8120"], "limits": ["bleed", "XT|Deore"]}
     subject = world.request.Subject("x", "Shimano BR-M8120", "bleeding", [{"name": "group", "value": "xt", "must": False}])
-    assert requests.missing(wanted, subject) == []
+    assert research.missing(wanted, subject) == []
     subject.about, subject.limits = "Shimano brakes", []
-    assert requests.missing(wanted, subject) == ["M8120", "XT|Deore"]
+    assert research.missing(wanted, subject) == ["M8120", "XT|Deore"]

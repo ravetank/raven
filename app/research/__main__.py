@@ -6,10 +6,14 @@ Finds sources on the web for what you want to know.
     uv run python -m app.research --list            all research so far
     uv run python -m app.research --show NAME       what one of them found
     uv run python -m app.research --go-on NAME      go on with one that was stopped
+    uv run python -m app.research --show NAME --stop related      be less strict
+    uv run python -m app.research --show NAME --never Haswell     add a rule that always holds
+    uv run python -m app.research --show NAME --claims            see what the pages agree on
+    uv run python -m app.research --collect NAME --into fantom --pages 1 3 5-9
 
 It asks one question if a name could mean several things, says what it will
-cost, and waits for your yes. What it finds is only a list: nothing is added to
-a collection.
+cost, and waits for your yes. What it finds is only a list. Pages get into a
+collection when you name them with --collect, and in no other way.
 """
 
 import argparse
@@ -17,9 +21,11 @@ import sys
 
 from app import offline
 from app.errors import RavenError
-from app.research.find import Research, estimate, every, folder_of
+from app.research import claims, review
+from app.research.find import Research, Source, estimate, every, folder_of
 from app.research.request import KINDS
 from app.research.search import service
+from app.research.sort import STOPS, stops
 
 
 def main() -> int:
@@ -32,14 +38,33 @@ def main() -> int:
     parser.add_argument("--list", action="store_true", help="all research so far")
     parser.add_argument("--show", metavar="NAME", help="what one of them found")
     parser.add_argument("--go-on", metavar="NAME", help="go on with one that was stopped")
+    parser.add_argument("--stop", choices=STOPS, help="how strict to be")
+    parser.add_argument("--never", action="append", default=[], metavar="WHAT", help="a rule: pages about this never fit")
+    parser.add_argument("--only", action="append", default=[], metavar="WHAT", help="a rule: pages always have to fit this")
+    parser.add_argument("--claims", action="store_true", help="compare what the pages claim")
+    parser.add_argument("--remove", nargs="+", default=[], metavar="NUMBER", help="pages to take off the list, also in later research")
+    parser.add_argument("--collect", metavar="NAME", help="put pages of this research into a collection")
+    parser.add_argument("--into", metavar="COLLECTION", help="the collection for --collect")
+    parser.add_argument("--pages", nargs="+", default=[], metavar="NUMBER", help="the pages for --collect, such as 1 3 5-9")
     given = parser.parse_args()
     if given.list:
         for folder in every():
             run = Research.load(folder)
             print(f"{folder.name}: {run.subject.about}, {len(run.sources)} pages, {run.state}")
         return 0
+    if given.collect:
+        if not given.into or not given.pages:
+            parser.error("say where to, and which pages: --into COLLECTION --pages 1 3 5-9")
+        run = Research.load(folder_of(given.collect))
+        result = review.collect(run, given.into, [each.url for each in _numbered(run, given.pages)], print)
+        print(f"\n{len(result.saved)} pages are in the collection {result.collection}, which has {result.passages} passages now.")
+        return 0 if result.saved else 1
     if given.show:
-        show(Research.load(folder_of(given.show)))
+        run = Research.load(folder_of(given.show))
+        for page in _numbered(run, given.remove):
+            review.remove(run, page.url)
+        judge(run, given)
+        show(run)
         return 0
     if not given.request and not given.go_on:
         parser.error("say what you want to know about")
@@ -70,8 +95,33 @@ def main() -> int:
     except KeyboardInterrupt:
         print(f"\nStopped. Go on with: uv run python -m app.research --go-on {run.folder.name}")
         return 130
+    judge(run, given)
     show(run)
     return 0
+
+
+def judge(run: Research, given: argparse.Namespace) -> None:
+    """Sort the pages as the owner wants it."""
+    for value in given.never:
+        review.add_rule(run, value, never=True)
+    for value in given.only:
+        review.add_rule(run, value)
+    if given.stop:
+        review.move(run, given.stop)
+    review.look_closely(run, lambda said: print(f"  {said}", flush=True))
+    if given.claims:
+        review.check_claims(run, lambda said: print(f"  {said}", flush=True))
+
+
+def _numbered(run: Research, wanted: list[str]) -> list[Source]:
+    """Pages by the numbers that the list shows."""
+    chosen = []
+    for each in wanted:
+        first, _, last = each.partition("-")
+        if not first.isdigit() or last and not last.isdigit() or not 0 < int(first) <= int(last or first) <= len(run.sources):
+            raise RavenError(f"There is no page '{each}'. The numbers go from 1 to {len(run.sources)}.", 400, "no_such_page")
+        chosen += run.sources[int(first) - 1:int(last or first)]
+    return chosen
 
 
 def understood(run: Research) -> str:
@@ -86,9 +136,22 @@ def understood(run: Research) -> str:
 
 def show(run: Research) -> None:
     print(f"\n{understood(run)}\n\n{len(run.sources)} pages read, in {run.folder}:\n")
-    for source in run.sources:
-        when = source.changed or source.published or "no date"
-        print(f"- {source.title}\n  {source.url}\n  {source.kind}, {source.words} words, {when}, found by {'; '.join(source.found_by[:3])}")
+    if run.around:
+        print(f"How strict: {run.stop} ({stops(run.subject, run.rules, run.around)[run.stop]})")
+    numbers = {id(source): number for number, source in enumerate(run.sources, 1)}
+    for pile, pages in review.piles(run).items():
+        print(f"\n{pile.capitalize()}: {len(pages)}\n")
+        for source, placing in pages:
+            when = source.changed or source.published or "no date"
+            print(f"{numbers[id(source)]:>3}. {source.title}\n     {source.url}\n     {source.words} words, {when}, found by "
+                  f"{'; '.join(source.found_by[:3])}")
+            for reason, words in placing.why:
+                print(f"     {reason}{f': “{words}”' if words else ''}")
+    for finding in run.findings or []:
+        if finding.state != claims.SINGLE:
+            print(f"\n{finding.state.capitalize()}: {finding.question}")
+            for answer in finding.answers:
+                print(f"  {answer[0].answer}: {', '.join(f'{each.source} ({each.date or chr(63)})' for each in answer)}")
     if run.refused:
         print(f"\n{len(run.refused)} pages that Raven couldn't read. You can open them yourself:\n")
         for each in run.refused:

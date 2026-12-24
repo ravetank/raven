@@ -5,7 +5,7 @@ name: Research
 on:
   workflow_dispatch:
   push:
-    paths: [app/research/**, benchmark/requests.*, .github/workflows/research.yml]
+    paths: [app/research/**, benchmark/requests.toml, benchmark/sorting.toml, benchmark/claims.toml, benchmark/research.py, .github/workflows/research.yml]
 
 permissions:
   contents: read
@@ -18,10 +18,14 @@ env:
   HF: https://huggingface.co
 
 jobs:
-  requests:
-    name: Requests
+  model:
+    name: What a model makes of ${{ matrix.what }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [requests, sorting, claims]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,13 +44,13 @@ jobs:
           curl -sSfL --retry 3 -o model.gguf "$HF/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
           nohup llama-server -m model.gguf --port 8080 -c 24576 -np 2 --reasoning-budget 0 > model.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
-      - name: Forty requests
+      - name: Try them all
         run: >
-          uv run --no-sync python -m benchmark requests --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1
-          --set MODEL_TIMEOUT=900 --save requests.json
-      - name: What it understood, to read later
+          uv run --no-sync python -m benchmark ${{ matrix.what }} --rehearse --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1
+          --set MODEL_TIMEOUT=900 --save results.json
+      - name: Every result, to read later
         if: always()
-        run: echo "requests $(gzip -9c requests.json | base64 -w0)"
+        run: echo "${{ matrix.what }} $(gzip -9c results.json | base64 -w0)"
 
   web:
     name: The real web
@@ -67,4 +71,4 @@ jobs:
       - name: One piece of research
         run: |
           sed -i 's|^ANSWER_SERVER_URL .*|ANSWER_SERVER_URL   = "http://127.0.0.1:8080/v1"|; s|^MODEL_TIMEOUT .*|MODEL_TIMEOUT       = 900|; s|^SEARCH_SERVICE .*|SEARCH_SERVICE      = "searxng"|; s|^SEARCH_SERVER_URL .*|SEARCH_SERVER_URL   = "http://127.0.0.1:8888"|; s|^RESEARCH_PAGES .*|RESEARCH_PAGES      = 20|; s|^RESEARCH_SEARCHES .*|RESEARCH_SEARCHES   = 6|; s|^RERANKER_DEVICE .*|RERANKER_DEVICE     = "cpu"|' config/settings.py
-          uv run --no-sync python -m app.research "baking sourdough bread at 2,000 metres altitude: how to change hydration and proofing" --yes
+          uv run --no-sync python -m app.research "baking sourdough bread at 2,000 metres altitude: how to change hydration and proofing" --yes --stop close --claims

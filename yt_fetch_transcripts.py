@@ -225,6 +225,30 @@ def _slugify(text: str) -> str:
     return re.sub(r"_+", "_", text).strip("_").lower()[:80]
 
 
+def save_video(video: dict, spoken: list[tuple[float, str]], out_file: Path) -> None:
+    """Save what is said in a video, with when each line was said, so that an answer can link to the moment."""
+    channel  = video.get("channel", "")
+    date     = video.get("upload_date", "")
+    date_fmt = f"{date[:4]}-{date[4:6]}-{date[6:]}" if len(date) == 8 else date
+
+    md = f"""# {video['title']}
+
+<!-- source: {video['url']} -->
+<!-- source_type: youtube_transcript -->
+<!-- channel: {channel} -->
+<!-- upload_date: {date_fmt} -->
+<!-- video_id: {video['id']} -->
+
+{_paragraphs(spoken)}
+"""
+    times = {"url": video["url"], "lines": spoken}
+    out_file.with_name(f"{out_file.stem}.captions.json").write_text(json.dumps(times, ensure_ascii=False), encoding="utf-8")
+    save_document(
+        out_file, md, title=video["title"], url=video["url"], source_type="youtube_transcript",
+        channel=channel, date=date_fmt, video_id=video["id"],
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Download transcripts for curated YouTube videos")
     parser.add_argument("--metadata",  required=True, help="Metadata JSON from yt_fetch_metadata.py")
@@ -318,28 +342,7 @@ def main():
 
         print(f"✓ {word_count} words")
 
-        # build markdown with metadata header
-        channel    = video.get("channel", "")
-        date       = video.get("upload_date", "")
-        date_fmt   = f"{date[:4]}-{date[4:6]}-{date[6:]}" if len(date) == 8 else date
-
-        md = f"""# {video['title']}
-
-<!-- source: {video['url']} -->
-<!-- source_type: youtube_transcript -->
-<!-- channel: {channel} -->
-<!-- upload_date: {date_fmt} -->
-<!-- video_id: {video['id']} -->
-
-{transcript}
-"""
-        # When each line was said, so that an answer can link to the moment
-        times = {"url": video["url"], "lines": spoken}
-        (out_dir / f"{slug}.captions.json").write_text(json.dumps(times, ensure_ascii=False), encoding="utf-8")
-        save_document(
-            out_file, md, title=video["title"], url=video["url"], source_type="youtube_transcript",
-            channel=channel, date=date_fmt, video_id=video["id"],
-        )
+        save_video(video, spoken, out_file)
         saved += 1
 
     print(f"\n{'─'*60}")
