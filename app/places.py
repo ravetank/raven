@@ -10,7 +10,7 @@ import math
 import re
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
@@ -166,7 +166,7 @@ class Quote:
     passage: Passage
     start: int  # its place in the passage's text
     text: str   # as it stands there
-    fit: float  # how much of the sentence it covers, from 0 to 1
+    fit: float  # how much of the sentence it covers, from 0 to 1, whatever the question says
 
 
 def best_quote(sentence: str, passages: list[Passage], nearest: str = "", question: str = "") -> Quote:
@@ -189,19 +189,19 @@ def best_quote(sentence: str, passages: list[Passage], nearest: str = "", questi
         return rare * (2 if word in close else 1 if word in said else 0.3)
 
     worth = {word: worth_of(word) for word in asked if seen[word]}
-    total = sum(worth.values()) + sum(1 for word in said if not seen[word])
+    total = sum(worth.get(word, 1) for word in said)
     best, most = 0, 0.0
     for number, found in enumerate(words):
         shared = sum(worth.get(word, 0) for word in found & asked)
         shared /= 1 + 0.04 * len(found)  # of two that say the same, the shorter one
         if shared > most:
             best, most = number, shared
-    if not most or most / total < UNSURE:
-        if question:  # what the answer is about still opens closer than the top of the page
-            return replace(best_quote(question, passages), fit=0.0)
+    fit = sum(worth[word] for word in words[best] & said) / total if most and total else 0.0
+    # What the question is about opens closer to the answer than the top of the page
+    if not most or (fit < UNSURE and not question):
         return Quote(passages[0], 0, "", 0.0)
     passage, start, text = parts[best]
-    return Quote(passage, start + len(text) - len(text.lstrip()), text.strip(), min(1.0, most / total))
+    return Quote(passage, start + len(text) - len(text.lstrip()), text.strip(), fit)
 
 
 def _parts(passage: Passage) -> Iterator[tuple[int, str]]:
