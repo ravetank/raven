@@ -18,12 +18,16 @@ from benchmark.question_set import missing_facts, read_all
 from config import settings
 
 ASKED = ("synths-01", "synths-02", "synths-03", "synths-05")
-MAY_MISS = 1  # small models get a question wrong now and then
+MAY_MISS = 1  # small models get a question wrong now and then, and very small ones half of them
 
 
 def main(arguments: list[str]) -> int:
+    may_miss = MAY_MISS
     for argument in arguments:
         name, _, value = argument.partition("=")
+        if name == "MAY_MISS":
+            may_miss = int(value)
+            continue
         old = getattr(settings, name)
         setattr(settings, name, value if isinstance(old, str) else json.loads(value))
     documents = settings.BASE_DIR / "benchmark" / "documents" / "synths"
@@ -68,7 +72,7 @@ def main(arguments: list[str]) -> int:
             if "<think" in said or "</think" in said:
                 problems.append("the model's thinking is in the answer")
     print(f"\n{len(ASKED) - wrong} of {len(ASKED)} right. Problems: {problems or 'none'}")
-    return int(bool(problems) or wrong > MAY_MISS)
+    return int(bool(problems) or wrong > may_miss)
 
 
 if __name__ == "__main__":
