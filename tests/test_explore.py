@@ -35,6 +35,13 @@ def test_a_page_that_others_link_to_is_missing(raven):
     assert "Antennas" not in leads and "Elsewhere" not in leads
 
 
+def test_links_that_lead_nowhere_do_no_harm(raven):
+    text = "Read [this](http://[::1) and [Updating the firmware](/docs/updating)."
+    leads = found(doc("start", text, url="https://radio.example.com/docs/start"), doc("antenna", text, url="https://radio.example.com/docs/antenna"),
+                  doc("odd", text, url="http://[::1"))
+    assert "Updating the firmware" in leads
+
+
 def test_a_document_that_the_text_points_to_is_missing(raven):
     leads = found(doc("start", "How to fire a pot is told in “Kilns and firing”. See also “Clay”."), doc("clay", "Dig it.", title="Clay"))
     assert leads["Kilns and firing"].kind == "pointer" and "Clay" not in leads

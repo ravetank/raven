@@ -17,7 +17,7 @@ import os
 import re
 import secrets
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import SplitResult, parse_qs, urlsplit
 
 from fastapi.responses import JSONResponse
 
@@ -71,7 +71,7 @@ def pass_for(path: str) -> str:
     link can't send the key, and the link must not hold the key itself. Empty
     when links are only opened on this computer, which needs none.
     """
-    if not API_KEY and (not PUBLIC_ADDRESS or is_this_computer(urlsplit(PUBLIC_ADDRESS).hostname)):
+    if not API_KEY and (not PUBLIC_ADDRESS or is_this_computer(_place(PUBLIC_ADDRESS).hostname)):
         return ""
     return hmac.new(get_key().encode(), path.encode(), hashlib.sha256).hexdigest()[:32]
 
@@ -95,16 +95,24 @@ def _needs_key(server: str | None, headers: dict[str, str]) -> bool:
     same goes for a web server that passes requests on without saying so.
     Whoever sets one of those up has to set RAVEN_API_KEY, and the handbook says so.
     """
-    name = urlsplit(f"//{headers.get('host', '')}").hostname
+    name = _place(f"//{headers.get('host', '')}").hostname
     passed_on = any(header in headers for header in PASSED_ON_BY)
     return bool(API_KEY) or passed_on or not (is_this_computer(server) and is_this_computer(name))
+
+
+def _place(address: str) -> SplitResult:
+    """The parts of an address that a program sent, and none of one that can't be right."""
+    try:
+        return urlsplit(address)
+    except ValueError:
+        return urlsplit("")
 
 
 def _refusal(scope) -> RavenError | None:
     headers = {name.decode("latin-1").lower(): value.decode("latin-1") for name, value in scope["headers"]}
     origin = headers.get("origin")
     if origin and not (
-        LOCAL_ORIGINS.fullmatch(origin) or origin in ALLOWED_ORIGINS or urlsplit(origin).netloc == headers.get("host")
+        LOCAL_ORIGINS.fullmatch(origin) or origin in ALLOWED_ORIGINS or _place(origin).netloc == headers.get("host")
     ):
         log.warning("Refused a web page from %s. To let it in, add it to ALLOWED_ORIGINS in settings.toml", origin)
         return RavenError("This website may not use Raven.", 403, "origin_not_allowed")

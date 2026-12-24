@@ -14,6 +14,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from urllib.parse import urlsplit
 
 NOT_YOURS = {"BASE_DIR", "DATA_DIR", "RAW_DIR", "OWN_FILE"}  # where Raven is, which RAVEN_HOME decides
 IN_ENVIRONMENT = re.compile(r'^([A-Z][A-Z_]*)\s*=\s*os\.environ\.get\("(\w+)"', re.M)
@@ -65,6 +66,10 @@ def fitting(name: str, value: object, known: dict) -> object:
         return int(value) if isinstance(usual, int) else float(value)
     if isinstance(usual, str):
         if isinstance(value, str):
+            if value and name.endswith(("_URL", "_ADDRESS")) and not _is_address(value):
+                near = f"http://{value.strip()}"
+                raise WrongSetting(f"{name} is an address that begins with http:// or https://" + (
+                    f". Did you mean {near}?" if "://" not in value and _is_address(near) else ", such as http://localhost:11434/v1"))
             return value
         raise WrongSetting(f'{name} is text, in quotes, such as "{usual or "..."}"')
     if isinstance(usual, dict):
@@ -80,6 +85,14 @@ def fitting(name: str, value: object, known: dict) -> object:
     if any(not isinstance(each, str) for each in value):
         raise WrongSetting(f"{name} holds text, each in quotes")
     return value
+
+
+def _is_address(text: str) -> bool:
+    try:
+        place = urlsplit(text)
+        return place.scheme in ("http", "https") and bool(place.hostname) and place.port != 0 and not re.search(r"\s", text)
+    except ValueError:  # brackets that don't close, or a port that isn't a number
+        return False
 
 
 def read(path: Path) -> dict:

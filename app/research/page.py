@@ -9,11 +9,11 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date
-from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
-from app.collecting import find_content, page_anchors, page_text, page_title
+from app.collecting import find_content, joined, page_anchors, page_text, page_title
 
 # What advertisers and newsletters hang on an address. The page is the same without
 TRACKING = re.compile(r"(utm_|mc_|ga_|pk_|vero_)\w+|gclid|fbclid|msclkid|dclid|igshid|yclid|ref_src|_hsenc|_hsmi|srsltid", re.I)
@@ -69,7 +69,11 @@ def same_page(url: str) -> str:
 
 
 def site_of(url: str) -> str:
-    host = (urlsplit(url).hostname or "").lower()
+    """The site of an address, without www. Empty when it is no address."""
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
     return re.sub(r"^(www\d?|m|amp)\.(?=.+\.)", "", host)
 
 
@@ -155,10 +159,7 @@ def _links(soup: BeautifulSoup, url: str) -> Iterator[tuple[str, str]]:
         for link in part.find_all("a", href=True):
             if link.find_parent(["nav", "header", "footer", "aside"]):
                 continue
-            try:
-                there = tidy_address(urljoin(url, str(link["href"])))
-            except ValueError:
-                continue
+            there = tidy_address(joined(url, link["href"]))
             words = " ".join(link.get_text(" ").split())[:200]
             if there and words and same_page(there) not in seen:
                 seen.add(same_page(there))

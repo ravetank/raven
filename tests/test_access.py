@@ -146,7 +146,7 @@ def test_over_a_real_network_connection(filled):
 
 @pytest.mark.parametrize("origin", [
     "https://evil.example", "null", "http://localhost.evil.example", "http://127.0.0.1.evil.example:8765",
-    "http://evil.example/localhost", "https://localhost@evil.example", "file://", "http://192.168.1.50",
+    "http://evil.example/localhost", "https://localhost@evil.example", "file://", "http://192.168.1.50", "http://[", "http://[x]",
 ])
 def test_other_websites_are_turned_away(filled, origin):
     with client_for(filled) as client:

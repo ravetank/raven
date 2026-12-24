@@ -268,3 +268,18 @@ def test_two_spellings_of_one_page(web, one, other):
 @pytest.mark.parametrize("said, day", [("2026-02-30", ""), ("2099-01-01", ""), ("on 2026-03-14T09:00", "2026-03-14"), (None, ""), ("soon", "")])
 def test_only_days_that_can_be_are_dates(web, said, day):
     assert web.pages.as_date(said) == day
+
+
+BROKEN = ["http://[::1", "http://[x]/a", "http://a:port/", "//[", "http://", "\ud83d"]
+
+
+@pytest.mark.parametrize("address", BROKEN)
+def test_an_address_that_is_none_does_no_harm(address):
+    """People, pages and models all get addresses wrong."""
+    from app.collecting import joined
+    from app.research.page import from_html, same_page, site_of, tidy_address
+
+    assert not tidy_address(address) and isinstance(site_of(address), str) and isinstance(same_page(address), str)
+    joined("https://docs.example.com/a", address)
+    found = from_html(f"<main><p>Read <a href='{address}'>this</a> and <a href='/more'>more of it</a>.</p></main>".encode("utf-8", "replace"), "https://docs.example.com/a")
+    assert ("https://docs.example.com/more", "more of it") in list(found.links)

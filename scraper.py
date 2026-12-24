@@ -14,7 +14,7 @@ import os
 import re
 import time
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -24,7 +24,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent))
 from app import offline
 from app.research import robots
-from app.collecting import folder_for, next_step, page_anchors, page_text, page_title, save_document
+from app.collecting import folder_for, joined, next_step, page_anchors, page_text, page_title, save_document
 
 # ── constants ──────────────────────────────────────────────────────────────────
 CRAWL_DELAY     = 1.2       # seconds between requests — be polite
@@ -71,7 +71,7 @@ def discover_links(soup: BeautifulSoup, base_url: str, root: str) -> list[str]:
         href = a["href"].split("#")[0].split("?")[0]  # strip fragments + params
         if not href:
             continue
-        full = urljoin(base_url, href)
+        full = joined(base_url, href)
         if full.startswith(("http://", "https://")) and _inside(full, root) and full != base_url:
             found.append(full)
 
@@ -226,7 +226,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     args.url = args.url if "://" in args.url else f"https://{args.url}"
-    place = urlparse(args.url)
+    try:
+        place = urlparse(args.url)
+    except ValueError:
+        place = urlparse("")
     if place.scheme not in ("http", "https") or not place.hostname or "." not in place.hostname and place.hostname != "localhost":
         parser.error(f"--url has to be the address of a page, such as https://docs.example.com/guide, and not {args.url.removeprefix('https://')}")
     # e.g. /some/repo -> some__repo, and a whole site gets its own name
