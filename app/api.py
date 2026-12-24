@@ -18,12 +18,13 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import ConfigDict, Field
+from starlette.exceptions import HTTPException
 from starlette.routing import Route
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -135,7 +136,10 @@ async def _on_raven_error(request: Request, error: RavenError) -> JSONResponse:
 
 @app.exception_handler(HTTPException)
 async def _on_http_error(request: Request, error: HTTPException) -> JSONResponse:
-    known = RavenError(str(error.detail), status=error.status_code, code="request_refused")
+    said = str(error.detail)
+    if said in ("Not Found", "Method Not Allowed"):
+        said = f"Raven has nothing at {request.method} {request.url.path}. The addresses that it has are listed at /docs."
+    known = RavenError(said, status=error.status_code, code="request_refused")
     return JSONResponse(known.as_dict(), status_code=error.status_code)
 
 
@@ -232,6 +236,7 @@ class ChatCompletionRequest(asking.Request):
     model: str = ANSWER_MODEL
     messages: list[ChatMessage]
     stream: bool = False
+    stream_options: dict | None = None
     temperature: float | None = None
     max_tokens: int | None = None
     # RAG-specific extensions (optional, ignored by frontends that don't use them)
@@ -242,12 +247,19 @@ class ChatCompletionRequest(asking.Request):
     guided: bool = GUIDED_SEARCH  # let the model say what is missing and look for that, before it answers
     top_n: int = Field(default=RERANK_TOP_N, ge=1, le=100)
 
+    @property
+    def counts(self) -> bool:
+        """Whether the app wants to know how many tokens a streamed answer took."""
+        return self.stream and (self.stream_options or {}).get("include_usage") is True
+
     def options(self) -> dict:
         sent = self.model_dump(exclude_none=True)
         chosen = {name: sent[name] for name in PASSED_ON if name in sent}
         # OpenAI's newer name for the same limit
         if "max_completion_tokens" in sent:
             chosen.setdefault("max_tokens", sent["max_completion_tokens"])
+        if self.counts:
+            chosen["stream_options"] = {"include_usage": True}
         return chosen
 
 
@@ -279,22 +291,29 @@ def _is_chore(question: str) -> bool:
 
 # ── SSE helpers ────────────────────────────────────────────────────────────────
 
-def _sse_chunk(content: str, model: str, finish_reason: str | None = None, **extra) -> str:
-    chunk = {
-        "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
-        "object": "chat.completion.chunk",
-        "created": int(time.time()),
-        "model": model,
-        "choices": [
-            {
-                "index": 0,
-                "delta": {"content": content} if content else {},
-                "finish_reason": finish_reason,
-            }
-        ],
-        **extra,
-    }
-    return f"data: {json.dumps(chunk)}\n\n"
+class _Events:
+    """An answer in pieces, the way OpenAI sends them: every piece carries the same id."""
+
+    def __init__(self, model: str) -> None:
+        self.same = {"id": f"chatcmpl-{uuid.uuid4().hex}", "object": "chat.completion.chunk", "created": int(time.time()), "model": model}
+        self.begun = False
+
+    def words(self, content: str, finish_reason: str | None = None, **extra) -> str:
+        delta = {"content": content} if content else {}
+        if not self.begun:
+            delta, self.begun = {"role": "assistant", **delta}, True
+        return self._event(choices=[{"index": 0, "delta": delta, "finish_reason": finish_reason}], **extra)
+
+    def usage(self, tokens: dict) -> str:
+        """What it took, for apps that ask for it. It comes last, and without words."""
+        return self._event(choices=[], usage=_tokens(tokens))
+
+    def _event(self, **more) -> str:
+        return f"data: {json.dumps({**self.same, **more})}\n\n"
+
+
+def _tokens(usage: dict) -> dict:
+    return {name: usage.get(name) or 0 for name in ("prompt_tokens", "completion_tokens", "total_tokens")}
 
 
 def _sse_done() -> str:
@@ -308,7 +327,7 @@ def _sse_error(error: RavenError) -> str:
 _END = object()
 
 
-async def _stream_response(answer, pieces, first: str, model: str, list_sources: bool, check: bool = False) -> AsyncGenerator[str, None]:
+async def _stream_response(answer, pieces, first: str, model: str, list_sources: bool, check: bool = False, count: bool = False) -> AsyncGenerator[str, None]:
     """
     Send an answer as OpenAI-style events. The model is read in a worker
     thread, one piece at a time, so other requests carry on meanwhile.
@@ -317,20 +336,23 @@ async def _stream_response(answer, pieces, first: str, model: str, list_sources:
     it is sent as an error event, and the answer is never marked complete. When
     the reader leaves, the model is told to stop.
     """
+    events = _Events(model)
     try:
         piece = first
         while piece is not _END:
             if piece:
-                yield _sse_chunk(piece, model)
+                yield events.words(piece)
             piece = await run_in_threadpool(next, pieces, _END)
         checked = await run_in_threadpool(answer.check) if check and answer.finish_reason == "stop" else Check()
         if list_sources and answer.sources:
-            yield _sse_chunk(sources.weak_as_text(checked) + sources.as_text(answer.sources), model)
-        yield _sse_chunk(
-            "", model, finish_reason=answer.finish_reason, sources=answer.sources,
+            yield events.words(sources.weak_as_text(checked) + sources.as_text(answer.sources))
+        yield events.words(
+            "", finish_reason=answer.finish_reason, sources=answer.sources,
             citations=[citation.as_data() for citation in answer.citations], steps=[asdict(step) for step in answer.steps],
             check=checked.as_data(),
         )
+        if count:
+            yield events.usage(answer.usage)
     except RavenError as error:
         log.warning("An answer was cut short: %s", error.message)
         yield _sse_error(error)
@@ -356,6 +378,14 @@ def list_models():
             for name in _collection_names()
         ],
     }
+
+
+@app.get("/v1/models/{name}")
+def show_model(name: str):
+    """One of them."""
+    if name not in (names := _collection_names()):
+        raise RavenError(f"There is no collection named '{name}'. Collections: {', '.join(names) or 'none yet'}.", status=404, code="collection_not_found")
+    return {"id": name, "object": "model", "created": int(time.time()), "owned_by": "local-rag"}
 
 
 @app.post("/v1/chat/completions")
@@ -387,7 +417,7 @@ def chat_completions(request: ChatCompletionRequest):
         pieces = iter(answer)
         first = next(pieces, _END)
         return StreamingResponse(
-            _stream_response(answer, pieces, first, request.model, list_sources, check),
+            _stream_response(answer, pieces, first, request.model, list_sources, check, request.counts),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
@@ -396,9 +426,8 @@ def chat_completions(request: ChatCompletionRequest):
         )
 
     result = QueryEngine(collection).query_with_sources(**asked, checked=check)
-    usage = result["usage"]
     return {
-        "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
+        "id": f"chatcmpl-{uuid.uuid4().hex}",
         "object": "chat.completion",
         "created": int(time.time()),
         "model": request.model,
@@ -414,10 +443,7 @@ def chat_completions(request: ChatCompletionRequest):
                 "finish_reason": result["finish_reason"],
             }
         ],
-        "usage": {
-            name: usage.get(name) or 0
-            for name in ("prompt_tokens", "completion_tokens", "total_tokens")
-        },
+        "usage": _tokens(result["usage"]),
         "sources": result["sources"],
         "citations": result["citations"],
         "steps": result["steps"],

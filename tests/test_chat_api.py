@@ -1,5 +1,6 @@
 """The OpenAI-compatible service that chat apps talk to."""
 
+import json
 import threading
 import time
 
@@ -376,3 +377,29 @@ def test_ingest_of_a_missing_folder_is_refused(filled):
     with filled.client() as client:
         assert client.post("/v1/ingest", json={"corpus": "nope"}).status_code == 404
         assert client.post("/v1/ingest", json={}).status_code == 400
+
+
+# ── the small print of the OpenAI form ─────────────────────────────────────────
+
+def test_the_pieces_of_a_stream_belong_together(filled):
+    """Programs put pieces together by their id, take the role from the first one, and can ask what it all took."""
+    reply = filled.client().post("/v1/chat/completions", json={
+        "model": "risuai_docs", "messages": [{"role": "user", "content": "lorebook"}], "stream": True, "stream_options": {"include_usage": True},
+    })
+    pieces = [json.loads(line[6:]) for line in reply.text.splitlines() if line.startswith("data: {")]
+    assert len({piece["id"] for piece in pieces}) == 1 and pieces[0]["choices"][0]["delta"]["role"] == "assistant"
+    assert not any("role" in piece["choices"][0]["delta"] for piece in pieces[1:-1])
+    assert pieces[-1]["choices"] == [] and pieces[-1]["usage"] == {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18}
+    assert [request["body"].get("stream_options") for request in filled.model.requests if not request["body"]["stream"]].count(None) == len(filled.model.requests) - 1
+
+
+def test_one_model_can_be_looked_up(filled):
+    client = filled.client()
+    assert client.get("/v1/models/risuai_docs").json()["id"] == "risuai_docs"
+    assert "There is no collection named 'nothing'" in client.get("/v1/models/nothing").json()["error"]["message"]
+
+
+def test_an_address_that_is_not_there_says_so(filled):
+    client = filled.client()
+    assert "nothing at POST /v1/embeddings" in client.post("/v1/embeddings", json={}).json()["error"]["message"]
+    assert "nothing at GET /v1/search" in client.get("/v1/search").json()["error"]["message"]

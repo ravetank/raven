@@ -4,6 +4,7 @@ import importlib
 import json
 import random
 import re
+import socket
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -280,6 +281,14 @@ def test_removing_a_collection_asks_first(cli, mine, monkeypatch, capsys):
     said = capsys.readouterr().out
     assert "Raven's own copy" in said and "'manuals' is gone" in said and sorted(path.name for path in mine.folder.rglob("*")) == before
     assert cli.main(["remove", "manuals"]) == 1 and "There is no collection" in capsys.readouterr().out
+
+
+def test_a_taken_port_is_named_before_anything_starts(cli, monkeypatch, capsys):
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        port = other.getsockname()[1]
+        monkeypatch.setattr(cli.settings, "API_PORT", port)
+        assert cli.main(["start"]) == 1
+    assert f"raven set API_PORT {port + 1}" in capsys.readouterr().err
 
 
 def test_removing_only_what_is_missing(cli, mine, capsys):

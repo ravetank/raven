@@ -224,6 +224,11 @@ class CitedStream:
     def finish_reason(self) -> str | None:
         return self._answer.finish_reason if self._answer else "stop"
 
+    @property
+    def usage(self) -> dict:
+        """The tokens that the model server counted, once the answer is whole."""
+        return self._answer.usage if self._answer else {}
+
     def close(self) -> None:
         self._pieces.close()
         if self._answer:

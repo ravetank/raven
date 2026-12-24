@@ -8,6 +8,7 @@ import argparse
 import logging
 import os
 import signal
+import socket
 import subprocess
 import sys
 import textwrap
@@ -44,6 +45,18 @@ def _address() -> str:
     return f"http://{f'[{host}]' if ':' in host else host}:{settings.API_PORT}"
 
 
+def _answers() -> bool:
+    """Whether any program listens where Raven would."""
+    from app import access
+
+    host = settings.API_HOST if access.is_this_computer(settings.API_HOST) else "127.0.0.1"
+    try:
+        socket.create_connection((host, settings.API_PORT), timeout=2).close()
+        return True
+    except OSError:
+        return False
+
+
 def _health(deep: bool = False) -> dict | None:
     """What a running Raven says about itself, or None when there is none."""
     import httpx
@@ -73,6 +86,10 @@ def start(given: argparse.Namespace) -> int:
     if _health():
         print(f"{NAME} is running already, at {_address()}")
         return 0
+    if _answers():
+        print(f"Another program already uses port {settings.API_PORT}. Close that one, or give {NAME} another port, such as: "
+              f"raven set API_PORT {settings.API_PORT + 1}", file=sys.stderr)
+        return 1
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
     kept = RotatingFileHandler(settings.DATA_DIR / "raven.log", maxBytes=5_000_000, backupCount=1, encoding="utf-8")
     kept.setFormatter(logging.Formatter("%(asctime)s %(levelname)s: %(message)s"))

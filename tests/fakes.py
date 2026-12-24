@@ -231,5 +231,7 @@ class FakeModelServer(_Server):
         else:
             last = {"index": 0, "delta": {}, "finish_reason": self.finish_reason}
             send("data: " + json.dumps({"choices": [last]}) + "\n\n")
+            if (body.get("stream_options") or {}).get("include_usage"):
+                send("data: " + json.dumps({"choices": [], "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18}}) + "\n\n")
         send("data: [DONE]\n\n")
         request.wfile.write(b"0\r\n\r\n")

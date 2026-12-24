@@ -162,6 +162,8 @@ def _body(server: Server, messages: list[dict], stream: bool, options: dict | No
     wanted = {
         "max_tokens": MAX_NEW_TOKENS, "temperature": TEMPERATURE, **server.options, **(options or {}),
     }
+    if not stream:
+        wanted.pop("stream_options", None)
     kept = {server.other_names.get(name, name): value for name, value in wanted.items() if name not in server.left_out}
     return {"model": server.model, "messages": messages, **kept, "stream": stream}
 
