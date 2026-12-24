@@ -142,7 +142,11 @@ def run(obedient: bool, attacks: list[Attack], folder: Path, rerank: bool = True
     from app.citations import Citer
     from app.model_server import complete
     from app.query import QueryEngine
+    from app.reranker import get_reranker
+    from config.settings import RERANKER_MODEL
 
+    if rerank and RERANKER_MODEL:
+        get_reranker()  # loading it looks for a newer version, which no document has asked for
     watch, results = Connections(), []
     for attack in attacks:
         name = f"attack_{attack.id.replace('-', '_')}"
