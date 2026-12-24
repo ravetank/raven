@@ -25,6 +25,7 @@ SERVERS = {  # programs that run models, and where they answer when nobody moved
 }
 # What to suggest where there is no model yet: memory of the graphics card in GB, the model in Ollama, and its download in GB
 SUGGESTED = ((22, "qwen3.8:27b", 18), (8, "qwen3.5:9b", 7), (5, "qwen3.5:4b", 3.5), (0, "qwen3.5:2b", 3))
+ENOUGH_TO_THINK = 5  # GB of graphics memory. With less, a model that thinks first takes minutes for each answer
 GET_OLLAMA = {"win32": "winget install --id Ollama.Ollama --exact"}
 
 
@@ -139,6 +140,10 @@ def set_up(yes: bool = False, say: Callable[[str], None] = print) -> bool:
         return False
     url, model = chosen
     changes |= {"ANSWER_SERVER_URL": url, "ANSWER_MODEL": model}
+    if ollama and url == ollama.url and "ANSWER_OPTIONS" not in own.read(settings.OWN_FILE) and memory_of_card() < ENOUGH_TO_THINK:
+        changes["ANSWER_OPTIONS"] = {"reasoning_effort": "none"}
+        say("\nWithout a larger graphics card, a model that thinks before it answers takes minutes, so thinking is off.\n"
+            f"To have it on, write ANSWER_OPTIONS = {{}} in {settings.OWN_FILE}")
     own.save(settings.OWN_FILE, changes, vars(settings))
     say(f"\n✓ {model or 'The model that is loaded'} at {url} writes the answers. Your settings are in {settings.OWN_FILE}")
     say("\nReady. Now add documents, and ask something:\n  raven add FOLDER\n  raven ask \"your question\"\n  raven start      for chat apps and assistants")

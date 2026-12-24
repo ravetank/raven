@@ -205,6 +205,15 @@ def test_setup_with_ollama_takes_the_largest_or_fetches_one(new_pc):
     assert new_pc.go(yes=True) and new_pc.pulled == ["qwen3.8:27b"]
 
 
+def test_without_a_card_the_model_answers_without_thinking_first(new_pc, monkeypatch):
+    new_pc.running = [new_pc.setup.Running("Ollama", "http://o/v1", ["qwen3.5:2b"])]
+    assert new_pc.go() and "ANSWER_OPTIONS" not in own(new_pc), "a card of 24 GB can think"
+    monkeypatch.setattr(new_pc.setup, "memory_of_card", lambda: 0)
+    assert new_pc.go() and own(new_pc)["ANSWER_OPTIONS"] == {"reasoning_effort": "none"} and "thinking is off" in "".join(new_pc.said)
+    new_pc.settings.OWN_FILE.write_text("ANSWER_OPTIONS = {}\n")
+    assert new_pc.go() and own(new_pc)["ANSWER_OPTIONS"] == {}, "your own choice stays"
+
+
 def test_setup_without_ollama_says_where_to_get_it(new_pc):
     assert not new_pc.go() and "https://ollama.com/download" in "".join(new_pc.said) and not new_pc.settings.OWN_FILE.exists()
 
