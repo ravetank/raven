@@ -22,7 +22,7 @@ import statistics
 import time
 from pathlib import Path
 
-LOOKS = ("file", "scan", "poor-scan")  # text in the file, a good scan, and a crooked, noisy one
+LOOKS = ("file", "scan", "poor-scan", "photo")  # text in the file, a good scan, a noisy one, and a phone photo
 
 
 # ── making the pages ───────────────────────────────────────────────────────────
@@ -103,26 +103,49 @@ def _draw(content: dict, path: Path, columns: int) -> None:
     document.build(flow)
 
 
-def _scan(pdf: Path, path: Path, poor: bool, chance: random.Random) -> None:
+def _photo(picture, chance: random.Random):
+    """A page held in front of a phone: seen at an angle, a little curved, with a shadow across it."""
+    import numpy as np
+    from PIL import Image
+
+    wide, high = picture.size
+    lean = [chance.uniform(0.01, 0.035) for _ in range(8)]
+    corners = [(-lean[0] * wide, -lean[1] * high), (-lean[2] * wide, (1 + lean[3]) * high),
+               ((1 + lean[4]) * wide, (1 + lean[5]) * high), ((1 + lean[6]) * wide, -lean[7] * high)]
+    picture = picture.transform((wide, high), Image.Transform.QUAD, [n for corner in corners for n in corner],
+                                Image.Resampling.BICUBIC, fillcolor=90)
+    grey = np.asarray(picture, dtype=np.float32)
+    down, across = np.mgrid[0:high, 0:wide]
+    bend = (4 * np.sin(across / wide * np.pi * chance.uniform(0.8, 1.4))).astype(int)
+    grey = grey[(down + bend).clip(0, high - 1), across]
+    edge = (across / wide + down / high * chance.uniform(-0.6, 0.6) - chance.uniform(0.3, 0.6)) * 9
+    return Image.fromarray((grey * (0.52 + 0.4 / (1 + np.exp(edge)))).clip(0, 255).astype("uint8"))
+
+
+def _scan(pdf: Path, path: Path, look: str, chance: random.Random) -> None:
     """Print the pages and scan them again, so to speak: pictures of the pages, with no text behind them."""
     import numpy as np
     import pypdfium2
     from PIL import Image, ImageFilter
 
+    dots, blur, noise, quality = {"scan": (200, 0, 0, 0), "poor-scan": (130, 0.6, 9, 45), "photo": (110, 0.7, 6, 35)}[look]
     pictures = []
     document = pypdfium2.PdfDocument(pdf)
     for page in document:
-        picture = page.render(scale=(130 if poor else 200) / 72).to_pil().convert("L")
-        if poor:
+        picture = page.render(scale=dots / 72).to_pil().convert("L")
+        if look == "photo":
+            picture = _photo(picture, chance)
+        elif look == "poor-scan":
             picture = picture.rotate(chance.uniform(-1.2, 1.2), Image.Resampling.BICUBIC, fillcolor=255)
-            grey = np.asarray(picture.filter(ImageFilter.GaussianBlur(0.6)), dtype=np.float32) * 0.82 + 24
-            grey += np.random.default_rng(chance.randrange(10**6)).normal(0, 9, grey.shape)
+        if noise:
+            grey = np.asarray(picture.filter(ImageFilter.GaussianBlur(blur)), dtype=np.float32) * 0.82 + 24
+            grey += np.random.default_rng(chance.randrange(10**6)).normal(0, noise, grey.shape)
             data = io.BytesIO()
-            Image.fromarray(grey.clip(0, 255).astype("uint8")).save(data, "JPEG", quality=45)
+            Image.fromarray(grey.clip(0, 255).astype("uint8")).save(data, "JPEG", quality=quality)
             picture = Image.open(data)
         pictures.append(picture.convert("RGB"))
     document.close()
-    pictures[0].save(path, save_all=True, append_images=pictures[1:], resolution=130 if poor else 200)
+    pictures[0].save(path, save_all=True, append_images=pictures[1:], resolution=dots)
 
 
 def make(folder: Path, count: int) -> None:
@@ -133,7 +156,7 @@ def make(folder: Path, count: int) -> None:
         name = f"manual-{number}"
         _draw(content, folder / f"{name}.file.pdf", columns=2 if number % 3 == 0 else 1)
         for look in LOOKS[1:]:
-            _scan(folder / f"{name}.file.pdf", folder / f"{name}.{look}.pdf", look == "poor-scan", chance)
+            _scan(folder / f"{name}.file.pdf", folder / f"{name}.{look}.pdf", look, chance)
         (folder / f"{name}.json").write_text(json.dumps(content, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

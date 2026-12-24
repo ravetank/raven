@@ -30,6 +30,7 @@ NOT_SCORED = {
     "BASE_DIR", "DATA_DIR", "RAW_DIR", "CHROMA_DIR", "CHROMA_HOST", "CHROMA_PORT", "API_HOST", "API_PORT", "API_KEY",
     "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "TABBY_BASE_URL", "TABBY_API_KEY",
     "GENERATION_MODEL", "MODEL_TIMEOUT", "RERANKER_DEVICE", "LIST_SOURCES",
+    "SCAN_SERVER_URL", "SCAN_API_KEY", "READING_DEVICE",
 }
 
 JUDGE = """You compare a reply with the known right answer to a question. Reply with one word.
@@ -227,8 +228,8 @@ def run(questions: list[Question], changes: list[str], rehearse: bool, rerank: b
     rehearsal = ["the small embedder that comes with Chroma stood in for Raven's own"] if rehearse else []
     if not rerank:
         rehearsal.append("the reranker was off")
-    if (materials.READ / "without_ocr").exists():
-        rehearsal.append("pages that are only a picture were left out")
+    if (materials.READ / "without_models").exists():
+        rehearsal.append("PDFs were read without the models that find headings, tables and scans")
     if rehearse:
         use_small_embedder()
     sizes = build(list(dict.fromkeys(q.collection for q in questions)))

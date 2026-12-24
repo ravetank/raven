@@ -1,38 +1,30 @@
 """
 preprocess.py
-OCR pre-processor for image-heavy PDFs and PNG screenshots.
-Extracts text from PDFs (including scanned/image pages) and PNG files,
-outputs clean .txt files ready for the normal ingest pipeline.
+Turns PDFs and pictures of pages into text that the ingest pipeline reads,
+with their headings, tables and page numbers.
 
 Usage:
     uv run python preprocess.py --input /path/to/pdfs --out data/raw/corpus_name
-    uv run python preprocess.py --input /path/to/pngs --out data/raw/corpus_name
+    uv run python preprocess.py --input /path/to/pictures --out data/raw/corpus_name
     uv run python preprocess.py --input /path/to/mixed --out data/raw/corpus_name
 
-The script is smart about PDFs:
-- Pages with a text layer → extract text directly (fast, no OCR needed)
-- Pages that are images or have sparse text → run surya OCR
-- Mixed PDFs → handle each page appropriately
+Text that is in a PDF is taken as it is. Pages that are only a picture are read
+from the picture. app/reading.py does the reading, and the settings that start
+with SCAN_ in config/settings.py choose who reads the scans.
 """
 
 import argparse
-import functools
+import json
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from app.collecting import save_document
+from app import reading
+from app.collecting import save_document, write_whole
+from app.errors import RavenError
+from config import settings
 
-# ── constants ──────────────────────────────────────────────────────────────────
-# Minimum characters on a PDF page to consider it "has a text layer"
-# Below this threshold we treat the page as an image and OCR it
-TEXT_LAYER_MIN_CHARS = 50
-# DPI for rasterizing PDF pages before OCR
-PDF_RENDER_DPI = 200
-
-
-# ── helpers ────────────────────────────────────────────────────────────────────
 
 def _slugify(name: str) -> str:
     name = re.sub(r"[^\w\-]", "_", name)
@@ -52,149 +44,57 @@ def _file_names(files: list[Path], root: Path) -> dict[Path, str]:
     }
 
 
-def _get_surya_predictor():
-    """Lazy-load surya OCR predictor (downloads models on first use ~500MB)."""
-    print("  [ocr] Loading surya OCR model ...")
-    from surya.recognition import RecognitionPredictor
-    from surya.detection import DetectionPredictor
-    det = DetectionPredictor()
-    rec = RecognitionPredictor()
-    print("  [ocr] Surya ready")
-    return det, rec
-
-
-def _ocr_image_bytes(image_bytes: bytes, det, rec) -> str:
-    """Run surya OCR on raw image bytes, return text string."""
-    from PIL import Image
-    import io
-
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    results = rec([img], det_predictor=det)
-
-    lines = []
-    for result in results:
-        for line in result.text_lines:
-            if line.text.strip():
-                lines.append(line.text.strip())
-    return "\n".join(lines)
-
-
-def _ocr_pil_image(img, det, rec) -> str:
-    """Run surya OCR on a PIL Image, return text string."""
-    img = img.convert("RGB")
-    results = rec([img], det_predictor=det)
-
-    lines = []
-    for result in results:
-        for line in result.text_lines:
-            if line.text.strip():
-                lines.append(line.text.strip())
-    return "\n".join(lines)
-
-
-# ── PDF processing ─────────────────────────────────────────────────────────────
-
-def process_pdf(pdf_path: Path, out_path: Path, get_ocr, dpi: int = PDF_RENDER_DPI) -> Path | None:
-    """
-    Extract text from a PDF, using OCR for image-only pages.
-    Returns path to the output .txt file.
-    """
-    import fitz  # pymupdf
-
-    print(f"  Processing PDF: {pdf_path.name}")
-    doc = fitz.open(str(pdf_path))
-    all_text = []
-    ocr_pages = 0
-    text_pages = 0
-
-    for page_num, page in enumerate(doc):
-        # try text layer first
-        text = page.get_text("text").strip()
-
-        if len(text) >= TEXT_LAYER_MIN_CHARS:
-            # good text layer — use it directly
-            all_text.append(f"--- Page {page_num + 1} ---\n{text}")
-            text_pages += 1
+def _listed(pages: list[int]) -> str:
+    """Page numbers as people write them: 1 to 4, 7."""
+    runs: list[list[int]] = []
+    for page in sorted(set(pages)):
+        if runs and page == runs[-1][-1] + 1:
+            runs[-1].append(page)
         else:
-            # image page or sparse text — rasterize and OCR
-            mat = fitz.Matrix(dpi / 72, dpi / 72)
-            pix = page.get_pixmap(matrix=mat)
-            img_bytes = pix.tobytes("png")
-
-            ocr_text = _ocr_image_bytes(img_bytes, *get_ocr())
-            if ocr_text.strip():
-                all_text.append(f"--- Page {page_num + 1} (OCR) ---\n{ocr_text}")
-            ocr_pages += 1
-
-    pages = len(doc)
-    doc.close()
-
-    if not all_text:
-        print("    ✗ No text extracted")
-        return None
-
-    combined = "\n\n".join(all_text)
-    save_document(out_path, combined, title=pdf_path.stem, source_type="pdf", original=pdf_path.name, pages=pages)
-    print(f"    ✓ {text_pages} text pages + {ocr_pages} OCR pages → {out_path.name}")
-    return out_path
+            runs.append([page])
+    return ", ".join(f"{run[0]} to {run[-1]}" if len(run) > 2 else ", ".join(map(str, run)) for run in runs)
 
 
-# ── PNG processing ─────────────────────────────────────────────────────────────
-
-def process_png(png_path: Path, out_path: Path, get_ocr) -> Path | None:
+def process_file(path: Path, out_path: Path) -> Path | None:
     """
-    OCR a PNG image and save extracted text.
-    Returns path to the output .txt file.
+    Read one PDF or picture. Saves the text, and beside it where everything
+    stands on its page. Returns the path of the text, or None without any.
     """
-    from PIL import Image
-
-    print(f"  Processing PNG: {png_path.name}")
-    img = Image.open(str(png_path))
-    text = _ocr_pil_image(img, *get_ocr())
-
+    print(f"  Reading {path.name}")
+    found = reading.read_file(path)
+    if found.failed:
+        print(f"    ! Page {_listed(found.failed)} can't be read, so what is on it is missing")
+    text = reading.as_markdown(found)
     if not text.strip():
-        print("    ✗ No text extracted")
+        print("    ✗ No text found")
         return None
 
-    save_document(out_path, text, title=png_path.stem, source_type="picture", original=png_path.name)
-    word_count = len(text.split())
-    print(f"    ✓ {word_count} words → {out_path.name}")
+    write_whole(out_path.with_name(f"{out_path.stem}.pages.json"), json.dumps(reading.as_notes(found), ensure_ascii=False))
+    is_pdf = path.suffix.lower() == ".pdf"
+    save_document(
+        out_path, text, title=path.stem, source_type="pdf" if is_pdf else "picture", original=path.name,
+        pages=found.pages if is_pdf or found.pages > 1 else None,
+    )
+    scanned = f", {len(found.scanned)} with text read from a picture" if found.scanned else ""
+    print(f"    ✓ {found.pages} page{'s' if found.pages != 1 else ''}{scanned} → {out_path.name}")
+    if found.doubts:
+        print(f"    ! Page {_listed([doubt.page for doubt in found.doubts])}: a scan was hard to read, "
+              "so check any number you rely on")
     return out_path
 
-
-# ── main ───────────────────────────────────────────────────────────────────────
 
 def main():
-    parser = argparse.ArgumentParser(description="OCR pre-processor for PDFs and PNGs")
+    parser = argparse.ArgumentParser(description="Turn PDFs and pictures of pages into text")
+    parser.add_argument("--input", "-i", required=True, help="Folder with PDFs and pictures")
+    parser.add_argument("--out", "-o", required=True, help="Folder for the text (e.g. data/raw/corpus_name)")
+    parser.add_argument("--pdf-only", action="store_true", help="Only read PDF files")
+    parser.add_argument("--png-only", action="store_true", help="Only read pictures, of any type")
     parser.add_argument(
-        "--input", "-i",
-        required=True,
-        help="Input directory containing PDFs and/or PNGs",
-    )
-    parser.add_argument(
-        "--out", "-o",
-        required=True,
-        help="Output directory for extracted text files (e.g. data/raw/corpus_name)",
-    )
-    parser.add_argument(
-        "--pdf-only",
-        action="store_true",
-        help="Only process PDF files",
-    )
-    parser.add_argument(
-        "--png-only",
-        action="store_true",
-        help="Only process PNG files",
-    )
-    parser.add_argument(
-        "--dpi",
-        type=int,
-        default=PDF_RENDER_DPI,
-        choices=range(72, 601),
-        metavar="72-600",
-        help=f"DPI for PDF page rasterization (default: {PDF_RENDER_DPI})",
+        "--dpi", type=int, default=settings.SCAN_DPI, choices=range(72, 601), metavar="72-600",
+        help=f"How sharp scanned pages are drawn before reading (default: {settings.SCAN_DPI})",
     )
     args = parser.parse_args()
+    settings.SCAN_DPI = args.dpi
 
     input_dir = Path(args.input)
     out_dir   = Path(args.out)
@@ -203,45 +103,42 @@ def main():
         print(f"ERROR: Input directory not found: {input_dir}")
         sys.exit(1)
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    # collect files
-    wanted = {".pdf"} if args.pdf_only else {".png"} if args.png_only else {".pdf", ".png"}
+    wanted = {".pdf"} if args.pdf_only else reading.PICTURES if args.png_only else reading.READABLE
     files = sorted(file for file in input_dir.rglob("*") if file.suffix.lower() in wanted and file.is_file())
-
     if not files:
-        print(f"No PDF or PNG files found in {input_dir}")
+        print(f"No PDFs or pictures found in {input_dir}")
         sys.exit(1)
 
-    print(f"Found {len(files)} files to process")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Found {len(files)} files to read")
     print(f"Output → {out_dir}\n")
-
-    # Loaded once for all files, and only when a page needs it
-    get_ocr = functools.cache(_get_surya_predictor)
+    print("Loading the models that read pages. The first time, they are downloaded ...")
+    try:
+        reading.get_ready()
+    except RavenError as error:
+        print(f"ERROR: {error}")
+        sys.exit(1)
+    reader = reading.scan_reader()
+    print(f"Scans are read by {reader.name if reader else 'the small reader that runs anywhere'}\n")
 
     processed = 0
     skipped   = 0
     failed    = []
 
-    for f, name in _file_names(files, input_dir).items():
-        out_path = out_dir / f"{name}.txt"
+    for file, name in _file_names(files, input_dir).items():
         try:
-            if f.suffix.lower() == ".pdf":
-                result = process_pdf(f, out_path, get_ocr, args.dpi)
-            else:
-                result = process_png(f, out_path, get_ocr)
+            result = process_file(file, out_dir / f"{name}.txt")
         except Exception as error:  # one damaged file must not stop the rest
-            print(f"    ✗ {f.name} can't be read: {error}")
-            failed.append(f)
+            print(f"    ✗ {file.name} can't be read: {error}")
+            failed.append(file)
             continue
-
         if result:
             processed += 1
         else:
             skipped += 1
 
     print(f"\n{'─'*60}")
-    print(f"Done. Processed: {processed}  Skipped (no text): {skipped}")
+    print(f"Done. Read: {processed}  Without text: {skipped}")
     if failed:
         print(f"Couldn't be read: {', '.join(str(f.relative_to(input_dir)) for f in failed)}")
     print("\nNext step:")

@@ -6,7 +6,6 @@ data/benchmark, apart from your own collections.
 """
 
 import fnmatch
-import functools
 import gzip
 import hashlib
 import io
@@ -31,7 +30,7 @@ READ = HOME / "raw"  # what Raven's readers made, one folder for each collection
 WRITTEN = HERE / "documents"
 LIST = HERE / "materials.toml"
 BIGGEST = 200_000_000  # bytes a package may unpack to
-use_ocr = True  # turned off where the picture reader can't run
+use_models = True  # turned off where the models that read pages can't run
 
 
 class MaterialError(Exception):
@@ -117,16 +116,16 @@ def _read_page(original: Path, name: str, out: Path) -> None:
     save_document(out / f"{name}.md", f"# {title}\n\n{page_text(soup)}", title=title, source_type="website")
 
 
-def _no_ocr() -> tuple:
-    """Stands in for the picture reader, and finds no words on any page."""
-    return None, lambda images, det_predictor: []
-
-
 def _read_pdf(original: Path, name: str, out: Path) -> None:
-    import preprocess
+    text = out / f"{PurePosixPath(name).with_suffix('.txt')}"
+    if use_models:
+        from preprocess import process_file
 
-    reader = preprocess._get_surya_predictor if use_ocr else _no_ocr
-    preprocess.process_pdf(original, out / f"{PurePosixPath(name).with_suffix('.txt')}", functools.cache(reader))
+        process_file(original, text)
+    else:
+        from app.reading import text_in
+
+        save_document(text, text_in(original), title=original.stem, source_type="pdf", original=original.name)
 
 
 def _read_captions(original: Path, name: str, out: Path) -> None:
@@ -188,9 +187,9 @@ def prepare(only: list[str] | None = None) -> dict[str, int]:
                     (folder / name).write_bytes(content)
         counts[collection] = read_folder(folder, collection)
         print(f"  {counts[collection]} documents")
-    note = READ / "without_ocr"
+    note = READ / "without_models"
     note.unlink(missing_ok=True)
-    if not use_ocr:
+    if not use_models:
         note.touch()
     return counts
 

@@ -22,7 +22,7 @@ The people, companies and products in the written documents are invented. That i
 
 The other documents are never stored here. `materials.toml` lists where each one comes from, its licence and its checksum, and `prepare` downloads exactly those.
 
-Limits to know about: the papers are text files and not PDFs, all questions are in English, and the written documents are tidier than real ones. Step 12 adds PDFs with tables and scans.
+Limits to know about: the papers are text files and not PDFs, all questions are in English, and the written documents are tidier than real ones. Tables and scans have their own comparison, below.
 
 ## How a question looks
 

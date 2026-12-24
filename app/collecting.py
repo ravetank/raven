@@ -50,7 +50,7 @@ def page_text(soup: BeautifulSoup) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n\n---\n\n".join(text for text in texts if text))
 
 
-def _write_whole(path: Path, text: str) -> None:
+def write_whole(path: Path, text: str) -> None:
     """Write a file so that it is either all there or not there, even if Raven is stopped halfway."""
     unfinished = path.with_name(f"{path.name}.part")
     unfinished.write_text(text, encoding="utf-8")
@@ -63,8 +63,8 @@ def save_document(path: Path, text: str, **details) -> None:
     The details go first, so an interruption can't leave a document without them.
     """
     details = {name: value for name, value in details.items() if value is not None}
-    _write_whole(path.with_name(f"{path.stem}.meta.json"), json.dumps(details, indent=2, ensure_ascii=False))
-    _write_whole(path, text)
+    write_whole(path.with_name(f"{path.stem}.meta.json"), json.dumps(details, indent=2, ensure_ascii=False))
+    write_whole(path, text)
 
 
 def read_text(path: Path) -> str:

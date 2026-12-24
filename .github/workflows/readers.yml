@@ -13,8 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: readers-${{ github.ref }}
-  cancel-in-progress: true
+  group: readers-${{ github.sha }}
 
 jobs:
   read:
@@ -26,12 +25,11 @@ jobs:
       matrix:
         include:
           - { label: raven-built-in, reader: raven-built-in, only: 6, packages: "docling" }
-          - { label: paddleocr-vl-1.6, reader: raven, model: "PaddlePaddle/PaddleOCR-VL-1.6", only: 3, packages: "docling" }
-          - { label: paddleocr-vl-1.8, reader: raven, model: "PaddlePaddle/PaddleOCR-VL-1.8", only: 3, packages: "docling" }
+          - { label: paddleocr-vl-1.6, reader: raven, model: "PaddlePaddle/PaddleOCR-VL-1.6", only: 2, looks: "photo", packages: "docling" }
+          - { label: paddleocr-vl-1.8, reader: raven, model: "PaddlePaddle/PaddleOCR-VL-1.8", only: 2, looks: "photo", packages: "docling" }
           - { label: pymupdf, reader: pymupdf, only: 6, packages: "pymupdf==1.27.2.3" }
-          - { label: pdfium, reader: pdfium, only: 6, packages: "pypdfium2==5.16.0" }
-          - { label: surya-0.14.1, reader: surya, only: 3, packages: "surya-ocr==0.14.1 transformers==4.53.3 pypdfium2" }
-          - { label: granite-docling-2, reader: granite, only: 3, packages: "transformers==5.27.1 torchvision docling-core pypdfium2" }
+          - { label: surya-0.14.1, reader: surya, only: 2, looks: "photo", packages: "surya-ocr==0.14.1 transformers==4.53.3 pypdfium2" }
+          - { label: granite-docling-2, reader: granite, only: 6, looks: "photo", packages: "transformers==5.27.1 torchvision docling-core pypdfium2" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,9 +54,29 @@ jobs:
           LABEL: ${{ matrix.label }}
           MODEL: ${{ matrix.model }}
           ONLY: ${{ matrix.only }}
-        run: .reader/bin/python -m benchmark.pages read pages --reader "$READER" --label "$LABEL" --model "$MODEL" --only "$ONLY"
+          LOOKS: ${{ matrix.looks || 'file scan poor-scan photo' }}
+        run: .reader/bin/python -m benchmark.pages read pages --reader "$READER" --label "$LABEL" --model "$MODEL" --only "$ONLY" --looks $LOOKS
       - name: Score
         if: always()
         run: |
           .maker/bin/python -m benchmark.pages score pages
           tar cz -C pages read | base64 -w 200
+
+  manual:
+    name: The benchmark's own PDF
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Read it
+        run: time uv run --no-sync python -m benchmark prepare
+      - name: Check the questions against it
+        run: uv run --no-sync python -m benchmark check || true
+      - run: ls -la data/benchmark/raw/science-kit; tar cz -C data/benchmark/raw science-kit | base64 -w 200

@@ -287,26 +287,50 @@ automatically. GitHub URLs get README scraped. YouTube URLs are skipped.
 
 ---
 
-### `preprocess.py` — OCR Pre-processor
-Extracts text from image-heavy PDFs and PNG screenshots using surya OCR.
-Smart about PDFs — pages with text layers are extracted directly without OCR.
+### `preprocess.py` — PDFs and pictures
+Turns PDFs, scans, screenshots and photos of pages into text. Headings stay
+headings, tables stay tables, and every page keeps its number.
 
 ```bash
-# process a folder of PDFs/PNGs
+# read a folder of PDFs and pictures (.png .jpg .tif .bmp .webp)
 uv run python preprocess.py --input /mnt/f/manuals/roland --out data/raw/roland_manuals
 
 # PDFs only
 uv run python preprocess.py --input /mnt/f/manuals --out data/raw/manuals --pdf-only
 
-# PNGs only
+# pictures only
 uv run python preprocess.py --input /mnt/f/benchmarks --out data/raw/benchmarks --png-only
 
-# higher DPI for dense text (default 200)
+# draw scans sharper, for small print (default 200)
 uv run python preprocess.py --input /path/to/pdfs --out data/raw/corpus --dpi 300
+
+# use the second graphics card
+TORCH_DEVICE="cuda:1" uv run python preprocess.py --input /path/to/pdfs --out data/raw/corpus
 ```
 
-**Note:** Surya downloads ~500MB of models on first run. Subsequent runs load
-from `~/.cache/huggingface/`.
+Text that is in a PDF is taken as it is. A page that is only a picture is read
+twice: by a small reader that runs on any computer, and by PaddleOCR-VL where
+there is a graphics card. If the second reading is far longer or shorter, it is
+made up, and the first one stays. If the two disagree on a number, the page is
+named at the end, so you can check it.
+
+Beside each text, a `.pages.json` file keeps where every heading, paragraph and
+table stands on its page.
+
+**The first run downloads the models:** about 500 MB, and 2 GB more for
+PaddleOCR-VL. They are kept in `~/.cache/huggingface/`. After that no internet
+is needed.
+
+**Who reads the scans** is set in `config/settings.py`:
+
+| Setting | What it does |
+|---|---|
+| `SCAN_READER` | `"auto"`, `"paddleocr-vl"`, or `"built-in"` for only the small reader |
+| `SCAN_SERVER_URL` | Runs PaddleOCR-VL on a server instead, such as `llama-server -hf PaddlePaddle/PaddleOCR-VL-1.6-GGUF` with `"http://localhost:8080/v1"` |
+| `READING_DEVICE` | The graphics card, such as `"cuda:1"`. `TORCH_DEVICE` sets it for one run |
+
+> **Coming from an older version:** run `preprocess.py` again on your PDFs, and then
+> `app.ingest`. The new text replaces the old, and only then do tables and headings count.
 
 ---
 
@@ -474,7 +498,7 @@ mkdir -p data/raw/corpus_name
 cp -r /mnt/f/path/to/files/* data/raw/corpus_name/
 uv run python -m app.ingest --corpus corpus_name
 
-# PDFs and PNG screenshots. OCR is only used for pages without text
+# PDFs, scans and pictures
 uv run python preprocess.py --input /mnt/f/path/to/files --out data/raw/corpus_name
 uv run python -m app.ingest --corpus corpus_name
 ```

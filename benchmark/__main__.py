@@ -49,7 +49,7 @@ def _missed(made: dict, questions: list[Question]) -> None:
 
 
 def prepare(args) -> int:
-    materials.use_ocr = not args.without_ocr
+    materials.use_models = not args.without_models
     counts = materials.prepare(args.only)
     print(f"\n{sum(counts.values())} documents in {len(counts)} collections are ready in {materials.READ}")
     return 0
@@ -161,7 +161,7 @@ def main(arguments: list[str] | None = None) -> int:
 
     p = command("prepare", prepare, "fetch the documents and read them")
     p.add_argument("--only", nargs="+", metavar="COLLECTION", help="only these collections")
-    p.add_argument("--without-ocr", action="store_true", help="leave out pages that are only a picture")
+    p.add_argument("--without-models", action="store_true", help="take only the plain text of PDFs, with no tables, headings or scans")
     command("check", check, "see whether the questions are in order")
     p = command("run", ask, "ask every question and score what Raven finds")
     p.add_argument("--answers", action="store_true", help="also score the answers, which needs the model server")

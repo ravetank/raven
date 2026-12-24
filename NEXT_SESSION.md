@@ -244,7 +244,6 @@ MAX_NEW_TOKENS      = 1024    # was 4096
 - `CUDA_VISIBLE_DEVICES=0` removed from `.zshenv` (was incorrectly hiding 3090)
 - Ollama service still has `CUDA_VISIBLE_DEVICES=0` (correct — locks it to 1070)
 - RAG service has `CUDA_VISIBLE_DEVICES=0,1` (correct — can see both)
-- `TORCH_DEVICE="cuda:1"` prefix required for `preprocess.py` runs
 
 **LD_LIBRARY_PATH** set in `.zshenv` pointing to nvidia pip package lib dirs.
 The broken `.zshrc` line (`$CUDA_HOME/lib64`) has been commented out.
@@ -253,9 +252,8 @@ The broken `.zshrc` line (`$CUDA_HOME/lib64`) has been commented out.
 
 ## Known Issues / Watch Points
 
-- surya-ocr 0.14.1 requires transformers>=4.51.2,<=4.53.4 (pinned in pyproject.toml)
-  Upgrading surya requires torch>=2.7.0 which isn't available yet for our setup
-- preprocess.py must be run with `TORCH_DEVICE="cuda:1"` prefix (or TabbyAPI unloaded)
+- preprocess.py picks the graphics card with the most free memory. `TORCH_DEVICE="cuda:1"` chooses one
+- PyTorch comes from the CUDA 12.6 builds, the last that still run on the GTX 1070
 - The portproxy for WSL2 ports 8765 and 3000 is managed by Windows Task Scheduler
   (`C:\Scripts\update-wsl2-portproxy.ps1`) — runs at logon
 - Open WebUI 401 errors = stale browser session, hard refresh or incognito fixes it

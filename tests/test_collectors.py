@@ -436,6 +436,6 @@ def test_a_document_is_never_half_written(tmp_path, monkeypatch):
 
     monkeypatch.setattr(collecting.Path, "write_text", stopped)
     with pytest.raises(KeyboardInterrupt):
-        collecting._write_whole(path, "replacement")
+        collecting.write_whole(path, "replacement")
     assert path.read_text(encoding="utf-8") == "whole"
     assert [p.name for p in tmp_path.glob("*.md")] == ["a.md"]  # an ingest won't see the leftover

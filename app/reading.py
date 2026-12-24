@@ -12,6 +12,7 @@ language models sometimes do, and numbers they disagree on are noted.
 """
 
 import base64
+import contextlib
 import functools
 import io
 import re
@@ -34,7 +35,9 @@ PICTURES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 READABLE = {".pdf", *PICTURES}
 
 TEXT, TABLE, FORMULA = "OCR:", "Table Recognition:", "Formula Recognition:"  # what PaddleOCR-VL can be asked
-SCAN_DPI = 200
+# All the words there are when a line only gives the page number
+PAGE_WORDS = {"", "p", "of", "page", "page of", "pagina", "pagina van", "pagina di", "página", "página de",
+              "page sur", "seite", "seite von"}
 MARGIN = 4  # points left around a part when it is cut from its page
 AT_ONCE = 8  # parts read together on a graphics card
 
@@ -89,9 +92,46 @@ def read_file(path: Path) -> Reading:
     return reading
 
 
+def text_in(path: Path) -> str:
+    """Only the text that is in a PDF, without its headings and tables. For where the models can't run."""
+    import pypdfium2
+
+    with contextlib.closing(pypdfium2.PdfDocument(path)) as pdf:
+        texts = [page.get_textpage().get_text_bounded().replace("\r\n", "\n").strip() for page in pdf]
+    return "\n\n".join(f"--- Page {number} ---\n\n{text}" for number, text in enumerate(texts, 1) if text)
+
+
+def get_ready() -> None:
+    """Load everything that reading needs, so that a problem with it isn't blamed on a file."""
+    try:
+        _converter()
+        scan_reader()
+    except RavenError:
+        raise
+    except Exception as error:  # a dozen kinds, from no internet to a full graphics card
+        raise RavenError(
+            "The models that read pages can't be loaded. The first use downloads them, which needs "
+            f"the internet and about 3 GB of disk space. ({type(error).__name__}: {error})", 503,
+            "reading_models_missing",
+        ) from error
+
+
+@functools.cache
+def _device() -> str:
+    """The chosen graphics card, or else the one with the most room, or else the processor."""
+    import torch
+
+    if settings.READING_DEVICE:
+        return settings.READING_DEVICE
+    cards = range(torch.cuda.device_count() if torch.cuda.is_available() else 0)
+    room = {card: torch.cuda.mem_get_info(card)[0] for card in cards}
+    return f"cuda:{max(room, key=room.get)}" if room else "cpu"
+
+
 @functools.cache
 def _converter():
     """Docling, set up once. The first use downloads about 500 MB of models."""
+    from docling.datamodel.accelerator_options import AcceleratorOptions
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import (
         HeadingHierarchyOptions, PdfPipelineOptions, RapidOcrOptions, TableStructureOptions,
@@ -99,18 +139,21 @@ def _converter():
     from docling.document_converter import DocumentConverter, ImageFormatOption, PdfFormatOption
 
     options = PdfPipelineOptions(
-        ocr_options=RapidOcrOptions(replace_broken_text_layer=True),
+        accelerator_options=AcceleratorOptions(device=_device()),
+        ocr_options=RapidOcrOptions(replace_broken_text_layer=True, scale=settings.SCAN_DPI / 72),
         table_structure_options=TableStructureOptions(do_cell_matching=True),
         heading_hierarchy_options=HeadingHierarchyOptions(enabled=True),
         generate_parsed_pages=True,  # says which text came from a picture
     )
-    return DocumentConverter(
+    converter = DocumentConverter(
         allowed_formats=[InputFormat.PDF, InputFormat.IMAGE],
         format_options={
             InputFormat.PDF: PdfFormatOption(pipeline_options=options),
             InputFormat.IMAGE: ImageFormatOption(pipeline_options=options),
         },
     )
+    converter.initialize_pipeline(InputFormat.PDF)
+    return converter
 
 
 # ── scanned parts ──────────────────────────────────────────────────────────────
@@ -166,6 +209,11 @@ def _read_again(path: Path, document: "DoclingDocument", items: list, reader: Sc
                 if doubt:
                     doubts.append(doubt)
     return doubts
+
+
+def _tidy(text: str) -> str:
+    """Signs that look the same on paper, but not to a search."""
+    return text.replace("℃", "°C").replace("℉", "°F")
 
 
 def _words_of(item) -> str:
@@ -244,7 +292,7 @@ class _PagePictures:
     def _open(self, number: int) -> "Image":
         if number != self.number:
             if self.pdf:
-                self.page = self.pdf[number - 1].render(scale=SCAN_DPI / 72).to_pil().convert("RGB")
+                self.page = self.pdf[number - 1].render(scale=settings.SCAN_DPI / 72).to_pil().convert("RGB")
             else:
                 from PIL import Image
 
@@ -301,7 +349,7 @@ class PaddleHere:
         from transformers import AutoModelForImageTextToText, AutoProcessor
 
         self.name = settings.SCAN_MODEL
-        self.device = settings.SCAN_DEVICE or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = _device()
         kind = torch.float32
         if self.device.startswith("cuda"):
             kind = torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
@@ -376,8 +424,9 @@ def as_markdown(reading: Reading) -> str:
     for item, _ in document.iterate_items(included_content_layers={ContentLayer.FURNITURE}):
         text = " ".join(getattr(item, "text", "").split())
         same = re.sub(r"\d+", "#", text)
-        if item.label in (DocItemLabel.PAGE_HEADER, DocItemLabel.PAGE_FOOTER) and same.strip("# -|/") \
-                and same not in seen:
+        words = " ".join(re.findall(r"[^\W\d_]+", text)).lower()
+        if item.label in (DocItemLabel.PAGE_HEADER, DocItemLabel.PAGE_FOOTER) \
+                and words not in PAGE_WORDS and same not in seen:
             seen.add(same)  # said once, not on every page
             margins.setdefault(item.prov[0].page_no if item.prov else 1, []).append(text)
 
@@ -388,7 +437,19 @@ def as_markdown(reading: Reading) -> str:
             escape_html=False, escape_underscores=False, compact_tables=True,
         )
         text = "\n\n".join(part for part in (*margins.get(number, ()), text.strip()) if part)
-        text = re.sub(r"\n{3,}", "\n\n", text)
+        text = _tidy(re.sub(r"\n{3,}", "\n\n", text))
         if text:
             pages.append(f"--- Page {number} ---\n\n{text}")
     return "\n\n".join(pages)
+
+
+def as_notes(reading: Reading) -> dict:
+    """
+    Where everything stands on its page, and what is worth a second look. Kept
+    beside the text, so that nothing has to be read again to show a source.
+    """
+    return {
+        "pages": reading.pages, "scanned": reading.scanned, "failed": reading.failed,
+        "doubts": [vars(doubt) for doubt in reading.doubts],
+        "document": reading.document.export_to_dict(exclude_none=True),
+    }

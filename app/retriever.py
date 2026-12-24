@@ -66,7 +66,7 @@ def _get_cross_encoder():
             _cross_encoder = CrossEncoder(
                 RERANKER_MODEL, max_length=RERANKER_MAX_LENGTH, device=_pick_device(RERANKER_DEVICE),
             )
-        except OSError as error:
+        except Exception as error:  # which kind depends on what went wrong with the download
             raise RavenError(
                 f"The reranker model '{RERANKER_MODEL}' couldn't be loaded. It is downloaded the first time, "
                 f"which needs an internet connection. The error was: {str(error)[:200]}",
@@ -177,7 +177,7 @@ class HybridRetriever:
             with open(unfinished, "wb") as f:
                 pickle.dump(index, f, protocol=pickle.HIGHEST_PROTOCOL)
             unfinished.replace(cache)
-        except OSError as error:
+        except Exception as error:  # which kind depends on what went wrong with the download
             log.warning("The keyword index couldn't be saved, so the next start rebuilds it: %s", error)
             unfinished.unlink(missing_ok=True)
 

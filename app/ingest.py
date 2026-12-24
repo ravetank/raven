@@ -56,7 +56,7 @@ SOURCE, FILE, VERSION, PARTS = "raven_source", "raven_file", "raven_version", "r
 OWN_NOTES = [SOURCE, FILE, VERSION, PARTS]
 
 READABLE = {".md", ".txt"}
-COLLECTOR_NOTES = (".meta.json", ".captions.json")  # what the collectors save beside a document
+COLLECTOR_NOTES = (".meta.json", ".captions.json", ".pages.json")  # what the collectors save beside a document
 
 EMBED_AT_ONCE = 64    # passages collected before a round of embedding
 WRITE_AT_ONCE = 1000  # passages per database write
@@ -115,7 +115,7 @@ def find_files(corpus_dir: Path) -> list[Path]:
     if unreadable:
         print(f"  ! Raven can't read {len(unreadable)} of the files here: {', '.join(unreadable[:20])}"
               f"{' and more' if len(unreadable) > 20 else ''}")
-        print("    preprocess.py turns PDF and PNG files into text. Other files have to be saved as .md or .txt first.")
+        print("    preprocess.py turns PDFs and pictures into text. Other files have to be saved as .md or .txt first.")
     return files
 
 

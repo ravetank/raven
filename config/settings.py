@@ -23,15 +23,18 @@ TABBY_BASE_URL = "http://172.23.64.1:5000/v1"
 TABBY_API_KEY       = "TabbyAdminKey"           # TabbyAPI default key
 GENERATION_MODEL    = "mistral-small"           # display name only, TabbyAPI serves whatever is loaded
 
-# ── Reading scanned pages ──────────────────────────────────────────────────────
-# "auto" uses PaddleOCR-VL where there is a graphics card or a server for it, and
-# the small reader that runs anywhere otherwise. "paddleocr-vl" and "built-in" choose.
+# ── Reading PDFs and pictures ──────────────────────────────────────────────────
+# Who reads scanned pages. "auto" uses PaddleOCR-VL where there is a graphics card or
+# a server for it, and the small reader that runs anywhere otherwise. "paddleocr-vl"
+# and "built-in" choose one.
 SCAN_READER         = "auto"
 SCAN_MODEL          = "PaddlePaddle/PaddleOCR-VL-1.6"
 SCAN_MODEL_REVISION = "main"
-SCAN_DEVICE         = ""            # such as "cuda:1"; empty means the first graphics card
+SCAN_DPI            = 200           # how sharp pages are drawn before reading. Small print may need 300
 SCAN_SERVER_URL     = ""            # such as "http://localhost:8080/v1", to run it on llama.cpp or vLLM
-SCAN_API_KEY        = ""
+SCAN_API_KEY        = os.environ.get("RAVEN_SCAN_KEY", "")
+# The graphics card for all of this, such as "cuda:1". Empty means the one with the most room.
+READING_DEVICE      = os.environ.get("TORCH_DEVICE", "")
 
 # ── ChromaDB ───────────────────────────────────────────────────────────────────
 CHROMA_HOST         = None              # None = local persistent mode
