@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app import reading
-from app.collecting import save_document, write_whole
+from app.collecting import folder_for, next_step, save_document, write_whole
 from app.errors import RavenError
 from config import settings
 
@@ -106,7 +106,7 @@ def _keep_original(path: Path, out_path: Path) -> None:
 def main():
     parser = argparse.ArgumentParser(description="Turn PDFs and pictures of pages into text")
     parser.add_argument("--input", "-i", required=True, help="Folder with PDFs and pictures")
-    parser.add_argument("--out", "-o", required=True, help="Folder for the text (e.g. data/raw/corpus_name)")
+    parser.add_argument("--out", "-o", required=True, help="Name of the folder in Raven's data for the text, or the path of another one")
     parser.add_argument("--pdf-only", action="store_true", help="Only read PDF files")
     parser.add_argument("--png-only", action="store_true", help="Only read pictures, of any type")
     parser.add_argument(
@@ -117,7 +117,7 @@ def main():
     settings.SCAN_DPI = args.dpi
 
     input_dir = Path(args.input)
-    out_dir   = Path(args.out)
+    out_dir   = folder_for(args.out, "")
 
     if not input_dir.exists():
         print(f"ERROR: Input directory not found: {input_dir}")
@@ -161,8 +161,7 @@ def main():
     print(f"Done. Read: {processed}  Without text: {skipped}")
     if failed:
         print(f"Couldn't be read: {', '.join(str(f.relative_to(input_dir)) for f in failed)}")
-    print("\nNext step:")
-    print(f"  uv run python -m app.ingest --corpus {out_dir.name}")
+    print(next_step(out_dir))
 
 
 if __name__ == "__main__":

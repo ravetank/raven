@@ -1,11 +1,11 @@
 """
 scraper.py
-Crawls a DeepWiki site and saves each page as clean markdown to data/raw/.
+Crawls a website, or the part of it below an address, and saves each page as
+clean markdown to data/raw/.
 
 Usage:
-    uv run python scraper.py                        # scrape RisuAI (default)
-    uv run python scraper.py --url https://deepwiki.com/some/other/repo
-    uv run python scraper.py --dry-run              # list discovered URLs only
+    uv run python scraper.py --url https://deepwiki.com/some/repo
+    uv run python scraper.py --url https://deepwiki.com/some/repo --dry-run    # list the addresses only
 """
 
 import argparse
@@ -22,11 +22,9 @@ from bs4 import BeautifulSoup
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
 from app import offline
-from app.collecting import page_anchors, page_text, page_title, save_document
-from config.settings import RAW_DIR
+from app.collecting import folder_for, next_step, page_anchors, page_text, page_title, save_document
 
 # ── constants ──────────────────────────────────────────────────────────────────
-DEFAULT_ROOT    = "https://deepwiki.com/kwaroran/RisuAI"
 CRAWL_DELAY     = 1.2       # seconds between requests — be polite
 REQUEST_TIMEOUT = 30
 USER_AGENT      = "Mozilla/5.0 (compatible; local-rag-scraper/1.0)"
@@ -188,16 +186,16 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0) -
 
 if __name__ == "__main__":
     offline.needs_the_internet("The website collector")
-    parser = argparse.ArgumentParser(description="DeepWiki scraper for local RAG ingestion")
+    parser = argparse.ArgumentParser(description="Collect a website, or the part of it below an address")
     parser.add_argument(
         "--url",
-        default=DEFAULT_ROOT,
-        help=f"Root URL to crawl (default: {DEFAULT_ROOT})",
+        required=True,
+        help="Where to start. Only pages below this address are collected",
     )
     parser.add_argument(
         "--out",
         default=None,
-        help="Output subdirectory under data/raw/ (default: derived from URL)",
+        help="Name of the folder in Raven's data (default: derived from the address)",
     )
     parser.add_argument(
         "--dry-run",
@@ -212,13 +210,9 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
-    # derive output subdir from URL if not specified
-    if args.out:
-        out_dir = RAW_DIR / args.out
-    else:
-        parsed = urlparse(args.url)
-        # e.g. /kwaroran/RisuAI -> kwaroran__RisuAI
-        subdir = slugify(parsed.path)
-        out_dir = RAW_DIR / subdir
-
+    place = urlparse(args.url)
+    # e.g. /some/repo -> some__repo, and a whole site gets its own name
+    out_dir = folder_for(args.out, slugify(place.path) if place.path.strip("/") else slugify(place.netloc))
     crawl(root=args.url, out_dir=out_dir, dry_run=args.dry_run, max_pages=args.max_pages)
+    if not args.dry_run:
+        print(next_step(out_dir))

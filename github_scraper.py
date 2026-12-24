@@ -22,8 +22,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app import offline
-from app.collecting import save_document
-from config.settings import RAW_DIR
+from app.collecting import folder_for, next_step, save_document
 
 # ── constants ──────────────────────────────────────────────────────────────────
 GITHUB_API       = "https://api.github.com"
@@ -481,7 +480,7 @@ def scrape_releases(
 def main():
     parser = argparse.ArgumentParser(description="GitHub issues/discussions/releases scraper")
     parser.add_argument("--repo",        required=True, help="owner/repo e.g. kwaroran/RisuAI")
-    parser.add_argument("--out",         default=None,  help="Output subdir under data/raw/")
+    parser.add_argument("--out",         default=None,  help="Name of the folder in Raven's data")
     parser.add_argument("--what",        nargs="+",     default=["issues", "discussions", "releases"],
                         choices=["issues", "discussions", "releases"],
                         help="Which content types to scrape")
@@ -499,8 +498,7 @@ def main():
     if not token:
         print("WARNING: GITHUB_TOKEN not set — rate limited to 60 req/hour")
 
-    out_subdir = args.out or f"{_slugify(owner)}_{_slugify(repo)}_github"
-    out_dir    = RAW_DIR / out_subdir
+    out_dir = folder_for(args.out, f"{_slugify(owner)}_{_slugify(repo)}_github")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"Repo:       {owner}/{repo}")
@@ -533,8 +531,7 @@ def main():
         if count >= limits[kind]:
             print(f"! Stopped at {count} {kind}, so there may be more. --max-{kind} raises the limit.")
     if not args.dry_run:
-        print("\nNext step:")
-        print(f"  uv run python -m app.ingest --corpus {out_subdir}")
+        print(next_step(out_dir))
 
 
 if __name__ == "__main__":

@@ -1,10 +1,12 @@
 """The commands in the README, run the way a person would."""
 
+import importlib
 import os
 import runpy
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import httpx
 import pytest
@@ -117,13 +119,22 @@ def test_the_service_starts_and_answers(filled):
 
 # ── collecting ───────────────────────────────────────────────────────────────
 
-def test_collecting_a_website(raven, run, monkeypatch):
+def test_collecting_a_website(raven, run, monkeypatch, capsys):
     site = "https://deepwiki.com/kwaroran/RisuAI"
     pages = {site: "<main><h1>Overview</h1><p>alpha</p></main>"}
     client = client_for(pages, follow_redirects=True)
     monkeypatch.setattr(scraper.httpx, "Client", lambda **kwargs: client)
     run("scraper.py", "--url", site)
     assert [p.name for p in raven.raw.glob("*/*.md")] == ["kwaroran_RisuAI.md"]
+    assert "app.ingest --corpus kwaroran_RisuAI" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("given, folder", [
+    ("manuals", "raw/manuals"), ("data/raw/manuals", "raw/manuals"), (None, "raw/usual"), ("./manuals", "manuals"), ("some/where", "some/where"),
+])
+def test_where_a_collector_puts_things(raven, given, folder):
+    place = importlib.import_module("app.collecting").folder_for(given, "usual")
+    assert place == (raven.data / folder if folder.startswith("raw/") else Path(folder))
 
 
 @pytest.mark.parametrize("options", [[], ["--dry-run"]])

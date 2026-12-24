@@ -20,6 +20,12 @@ from config import own, settings
 NAME = "Raven"
 ALSO = {  # commands with options of their own
     "research": ("app.research", "find sources on the web for what you want to know"),
+    "website": ("scraper", "collect a website, or a part of it"),
+    "github": ("github_scraper", "collect the issues, discussions and releases of a project"),
+    "video-list": ("yt_fetch_metadata", "list the videos of a YouTube channel, to choose from"),
+    "videos": ("yt_fetch_transcripts", "collect what is said in the videos you chose"),
+    "plugins": ("batch_scraper", "collect the pages and discussions of OBS plugins"),
+    "ingest": ("app.ingest", "make what was collected searchable"),
     "facts": ("app.facts", "collect facts, to connect them between documents"),
     "tune": ("app.tuning", "find the best search settings for a collection"),
 }
@@ -184,7 +190,10 @@ def main(arguments: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     if arguments and arguments[0] in ALSO:
-        return subprocess.run([sys.executable, "-m", ALSO[arguments[0]][0], *arguments[1:]], cwd=settings.BASE_DIR).returncode
+        # In your folder, so that a path means what it says, and without taking a program there for a part of Raven
+        paths = os.pathsep.join(filter(None, [str(settings.BASE_DIR), os.environ.get("PYTHONPATH")]))
+        return subprocess.run([sys.executable, "-P", "-m", ALSO[arguments[0]][0], *arguments[1:]],
+                              env=os.environ | {"PYTHONPATH": paths, "RAVEN_COMMAND": "1"}).returncode
 
     parser = argparse.ArgumentParser(prog="raven", description="Ask questions of your own documents, answered on your own computer")
     parser.add_argument("--version", action="version", version=f"{NAME} {version()}")

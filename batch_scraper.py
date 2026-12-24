@@ -38,8 +38,7 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app import offline
-from app.collecting import page_text, page_title, read_text, save_document
-from config.settings import RAW_DIR
+from app.collecting import folder_for, next_step, page_text, page_title, read_text, save_document
 
 # ── constants ──────────────────────────────────────────────────────────────────
 CRAWL_DELAY      = 1.5    # seconds between requests — be polite to OBS forum
@@ -366,7 +365,7 @@ def scrape_plugin(
 def main():
     parser = argparse.ArgumentParser(description="Batch OBS plugin scraper")
     parser.add_argument("--input",   required=True, help="Input file with plugin URLs")
-    parser.add_argument("--out",     default=None,  help="Output dir (default: data/raw/obs_plugins)")
+    parser.add_argument("--out",     default=None,  help="Name of the folder in Raven's data (default: obs_plugins)")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--resume",  action="store_true",
                         help="Collect only what is missing, or broke off halfway, last time")
@@ -379,7 +378,7 @@ def main():
         print(f"ERROR: Input file not found: {input_path}")
         sys.exit(1)
 
-    out_dir = Path(args.out) if args.out else RAW_DIR / "obs_plugins"
+    out_dir = folder_for(args.out, "obs_plugins")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     plugins = _parse_input_file(input_path)
@@ -410,8 +409,7 @@ def main():
         print("\nRun the same command with --resume to try these again. "
               "For a discussion that reached the page limit, also raise --max-discussion-pages.")
     if not args.dry_run:
-        print("\nNext step:")
-        print(f"  uv run python -m app.ingest --corpus {out_dir.name}")
+        print(next_step(out_dir))
 
 
 if __name__ == "__main__":

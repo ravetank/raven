@@ -33,8 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app import offline
-from app.collecting import read_text, save_document
-from config.settings import RAW_DIR
+from app.collecting import folder_for, next_step, read_text, save_document
 from yt_fetch_metadata import run_yt_dlp
 
 
@@ -253,7 +252,7 @@ def main():
     parser = argparse.ArgumentParser(description="Download transcripts for curated YouTube videos")
     parser.add_argument("--metadata",  required=True, help="Metadata JSON from yt_fetch_metadata.py")
     parser.add_argument("--titles",    required=True, help="Curated titles file (one title per line)")
-    parser.add_argument("--out",       default=None,  help="Output directory (default: data/raw/yt_<channel>)")
+    parser.add_argument("--out",       default=None,  help="Name of the folder in Raven's data (default: yt_<channel>)")
     parser.add_argument("--resume",    action="store_true", help="Skip videos already downloaded")
     parser.add_argument("--threshold", type=int, default=90, help="Fuzzy match threshold 0-100 (default: 90)")
     parser.add_argument("--no-auto-subs", action="store_true", help="Skip auto-generated captions")
@@ -300,12 +299,8 @@ def main():
         return
 
     # output directory
-    if args.out:
-        out_dir = Path(args.out)
-    else:
-        channel = metadata[0].get("channel", "youtube") if metadata else "youtube"
-        out_dir = RAW_DIR / f"yt_{_slugify(channel)}"
-
+    channel = metadata[0].get("channel", "youtube") if metadata else "youtube"
+    out_dir = folder_for(args.out, f"yt_{_slugify(channel)}")
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"\nOutput: {out_dir}")
     print(f"Downloading {len(matched)} transcripts...\n")
@@ -348,9 +343,7 @@ def main():
     print(f"\n{'─'*60}")
     print(f"Done. Saved: {saved}  Skipped: {skipped}  Without a transcript: {failed}")
     if saved > 0:
-        corpus_name = out_dir.name
-        print("\nNext step:")
-        print(f"  uv run python -m app.ingest --corpus {corpus_name}")
+        print(next_step(out_dir))
 
 
 if __name__ == "__main__":

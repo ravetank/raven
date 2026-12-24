@@ -5,12 +5,15 @@ document with its details, and reading lists that people wrote or exported.
 """
 
 import json
+import os
 import re
 from pathlib import Path
 from urllib.parse import unquote
 
 from bs4 import BeautifulSoup, Tag
 from markdownify import markdownify
+
+from config import settings
 
 PERMALINK = re.compile(r"[\s¶§#🔗⚓\ue000-\uf8ff\ufe0f\u200b]*")  # among them signs from icon fonts
 NOT_CONTENT = ["nav", "header", "footer", "aside", "script", "style"]
@@ -82,6 +85,23 @@ def page_anchors(soup: BeautifulSoup) -> dict[str, str]:
             if anchor and words:
                 anchors.setdefault(words, str(anchor))
     return anchors
+
+
+def folder_for(given: str | None, otherwise: str) -> Path:
+    """
+    Where a collector puts what it finds. A name, or data/raw/NAME, is a folder
+    in Raven's own data, wherever that is. Any other path is taken as it is.
+    """
+    path = Path(given or otherwise)
+    if not path.is_absolute() and path.parts[:2] == ("data", "raw"):
+        return settings.RAW_DIR.joinpath(*path.parts[2:])
+    return settings.RAW_DIR / path if len(path.parts) == 1 and not (given or "").startswith(".") else path
+
+
+def next_step(folder: Path) -> str:
+    """What to do with a folder that was collected."""
+    command = "raven ingest" if os.environ.get("RAVEN_COMMAND") else "uv run python -m app.ingest"
+    return f"\nNext, make it searchable: {command} --corpus {folder.name}" if folder.parent == settings.RAW_DIR else ""
 
 
 def write_whole(path: Path, text: str) -> None:

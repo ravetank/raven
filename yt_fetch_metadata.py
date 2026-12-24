@@ -11,6 +11,7 @@ Usage:
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -96,8 +97,9 @@ def main():
         encoding="utf-8"
     )
     print(f"Saved {len(videos)} video records → {out_path}", file=sys.stderr)
-    print("\nNext: edit a curated titles file, then run:", file=sys.stderr)
-    print(f"  uv run python yt_fetch_transcripts.py --metadata {out_path} --titles your_titles.txt --out data/raw/corpus_name", file=sys.stderr)
+    command = "raven videos" if os.environ.get("RAVEN_COMMAND") else "uv run python yt_fetch_transcripts.py"
+    print(f"\nNext, keep the titles you want in a text file, one on each line, and run:\n"
+          f"  {command} --metadata {out_path} --titles your_titles.txt --out NAME", file=sys.stderr)
 
 
 if __name__ == "__main__":

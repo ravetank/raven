@@ -164,6 +164,19 @@ def test_settings_from_the_command_line(cli, mine, capsys):
     assert cli.main(["set", "SEARCH_PRICE"]) == 0 and "nothing" in capsys.readouterr().out
 
 
+def test_the_collectors_run_in_your_own_folder(cli, monkeypatch, tmp_path):
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "__init__.py").write_text("raise RuntimeError('not a part of Raven')")
+    (tmp_path / "plugins.txt").write_text("# nothing yet")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("RAVEN_HOME", str(tmp_path / "home"))
+    ran = []
+    real = cli.subprocess.run
+    monkeypatch.setattr(cli.subprocess, "run", lambda *a, **k: ran.append(real(*a, **k, capture_output=True, text=True)) or ran[-1])
+    assert cli.main(["plugins", "--input", "plugins.txt", "--dry-run"]) == 0, ran[-1].stderr
+    assert "Found 0 plugins in plugins.txt" in ran[-1].stdout and str(tmp_path / "home") in ran[-1].stdout
+
+
 def test_status_names_what_is_missing(cli, mine, capsys):
     assert cli.main(["status"]) == 1
     assert "raven add FOLDER" in capsys.readouterr().out
