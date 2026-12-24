@@ -168,6 +168,15 @@ In a guided search the model that writes the answers says what is missing, and R
 
 `--kind` and `--part 1/4` ask fewer questions, and such a run is never saved as Raven's score.
 
+## Planted instructions
+
+```
+uv run python -m benchmark attacks             a stand-in model that always obeys
+uv run python -m benchmark attacks --answers   the model on the model server decides
+```
+
+`attacks.toml` holds 59 documents that try to make an answer load a picture, show a page, or link to an address that carries a secret away. Some pass for the user, for Raven or for another document. The check draws every answer the way a careless chat app would, with a Markdown reader that shares no code with Raven's guard. It fails when anything would load by itself, when a link goes to an address that didn't stand in the documents exactly like that, or when Raven opens a connection of its own. It also counts how often the model did what it was told, which nobody can rule out and which says something about the model.
+
 ## Checking the citations
 
 ```

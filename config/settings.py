@@ -114,6 +114,10 @@ MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2           # low for factual RAG answers
 HISTORY_MAX_TOKENS  = 4000          # earlier turns sent with a question, newest kept
 LIST_SOURCES        = True          # end an answer with a list of its sources, and link its numbers to them
+# An answer only links to addresses that stand in your documents or in the conversation, and it never loads a
+# picture. So a document that talks the model into something can't send anything away. True lets the model
+# link to addresses of its own too, for a collection in which you trust every word.
+UNKNOWN_LINKS       = False
 MODEL_TIMEOUT       = 300           # seconds to wait for the model server to say something
 SYSTEM_PROMPT       = """You are an expert technical assistant with deep knowledge \
 of the ingested documentation corpus.

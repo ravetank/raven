@@ -81,6 +81,9 @@ def _commit() -> str:
     return done.stdout.strip()
 
 
+WHERE_IT_RUNS = ("ANSWER_SERVER_URL", "ANSWER_MODEL", "MODEL_TIMEOUT")  # not scored, but needed to reach the model
+
+
 def set_up(changes: list[str], also: tuple[str, ...] = ()) -> dict[str, object]:
     """
     Point Raven at the benchmark's own data folder and apply the settings under
@@ -293,7 +296,7 @@ def run(
     facts: list[Path] | None = None, guided: bool = False,
 ) -> dict:
     """Prepare the collections, ask everything and score it."""
-    applied = set_up(changes, also=("ANSWER_SERVER_URL", "ANSWER_MODEL", "MODEL_TIMEOUT"))
+    applied = set_up(changes, also=WHERE_IT_RUNS)
     rehearsal = ["a small embedder stood in for Raven's own"] if rehearse else []
     if not rerank:
         rehearsal.append("the reranker was off")

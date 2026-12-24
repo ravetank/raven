@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from app import places
 from app.context import Excerpt
+from app.guard import Guard
 
 # [2], [1, 3], [Source 2] and 【2】, but not a link such as [2](...)
 MARK = re.compile(r"\[(?:sources?:?\s*)?(\d{1,3}(?:\s*[,;&]\s*\d{1,3})*)\](?!\()|【(\d{1,3})[^】]{0,20}】", re.IGNORECASE)
@@ -37,7 +38,8 @@ class Citer:
     takes out numbers that stand for nothing.
     """
 
-    def __init__(self, read: list[Excerpt], linked: bool, question: str = "") -> None:
+    def __init__(self, read: list[Excerpt], linked: bool, question: str = "", guard: Guard | None = None) -> None:
+        self._guard = guard
         self.citations: list[Citation] = []
         self.read, self._linked, self._question = read, linked, question
         self._held = ""     # what can't be shown yet, because a mark may have begun
@@ -47,6 +49,9 @@ class Citer:
 
     def add(self, piece: str) -> str:
         """Take in a piece, and give back what of the answer can be shown now."""
+        return self._add(self._guard.add(piece) if self._guard else piece)
+
+    def _add(self, piece: str) -> str:
         self._held += piece
         begun = UNFINISHED.search(self._held)
         # A finished mark waits for one more letter, which shows whether it is a link
@@ -55,8 +60,9 @@ class Citer:
 
     def rest(self) -> str:
         """What is left when nothing more comes."""
+        shown = self._add(self._guard.rest()) if self._guard else ""
         ready, self._held = self._held, ""
-        return self._replace(ready)
+        return shown + self._replace(ready)
 
     def _replace(self, text: str) -> str:
         shown, done = [], 0

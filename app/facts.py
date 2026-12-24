@@ -31,6 +31,7 @@ from filelock import FileLock, Timeout
 from app import places, store
 from app.embedder import Embedder, get_embedder
 from app.errors import RavenError
+from app.guard import one_line, quoted
 from app.model_server import ANSWERS, Server, complete, objects_in
 from app.splitting import count_tokens
 from app.store import Fact, Passage
@@ -96,11 +97,11 @@ def reader() -> Server:
 def _request(passage: Passage) -> str:
     details = passage.details
     title = str(details.get("title") or passage.file)
-    more = [f"{name}: {details[key]}" for name, key in (("Date", "date"), ("Product", "product"), ("Version", "version"))
+    more = [f"{name}: {one_line(details[key])}" for name, key in (("Date", "date"), ("Product", "product"), ("Version", "version"))
             if details.get(key)]
     if section := " > ".join(details.get("section") or []):
-        more.append(f"Section: {section}")
-    return ASK.format(most=MOST, title=title, more="".join(f"\n{line}" for line in more), text=passage.text)
+        more.append(f"Section: {one_line(section)}")
+    return ASK.format(most=MOST, title=one_line(title), more="".join(f"\n{line}" for line in more), text=quoted(passage.text))
 
 
 def _read(passage: Passage, server: Server) -> list[dict]:

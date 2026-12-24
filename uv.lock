@@ -2625,6 +2625,7 @@ dependencies = [
 [package.dev-dependencies]
 benchmark = [
     { name = "huggingface-hub" },
+    { name = "markdown-it-py" },
     { name = "onnxruntime" },
     { name = "reportlab" },
     { name = "tokenizers" },
@@ -2632,6 +2633,7 @@ benchmark = [
 ]
 dev = [
     { name = "huggingface-hub" },
+    { name = "markdown-it-py" },
     { name = "onnxruntime" },
     { name = "pip-audit" },
     { name = "pytest" },
@@ -2666,6 +2668,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 benchmark = [
     { name = "huggingface-hub", specifier = ">=1.0.0" },
+    { name = "markdown-it-py", specifier = ">=4.0.0" },
     { name = "onnxruntime", specifier = ">=1.20.0" },
     { name = "reportlab", specifier = ">=5.2.0" },
     { name = "tokenizers", specifier = ">=0.21.0" },
@@ -2673,6 +2676,7 @@ benchmark = [
 ]
 dev = [
     { name = "huggingface-hub", specifier = ">=1.0.0" },
+    { name = "markdown-it-py", specifier = ">=4.0.0" },
     { name = "onnxruntime", specifier = ">=1.20.0" },
     { name = "pip-audit", specifier = ">=2.9.0" },
     { name = "pytest", specifier = ">=9.0.0" },

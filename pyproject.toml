@@ -27,9 +27,11 @@ dependencies = [
 
 [dependency-groups]
 # For the benchmark: test pages are drawn with reportlab, some documents are packed with zstd, and
-# the small embedder for a rehearsal runs on the other three
+# the small embedder for a rehearsal
+# runs on huggingface-hub, onnxruntime and tokenizers. markdown-it-py shows answers as a chat app does
 benchmark = [
     "huggingface-hub>=1.0.0",
+    "markdown-it-py>=4.0.0",
     "onnxruntime>=1.20.0",
     "reportlab>=5.2.0",
     "tokenizers>=0.21.0",
