@@ -98,6 +98,20 @@ def test_only_the_answer_is_left(said, answer):
         assert thinking.without(said) == answer
 
 
+def test_no_sign_is_lost_or_cut_in_two(filled):
+    """Some servers send an emoji in halves, and signs that httpx takes for the end of a line."""
+    filled.model.mode, filled.model.answer = "halves", "A pump \U0001f600\u2028and\x85a fan \U0001f527."
+    assert stream_text(filled.ask("lorebook", stream=True, list_sources=False)) == filled.model.answer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_half_a_character_is_left_out(filled, stream):
+    filled.model.answer = "A pump \ud83d and a \ude00 fan \ud83d"
+    reply = filled.ask("lorebook", stream=stream, list_sources=False)
+    said = stream_text(reply) if stream else reply.json()["choices"][0]["message"]["content"]
+    assert said.split() == ["A", "pump", "and", "a", "fan"]
+
+
 def test_thinking_whose_start_the_server_kept_is_left_out():
     assert thinking.without("Which fuse? The big one.</think>\nThe fuse is 6.3 A.") == "The fuse is 6.3 A."
 

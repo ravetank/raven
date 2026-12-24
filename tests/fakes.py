@@ -219,6 +219,9 @@ class FakeModelServer(_Server):
                 raise
 
         pieces = re.findall(r"\S+\s*", answer)
+        if self.mode == "halves":  # one unit of UTF-16 at a time, and signs as they are, as some servers do
+            units = answer.encode("utf-16-le", "surrogatepass")
+            pieces = [units[n:n + 2].decode("utf-16-le", "surrogatepass") for n in range(0, len(units), 2)]
         for i, piece in enumerate(pieces):
             if i == 2 and self.mode == "dies":
                 request.close_connection = True
@@ -227,7 +230,8 @@ class FakeModelServer(_Server):
             if i == 2 and self.mode == "error-chunk":
                 send('data: {"error": {"message": "out of memory"}}\n\n')
                 break
-            send("data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": piece}}]}) + "\n\n")
+            said = {"choices": [{"index": 0, "delta": {"content": piece}}]}
+            send("data: " + json.dumps(said, ensure_ascii=self.mode != "halves" or "\ud800" <= piece <= "\udfff") + "\n\n")
         else:
             last = {"index": 0, "delta": {}, "finish_reason": self.finish_reason}
             send("data: " + json.dumps({"choices": [last]}) + "\n\n")

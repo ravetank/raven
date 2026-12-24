@@ -66,8 +66,23 @@ def ask(server: Server, request: str, wanted: dict, purse: Purse) -> dict:
         return {}
     finally:
         purse.settle(most, paid)
-    names = wanted["json_schema"]["schema"]["required"]
-    return next((each for each in objects_in(answer.text) if names[0] in each), {})
+    schema = wanted["json_schema"]["schema"]
+    return next((fitted(each, schema) for each in objects_in(answer.text) if schema["required"][0] in each), {})
+
+
+def fitted(said: object, wanted: dict) -> object:
+    """
+    A reply in the shape that was asked for. Not every server holds a model to
+    it, and what comes instead of a list or of words would stop the research.
+    """
+    kind = wanted.get("type")
+    if kind == "object" and isinstance(said, dict):
+        return {name: fitted(said[name], part) for name, part in wanted["properties"].items() if name in said}
+    if kind == "array":
+        return [fitted(each, wanted["items"]) for each in said if each is not None] if isinstance(said, list) else []
+    if kind == "integer" and isinstance(said, str):
+        return int(said) if said.strip().isdecimal() else 0
+    return "" if said is None or isinstance(said, (list, dict)) else said
 
 
 def text(said: object, longest: int = 200) -> str:
