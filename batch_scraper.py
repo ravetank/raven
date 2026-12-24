@@ -32,7 +32,7 @@ import sys
 import time
 from pathlib import Path
 from typing import NamedTuple
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -40,7 +40,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app import offline
 from app.research import robots
-from app.collecting import folder_for, next_step, page_text, page_title, read_text, save_document
+from app.collecting import folder_for, joined, next_step, page_text, page_title, read_text, save_document
 
 # ── constants ──────────────────────────────────────────────────────────────────
 CRAWL_DELAY      = 1.5    # seconds between requests — be polite to OBS forum
@@ -74,13 +74,13 @@ def _find_discussion_link(soup: BeautifulSoup, base_url: str) -> str | None:
     for a in soup.find_all("a", href=True):
         href = a["href"]
         text = a.get_text(strip=True).lower()
-        full = urljoin(base_url, href)
+        full = joined(base_url, href)
         if "/forum/threads/" in full and ("discussion" in text or "thread" in text):
             return full
 
     # fallback: any link to /forum/threads/ on the page
     for a in soup.find_all("a", href=True):
-        full = urljoin(base_url, a["href"])
+        full = joined(base_url, a["href"])
         if "/forum/threads/" in full:
             return full
 
@@ -127,7 +127,7 @@ def _next_page(soup: BeautifulSoup, current: str) -> str | None:
     for a in soup.find_all("a", href=True):
         named_next = a.get_text(strip=True).lower() in ("next", "next page", "›", "»")
         if named_next or "next" in (a.get("rel") or []):
-            candidate = urljoin(current, a["href"])
+            candidate = joined(current, a["href"])
             if "/forum/threads/" in candidate:
                 return candidate
     return None
@@ -217,7 +217,7 @@ def _parse_input_file(path: Path) -> list[dict]:
             continue
 
         # extract URLs from the line
-        urls = url_re.findall(line)
+        urls = [url for url in url_re.findall(line) if joined(url, "")]
         for url in urls:
             url = url.rstrip("])")  # strip markdown link trailing chars
             if current is None:

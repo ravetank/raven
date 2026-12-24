@@ -93,7 +93,7 @@ def test_a_website_is_followed_and_saved(tmp_path, monkeypatch):
 
 def test_a_similarly_named_project_is_left_alone():
     page = BeautifulSoup(
-        f'<a href="{ROOT}/lorebook">in</a><a href="{ROOT}-fork/lorebook">out</a>', "html.parser"
+        f'<a href="http://[::1">wrong</a><a href="{ROOT}/lorebook">in</a><a href="{ROOT}-fork/lorebook">out</a>', "html.parser"
     )
     assert scraper.discover_links(page, ROOT, ROOT) == [f"{ROOT}/lorebook"]
 

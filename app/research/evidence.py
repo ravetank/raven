@@ -11,9 +11,10 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import unquote, urlsplit
 
-from app.research.page import same_page
+from app.collecting import joined
+from app.research.page import same_page, tidy_address
 
 MOST = 45          # findings that are handed on
 MOST_WORDS = 20    # and single words beside them, which are a weaker sign
@@ -143,16 +144,17 @@ class _Covered:
 
 def _links(docs: list[Doc], covered: _Covered) -> Iterable[Lead]:
     """Pages of the same site that several documents link to, and that aren't there."""
-    there = {same_page(doc.url) for doc in docs if doc.url}
-    sites = {urlsplit(doc.url).netloc for doc in docs if doc.url}
+    docs = [doc for doc in docs if tidy_address(doc.url)]
+    there = {same_page(doc.url) for doc in docs}
+    sites = {urlsplit(doc.url).netloc for doc in docs}
     words: dict[str, Counter[str]] = defaultdict(Counter)
     where: dict[str, dict[str, str]] = defaultdict(dict)
     for doc in docs:
         for said, address in LINK.findall(doc.text):
-            if address.startswith(("#", "mailto:")) or not doc.url:
+            if address.startswith(("#", "mailto:")):
                 continue
-            full = urljoin(doc.url, address).partition("#")[0]
-            if urlsplit(full).netloc not in sites or same_page(full) in there or re.search(r"\.(png|jpe?g|gif|svg|zip|gz|css|js)$", full, re.I):
+            full = joined(doc.url, address).partition("#")[0]
+            if not tidy_address(full) or urlsplit(full).netloc not in sites or same_page(full) in there or re.search(r"\.(png|jpe?g|gif|svg|zip|gz|css|js)$", full, re.I):
                 continue
             words[same_page(full)][" ".join(said.split()).strip("`*_ ")] += 1
             where[same_page(full)].setdefault(doc.name, said)

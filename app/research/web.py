@@ -18,13 +18,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlsplit
 from urllib.request import getproxies
 
 import httpcore
 import httpx
 
 from app import offline
+from app.collecting import joined
 from app.outside import is_outside_host
 from app.research import robots
 from app.research.page import Page, asks_to_sign_in, from_html, site_of, tidy_address, wishes
@@ -221,7 +222,7 @@ class Reader:
                 if not is_outside_host(urlsplit(there).hostname or ""):
                     break
                 with self._client.stream("GET", there) as reply:
-                    if reply.has_redirect_location and (onward := tidy_address(urljoin(there, reply.headers["location"]))):
+                    if reply.has_redirect_location and (onward := tidy_address(joined(there, reply.headers["location"]))):
                         there = onward
                         continue
                     if reply.is_success:
@@ -272,7 +273,7 @@ def _judge(url: str, reply: httpx.Response) -> Page | Refusal | str | float:
     """What a reply comes to: a page, a refusal, another address, or seconds to wait."""
     status, kind = reply.status_code, reply.headers.get("content-type", "").partition(";")[0].strip().lower()
     if reply.has_redirect_location:
-        return tidy_address(urljoin(url, reply.headers["location"])) or Refusal(
+        return tidy_address(joined(url, reply.headers["location"])) or Refusal(
             url, "The page sends Raven to something that isn't a web page.", "no-address")
     if "challenge" in reply.headers.get("cf-mitigated", ""):
         return _check(url)

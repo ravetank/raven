@@ -42,6 +42,8 @@ def test_the_environment_wins_for_one_run(file):
     ("ANSWER_OPTIONS = 'fast'", "holds names with values"),
     ("API_PORT = 99999", "a number from 1 to 65535"), ("CHUNK_SIZE = 3", "a number from 50"),
     ("TEMPERATURE 0.5", "can't read"),
+    ("ANSWER_SERVER_URL = 'localhost:5000/v1'", "Did you mean http://localhost:5000/v1?"), ("OLLAMA_BASE_URL = 'http://['", "begins with http://"),
+    ("ANSWER_SERVER_URL = 'http://pc:port/v1'", "begins with http://"), ("PUBLIC_ADDRESS = 'my own pc'", "begins with http://"),
 ])
 def test_a_wrong_line_is_named_and_raven_does_not_start(file, line, said):
     file.parent.mkdir()

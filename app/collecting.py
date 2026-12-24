@@ -7,7 +7,7 @@ document with its details, and reading lists that people wrote or exported.
 import json
 import re
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup, Tag
 from markdownify import markdownify
@@ -84,6 +84,16 @@ def page_anchors(soup: BeautifulSoup) -> dict[str, str]:
             if anchor and words:
                 anchors.setdefault(words, str(anchor))
     return anchors
+
+
+def joined(page: str, link: object) -> str:
+    """Where a link on a page leads. Empty when its writer got the address wrong."""
+    try:
+        there = urljoin(page, str(link))
+        urlsplit(there)
+        return there
+    except ValueError:
+        return ""
 
 
 def folder_for(given: str | None, otherwise: str) -> Path:
