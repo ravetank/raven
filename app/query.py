@@ -226,8 +226,14 @@ class QueryEngine:
             return Prepared()
         full_system = f"{SYSTEM_PROMPT}\n\n{system}" if system else SYSTEM_PROMPT
 
+        searched = [question]
+
         def read(found: list[Passage]) -> list[Excerpt]:
-            return self.read(found, question, earlier)
+            return self.read(found, "\n".join(searched), earlier)
+
+        def find(words: str) -> list[Passage]:
+            searched.append(words)  # so that the stored facts are looked up for it too
+            return self.retriever.retrieve(words, rerank=rerank)
 
         def messages(read: list[Excerpt], *then: str) -> list[dict]:
             user = _build_user_message(question, _format_context(read, as_data(read)), *then)
@@ -236,7 +242,7 @@ class QueryEngine:
         if guided:
             chosen, steps = guide.search(
                 passages, read, messages,
-                find=lambda words: self.retriever.retrieve(words, rerank=rerank),
+                find=find,
                 titles=lambda shown: self.retriever.titles(f"{earlier}\n{question}".strip(), shown),
             )
         else:

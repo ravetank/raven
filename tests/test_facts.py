@@ -236,3 +236,17 @@ def test_the_reader_is_told_what_is_known_about_the_document(studio):
     studio.facts.build("studio")
     asked = next(r["body"]["messages"][0]["content"] for r in studio.model.requests if "It costs 40" in str(r["body"]))
     assert re.search(r"DOCUMENT: Prices\nDate: 2026-01-02\nVersion: 3\nSection: Prices", asked)
+
+
+def test_a_guided_search_looks_up_facts_for_what_is_missing(small_reader, monkeypatch):
+    raven, engine = small_reader
+    looked, connect = [], engine.retriever.connect
+
+    def follow(question, *others):
+        looked.append(question)
+        return connect(question, *others)
+
+    monkeypatch.setattr(engine.retriever, "connect", follow)
+    raven.model.answer = json.dumps({"missing": "the voltage", "searches": ["Tern 3 power supply"], "useful": []})
+    engine.query("What is on loan?")
+    assert looked[0] == "What is on loan?" and looked[-1] == "What is on loan?\nTern 3 power supply"
