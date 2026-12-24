@@ -46,6 +46,12 @@ def test_odd_questions_do_no_harm(raven, words):
     assert open_(raven, "notes").by_words(words, 5) == []
 
 
+@pytest.mark.parametrize("words", ['"oil filter"', '"filter"', '"oil" and "filter"', '"filter', "'filter'", "\u201coil filter\u201d"])
+def test_words_in_quotation_marks_are_found_as_well(raven, words):
+    raven.add("notes", {"a.md": "Change the oil filter every autumn."})
+    assert len(open_(raven, "notes").by_words(words, 5)) == 1
+
+
 def test_an_open_collection_does_not_change_while_a_question_is_answered(raven):
     fill(raven, "notes", "notes", ["the old text"])
     before = open_(raven, "notes")
