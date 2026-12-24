@@ -1,0 +1,71 @@
+name: Compare checkers
+
+# Every model reads the same 246 sentences, half of them with a planted error,
+# beside what Raven had read for the question.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/answer-checker]
+    paths: [benchmark/checkers.py, benchmark/planted.toml, .github/workflows/compare-checkers.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-checkers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HF: https://huggingface.co
+
+jobs:
+  check:
+    name: ${{ matrix.model }} ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/1]
+        model:
+          - Horizon-Labs/hallucination-guard-base
+          - Horizon-Labs/hallucination-guard-small
+          - Tamarillo/groundedness-guard-base
+          - Tamarillo/groundedness-guard-small
+          - KRLabsOrg/lettucedect-v2-mmbert-base
+          - KRLabsOrg/lettucedect-v2-mmbert-large
+          - lytang/MiniCheck-RoBERTa-Large
+          - cross-encoder/nli-deberta-v3-base
+        include:
+          - { model: the answer model, part: 1/2 }
+          - { model: the answer model, part: 2/2 }
+    env:
+      MODEL: ${{ matrix.model }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Prepare the documents
+        run: uv run --no-sync python -m benchmark prepare --without-models
+      - name: Start the answer model
+        if: matrix.model == 'the answer model'
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet llama.cpp
+          curl -sSfL --retry 3 -o model.gguf "$HF/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
+          nohup llama-server -m model.gguf --port 8080 -c 12288 -np 1 --reasoning-budget 0 > model.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
+          echo "MODEL=http://127.0.0.1:8080/v1" >> "$GITHUB_ENV"
+      - name: Check every sentence
+        run: uv run --no-sync python -m benchmark.checkers "$MODEL" --part "$PART" --save scores.json
+      - name: Every score, to compare later
+        run: |
+          python3 -c "import json; d = json.load(open('scores.json')); json.dump(d['scores'], open('only.json', 'w')); json.dump(d['cases'], open('cases.json', 'w'))"
+          echo "scores $(gzip -9c only.json | base64 -w0)"
+          if [ "$MODEL" = "Horizon-Labs/hallucination-guard-small" ]; then gzip -9c cases.json | base64 -w20000 | sed 's/^/case /'; fi
