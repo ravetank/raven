@@ -82,6 +82,58 @@ def test_a_manual_and_its_picture_of_the_same_name_both_count(mine):
     assert mine.adding.add(mine.folder).passages == 3
 
 
+def test_a_file_that_gets_a_namesake_later_is_not_there_twice(mine):
+    (mine.folder / "manuals/panel.txt").write_text("The panel has eight knobs.", "utf-8")
+    mine.adding.add(mine.folder)
+    (mine.folder / "manuals/panel.png").write_text("A photo of the panel.", "utf-8")
+    assert mine.adding.add(mine.folder).passages == 4 and len(texts(mine)) == 4
+    done = mine.adding.add(mine.folder)
+    assert (done.new, done.unchanged, done.passages) == (0, 4, 4)
+
+
+def test_a_file_added_alone_does_not_replace_its_namesake(mine):
+    (mine.folder / "fantom.txt").write_text("My own notes on the fantom.", "utf-8")
+    (mine.folder / "fantom.pdf").write_text("The whole manual.", "utf-8")
+    mine.adding.add(mine.folder / "fantom.pdf", "gear")
+    mine.adding.add(mine.folder / "fantom.txt", "gear")
+    assert len(texts(mine, "gear")) == 2
+    assert mine.adding.add(mine.folder, "gear").passages == 4 and len(texts(mine, "gear")) == 4
+    assert mine.adding.add(mine.folder / "fantom.pdf", "gear").unchanged == 1
+
+
+def test_a_folder_that_moves_house_is_still_the_same(mine, tmp_path):
+    mine.adding.add(mine.folder, "gear")
+    mine.read.clear()
+    (tmp_path / "new house").mkdir()
+    moved = mine.folder.rename(tmp_path / "new house" / "Synths")
+    done = mine.adding.add(moved, "gear")
+    assert (done.new, done.unchanged, done.passages) == (0, 2, 2) and mine.read == []
+    (moved / "notes.md").unlink()
+    assert mine.adding.add(moved, "gear").passages == 1, "and it is known where it came from"
+
+
+def test_three_of_a_name_from_three_folders_are_three(mine, tmp_path):
+    for n in range(3):
+        folder = tmp_path / str(n) / "Shared"
+        folder.mkdir(parents=True)
+        (folder / "read me.md").write_text(f"# Number {n}\n\nThis is read-me number {n}.", "utf-8")
+        mine.adding.add(folder, "gear")
+    assert len(texts(mine, "gear")) == 3
+
+
+def test_a_file_that_is_moved_away_meanwhile_does_not_stop_the_rest(mine, monkeypatch):
+    real = mine.adding._files
+
+    def files(*given):
+        found = real(*given)
+        (mine.folder / "manuals/fantom.pdf").unlink()
+        return found
+
+    monkeypatch.setattr(mine.adding, "_files", files)
+    done = mine.adding.add(mine.folder)
+    assert done.passages == 1 and "fantom.pdf" in done.failed[0]
+
+
 def test_damaged_empty_and_foreign_files_are_named(mine):
     (mine.folder / "bad.pdf").write_text("damaged", "utf-8")
     (mine.folder / "empty.pdf").write_text("", "utf-8")
@@ -192,6 +244,14 @@ def test_the_collectors_run_in_your_own_folder(cli, monkeypatch, tmp_path):
 def test_status_names_what_is_missing(cli, mine, capsys):
     assert cli.main(["status"]) == 1
     assert "raven add FOLDER" in capsys.readouterr().out
+
+
+def test_a_full_disk_is_an_answer_and_not_a_traceback(cli, mine, monkeypatch, capsys):
+    def full(*_):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(mine.adding, "write_whole", full)
+    assert cli.main(["add", str(mine.folder)]) == 1 and "No space left on device" in capsys.readouterr().err
 
 
 def test_a_wrong_folder_is_an_answer_and_not_a_traceback(cli, capsys):

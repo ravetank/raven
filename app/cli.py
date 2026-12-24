@@ -264,6 +264,10 @@ def main(arguments: list[str] | None = None) -> int:
     except (RavenError, own.WrongSetting) as error:
         print(f"✗ {getattr(error, 'message', error)}", file=sys.stderr)
         return 1
+    except OSError as error:  # a full disk, a folder without permission, a drive that was pulled out
+        logging.getLogger("raven").debug("In full:", exc_info=error)
+        print(f"✗ {error}", file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         print("\nStopped")
         return 130

@@ -10,6 +10,7 @@ gone is worked on.
 import json
 import re
 import shutil
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -61,16 +62,18 @@ def add(path: Path, name: str = "", say: Callable[[str], None] = print) -> Added
         raise RavenError(f"There is nothing in {path} that Raven can read. It reads PDFs, pictures of pages, .md and .txt.",
                          400, "nothing_to_read")
     there.mkdir(parents=True, exist_ok=True)
+    marks = {file: mark for file in files if (mark := _mark(file, done, root))}
+    files = list(marks)
     names = _names(files, root, before)
     now = {place: each for place, each in before.items() if not _within(Path(each["from"]), path)}
-    if any(file.suffix.lower() in reading.READABLE and before.get(names[file], {}).get("mark") != _mark(file) for file in files):
+    if any(file.suffix.lower() in reading.READABLE and before.get(names[file], {}).get("mark") != marks[file] for file in files):
         say("Getting the page readers ready. The first time, they are downloaded ...")
         reading.get_ready()
 
     for number, file in enumerate(files, 1):
-        place, mark = names[file], _mark(file)
+        place, mark = names[file], marks[file]
         if before.get(place, {}).get("mark") == mark and (there / place).exists():
-            now[place] = before[place]
+            now[place] = {"from": str(file), "mark": mark}
             done.unchanged += 1
             continue
         say(f"[{number}/{len(files)}] {file.relative_to(root)}")
@@ -112,9 +115,9 @@ def _files(path: Path, root: Path, done: Added) -> list[Path]:
 
 def _names(files: list[Path], root: Path, before: dict) -> dict[Path, str]:
     """
-    Where each file's text goes. A text file keeps its place, and a PDF or
-    picture gets its text there. Two that would share a place both get more of
-    their name in it, and so does one that another folder already has.
+    Where each file's text goes. A file keeps the place it has. A new text file
+    is kept under its own name, and a PDF or picture gets its text there. New
+    ones that would share a place get more of their name in it.
     """
     def wanted(file: Path, longer: bool = False) -> str:
         inside = file.relative_to(root)
@@ -123,11 +126,30 @@ def _names(files: list[Path], root: Path, before: dict) -> dict[Path, str]:
         name = f"{inside.stem}_{inside.suffix[1:].lower()}" if longer else inside.stem
         return inside.with_name(f"{name}.txt").as_posix()
 
-    short = {file: wanted(file) for file in files}
-    often = [place.casefold() for place in short.values()]
-    taken = {place.casefold() for place, each in before.items() if not _within(Path(each["from"]), root)}
-    return {file: place if often.count(place.casefold()) == 1 and place.casefold() not in taken else wanted(file, longer=True)
-            for file, place in short.items()}
+    has = {each["from"]: place for place, each in before.items()}
+    names = {file: has[str(file)] for file in files if str(file) in has}
+    taken = {place.casefold() for place in before}
+    new = [file for file in files if file not in names]
+    often = Counter(wanted(file).casefold() for file in new)
+    for file in new:
+        place = wanted(file)
+        if _has_moved(before.get(place), file):
+            names[file] = place
+            continue
+        if place.casefold() in taken or often[place.casefold()] > 1:
+            place = longer = wanted(file, longer=True)
+            number = 1
+            while place.casefold() in taken:
+                number += 1
+                place = Path(longer).with_name(f"{Path(longer).stem}_{number}{Path(longer).suffix}").as_posix()
+        names[file] = place
+        taken.add(place.casefold())
+    return names
+
+
+def _has_moved(known: dict | None, file: Path) -> bool:
+    """Whether a document that was added from elsewhere is this file now, because the folder was moved or renamed."""
+    return bool(known) and not Path(known["from"]).exists() and known["mark"].partition("-")[0] == str(file.stat().st_size)
 
 
 def _take(file: Path, place: Path) -> bool:
@@ -156,10 +178,14 @@ def _list_of(folder: Path) -> dict[str, dict]:
         return {}
 
 
-def _mark(file: Path) -> str:
-    """Changes when the file does."""
-    known = file.stat()
-    return f"{known.st_size}-{known.st_mtime_ns}"
+def _mark(file: Path, done: Added, root: Path) -> str:
+    """Changes when the file does. Nothing when it can't be opened, or was taken away a moment ago."""
+    try:
+        known = file.stat()
+        return f"{known.st_size}-{known.st_mtime_ns}"
+    except OSError as error:
+        done.failed.append(f"{file.relative_to(root)}: {error.strerror}")
+        return ""
 
 
 def _within(file: Path, folder: Path) -> bool:
