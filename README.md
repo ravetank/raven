@@ -595,7 +595,7 @@ does a sentence that the text doesn't support. The sentences stand at the end of
 answer, under "Better check this yourself", each with the place that comes closest.
 
 On 246 test sentences this finds two of three planted errors, and doubts one true sentence
-in 25. So a mark means that you should look, and no mark isn't a proof. The model for this is
+in 20. So a mark means that you should look, and no mark isn't a proof. The model for this is
 `CHECKER_MODEL`, 1.2 GB, which runs on the graphics card with the most room. On a
 processor it takes a second or two for each sentence, after the answer is there.
 `CHECKER_MODEL = ""` leaves only the look at numbers and names, which takes no time and

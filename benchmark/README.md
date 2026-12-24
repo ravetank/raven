@@ -202,7 +202,7 @@ uv run python -m benchmark.checkers            Raven's own checker, as it is set
 uv run python -m benchmark.checkers MODEL      another model from Hugging Face, or the address of a model server
 ```
 
-`planted.toml` holds 123 true sentences, each one also with an error planted in it: another number, a swapped name, a turned-round condition. Raven's checker reads all 246, beside what Raven had read for the question. It has to find at least half of the errors, and may doubt at most 5% of the true ones. The search for this uses the small embedder, so it runs on any computer.
+`planted.toml` holds 123 true sentences, each one also with an error planted in it: another number, a swapped name, a turned-round condition. Raven's checker reads all 246, beside what Raven had read for the question. It has to find at least half of the errors, and may doubt at most 5% of the true ones. On Dec 24, 2026 it found 85 of 123, and doubted 6 of 123. The search for this uses the small embedder, so it runs on any computer.
 
 How the models did on Dec 24, 2026, each together with Raven's own look at numbers and names, on the 236 sentences whose proof was among what Raven had read. The limit of each was set on one half of the questions and tried on the other, so that no model is judged on what it was tuned for.
 
