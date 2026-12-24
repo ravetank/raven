@@ -105,8 +105,13 @@ def check(answer: str, read: list[Excerpt], question: str = "") -> Check:
         done.checked += 1
         why = known.lacks(sentence)
         near = closest(sentence, passages, question)
-        if not why and model and model.support(near, sentence) < settings.CHECKER_LIMIT:
-            why = "nothing that was read clearly says this"
+        if not why and model:
+            try:
+                if model.support(near, sentence) < settings.CHECKER_LIMIT:
+                    why = "nothing that was read clearly says this"
+            except Exception as error:  # such as a graphics card that another program has filled
+                log.warning("The rest of this answer is only checked for numbers and names", exc_info=error)
+                done.problem, model = f"The model that checks answers failed: {str(error)[:200]}", None
         if why:
             found = places.best_quote(sentence, near[:TOGETHER], question=question)
             number = next(n for n, excerpt in enumerate(read, 1) if found.passage in excerpt.passages)
@@ -201,18 +206,20 @@ class Checker:
     """A model that reads a text and a sentence, and says how likely the one supports the other."""
 
     def __init__(self, name: str = "", device: str = "") -> None:
-        import torch
-        from transformers import AutoConfig, AutoModelForSequenceClassification, AutoModelForTokenClassification, AutoTokenizer
-
         name = name or settings.CHECKER_MODEL
         log.info("Loading the checker %s", name)
-        self.device = device or cards.pick(settings.CHECKER_DEVICE, "The checker", "CHECKER_DEVICE")
         try:
+            import torch
+            from transformers import AutoConfig, AutoModelForSequenceClassification, AutoModelForTokenClassification, AutoTokenizer
+
+            self.device = device or cards.pick(settings.CHECKER_DEVICE, "The checker", "CHECKER_DEVICE")
             config = AutoConfig.from_pretrained(name)
             self.marks_words = any("TokenClassification" in kind for kind in config.architectures or [])
             kind = AutoModelForTokenClassification if self.marks_words else AutoModelForSequenceClassification
             self.model = kind.from_pretrained(name, dtype=torch.float32).to(self.device).eval()
             self.tokenizer = AutoTokenizer.from_pretrained(name)
+        except RavenError:
+            raise
         except Exception as error:  # which kind depends on what went wrong with the download
             raise RavenError(
                 f"The model '{name}' that checks answers couldn't be loaded. It is downloaded the first time, "
