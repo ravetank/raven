@@ -14,7 +14,7 @@ from app import cli
 from config import explained, settings
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = [ROOT / "README.md", ROOT / "benchmark" / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+PAGES = [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "benchmark" / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 TEXT = {page: page.read_text(encoding="utf-8") for page in PAGES}
 
 
@@ -110,6 +110,8 @@ def test_the_pages_name_only_settings_that_exist():
     source = "\n".join(path.read_text("utf-8") for path in [*ROOT.glob("*.py"), *(ROOT / "app").rglob("*.py"), *(ROOT / "config").glob("*.py"), *(ROOT / "installer").glob("*")]
                        if path.suffix in (".py", ".sh", ".iss"))
     for page, text in TEXT.items():
+        if page.name == "CHANGELOG.md":  # the names before, in the first column
+            text = re.sub(r"^ +\| [^|]+\|", "", text, flags=re.M)
         for name in set(re.findall(r"`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)(?: = [^`]*)?`", text)) - allowed:
             assert hasattr(settings, name) or name in source, f"{page.name} names {name}, which isn't a setting"
             assert name not in keys or name in source, f"{page.name} names the key {name}, which nothing reads"

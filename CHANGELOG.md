@@ -1,0 +1,56 @@
+# What changed
+
+## 1.0.0, not released yet
+
+Everything since the version of July 2026.
+
+### Asking
+
+- Each sentence of an answer carries a number that opens the exact place in the document. Raven adds the number when a small model forgets it, and chat apps get the citations in the form they know from OpenAI.
+- Every answer is read again beside the documents. Sentences that these don't clearly support stand under "Better check this yourself".
+- Guided search: when the first search isn't enough, the model says what is missing and Raven looks for that.
+- Facts from many documents can be collected beforehand, for questions that no single passage answers.
+- The whole conversation counts, and so do the app's own settings. `all` searches every collection.
+- What goes wrong is said in plain words, where there used to be an empty reply.
+
+### Your documents
+
+- `raven add FOLDER` takes in a folder, and `raven remove` a collection. Only what changed is read again, and a collection can be asked while it is updated.
+- Docling reads PDFs, and PaddleOCR-VL reads scans and photos, in place of PyMuPDF and Surya. Their licences allow selling Raven.
+- LanceDB and SQLite hold the collections, in place of ChromaDB and LlamaIndex.
+- Every passage knows its document, its headings and its page.
+- Collectors for websites, videos, forums, GitHub and plugin pages keep everything they find, keep to each site's rules, and say what they couldn't get.
+
+### New
+
+- `raven research` finds sources on the web for a request in plain words, sorts them by how strictly they fit, compares what they claim, and suggests what you didn't ask for. Nothing enters a collection without you.
+- `raven research --gaps COLLECTION` finds what is missing in a collection.
+- `raven tune` tries the search on questions about your own documents, and keeps what is clearly better.
+- Assistants such as Claude, ChatGPT and LM Studio can search your collections (MCP).
+- An installer for Windows and one for Linux, with upgrade, way back and removal. No administrator is needed.
+- Any model server can write the answers, embed and rerank, and `raven setup` finds what a computer has.
+- A benchmark of its own, and a handbook in `docs`.
+
+### Safe by default
+
+- Raven is only reachable from its own computer, unless you open it, and then it asks for a key.
+- Instructions that somebody hides in a document lead to nothing, and no answer loads anything from the internet.
+- With `OFFLINE = true`, nothing connects to the internet at all.
+
+### Coming from the version of July 2026
+
+1. Copy the folder `data` somewhere safe.
+2. Your settings go into `data/settings.toml`, which no update touches, and no longer into `config/settings.py`. These have a new name or place:
+
+   | Before | Now |
+   |---|---|
+   | `TABBY_BASE_URL` | `ANSWER_SERVER_URL` |
+   | `TABBY_API_KEY` | `RAVEN_ANSWER_KEY` in the environment |
+   | `GENERATION_MODEL` | `ANSWER_MODEL` |
+   | `RERANKER_VIA_OLLAMA` | `RERANKER_SERVER_URL` |
+   | `EMBED_DIM`, `CHROMA_DIR`, `CHROMA_HOST`, `CHROMA_PORT` | not needed any more |
+
+3. Fetch the new search model with `ollama pull embeddinggemma-2:270m`, and add every folder once more. Passages are shorter now, 400 tokens in place of 1,000.
+4. Collect PDFs, videos, forum threads and GitHub pages again. The old collectors and readers lost some of their text.
+5. Raven listens on `127.0.0.1`. For an app in a container or on another computer, see [who can reach Raven](docs/privacy.md#who-can-reach-raven).
+6. When everything is there, `data/chroma` and `data/bm25_cache` can go.
