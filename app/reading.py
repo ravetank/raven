@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Protocol
 
 import httpx
 
+from app import cards
 from app.errors import RavenError
 from config import settings
 
@@ -138,13 +139,7 @@ def get_ready() -> None:
 @functools.cache
 def _device() -> str:
     """The chosen graphics card, or else the one with the most room, or else the processor."""
-    import torch
-
-    if settings.READING_DEVICE:
-        return settings.READING_DEVICE
-    cards = range(torch.cuda.device_count() if torch.cuda.is_available() else 0)
-    room = {card: torch.cuda.mem_get_info(card)[0] for card in cards}
-    return f"cuda:{max(room, key=room.get)}" if room else "cpu"
+    return cards.pick(settings.READING_DEVICE, "The page reader", "READING_DEVICE")
 
 
 @functools.cache

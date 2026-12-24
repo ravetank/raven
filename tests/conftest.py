@@ -42,7 +42,7 @@ class Raven:
         self.store = importlib.import_module("app.store")
         self.query = importlib.import_module("app.query")
         self.api = importlib.import_module("app.api")
-        self._monkeypatch.setattr(self.retriever, "_get_cross_encoder", lambda: self.reranker)
+        self._monkeypatch.setattr(sys.modules["app.reranker"], "load", lambda name: self.reranker)
 
     # ── building collections ──────────────────────────────────────────────
 

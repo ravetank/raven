@@ -41,7 +41,7 @@ class FakeCrossEncoder:
         self.seen: list[list[str]] = []
         self.questions: list[str] = []
 
-    def predict(self, pairs):
+    def predict(self, pairs, activation_fn=None):
         import numpy as np
 
         self.seen.append([passage for _, passage in pairs])

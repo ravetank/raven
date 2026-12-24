@@ -4,83 +4,20 @@ Finds passages by meaning and by keyword, blends the two lists by rank, and
 lets a reranker put the best first.
 """
 
-import logging
 import sys
-import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
     DEFAULT_COLLECTION,
     DENSE_TOP_K,
-    RERANKER_DEVICE,
-    RERANKER_MAX_LENGTH,
     RERANKER_MODEL,
     RERANK_TOP_N,
     SPARSE_TOP_K,
 )
 from app.embedder import get_embedder
-from app.errors import RavenError
+from app.reranker import get_reranker
 from app.store import Collection, Passage
-
-log = logging.getLogger("raven")
-
-
-# ── Reranker ───────────────────────────────────────────────────────────────────
-
-# CrossEncoder reranker — loaded once at module level on first use
-_cross_encoder = None
-# The reranker's tokenizer can't be used by two requests at once.
-_cross_encoder_lock = threading.Lock()
-
-
-def _pick_device(wanted: str) -> str:
-    """Return the wanted device if this PC has it, and the processor if not."""
-    import torch
-
-    if wanted.startswith("cuda"):
-        number = int(wanted.split(":")[1]) if ":" in wanted else 0
-        found = torch.cuda.device_count() if torch.cuda.is_available() else 0
-        if number >= found:
-            log.warning(
-                "The reranker is set to %s, but Raven sees %d graphics card(s). It runs on the processor, "
-                "which is slower. Set RERANKER_DEVICE in config/settings.py.", wanted, found,
-            )
-            return "cpu"
-    return wanted
-
-
-def _get_cross_encoder():
-    """Lazy-load the CrossEncoder so import is fast."""
-    global _cross_encoder
-    if _cross_encoder is None:
-        from sentence_transformers import CrossEncoder
-        log.info("Loading the reranker %s", RERANKER_MODEL)
-        try:
-            _cross_encoder = CrossEncoder(
-                RERANKER_MODEL, max_length=RERANKER_MAX_LENGTH, device=_pick_device(RERANKER_DEVICE),
-            )
-        except Exception as error:  # which kind depends on what went wrong with the download
-            raise RavenError(
-                f"The reranker model '{RERANKER_MODEL}' couldn't be loaded. It is downloaded the first time, "
-                f"which needs an internet connection. The error was: {str(error)[:200]}",
-                status=503, code="reranker_unavailable",
-            ) from error
-    return _cross_encoder
-
-
-def _rerank_cross_encoder(query: str, passages: list[str]) -> list[float]:
-    """
-    Score each passage against the query using a sentence-transformers
-    CrossEncoder. Returns a list of float scores normalised to [0, 1].
-    """
-    import numpy as np
-    pairs = [[query, p] for p in passages]
-    with _cross_encoder_lock:
-        raw_scores = _get_cross_encoder().predict(pairs)
-    normed = (1.0 / (1.0 + np.exp(-raw_scores))).tolist()
-    return normed
-
 
 
 # ── Reciprocal Rank Fusion ─────────────────────────────────────────────────────
@@ -146,14 +83,12 @@ class HybridRetriever:
             return []
 
         # ── 3. Rerank ─────────────────────────────────────────────────────────
-        if rerank:
+        if rerank and RERANKER_MODEL:
             texts = [found[passage_id].about_and_text for passage_id, _ in fused]
-            scores = _rerank_cross_encoder(query, texts)
-            if earlier:
-                # Score with and without the earlier questions and keep the
-                # better one. A follow-up needs them, and a change of subject
-                # must not be judged by them.
-                scores = [max(pair) for pair in zip(scores, _rerank_cross_encoder(full_query, texts), strict=True)]
+            # Score with and without the earlier questions and keep the better
+            # one. A follow-up needs them, and a change of subject must not be
+            # judged by them.
+            scores = [max(each) for each in zip(*get_reranker().score(questions, texts), strict=True)]
             fused = sorted(zip([i for i, _ in fused], scores, strict=True), key=lambda pair: pair[1], reverse=True)
 
         for passage_id, score in fused[:top_n_rerank]:

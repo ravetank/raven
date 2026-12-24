@@ -212,15 +212,21 @@ def test_closing_the_chat_stops_the_model(filled):
 
 @pytest.mark.parametrize("cards, wanted, used", [
     (2, "cuda:1", "cuda:1"),
-    (1, "cuda:1", "cpu"),
-    (1, "cuda", "cuda"),
+    (1, "cuda:1", "cuda:0"),
+    (1, "cuda", "cuda:0"),
+    (3, "cuda:7", "cuda:2"),
+    (3, "", "cuda:2"),
     (0, "cuda:0", "cpu"),
     (0, "cpu", "cpu"),
+    (2, "cpu", "cpu"),
 ])
-def test_a_missing_graphics_card_moves_the_reranker_to_the_processor(raven, monkeypatch, cards, wanted, used):
-    cuda = SimpleNamespace(is_available=lambda: cards > 0, device_count=lambda: cards)
+def test_a_missing_graphics_card_moves_the_reranker_to_the_next_best(raven, monkeypatch, cards, wanted, used):
+    """The card with the most free memory, and the processor when there is no card."""
+    cuda = SimpleNamespace(
+        is_available=lambda: cards > 0, device_count=lambda: cards, mem_get_info=lambda card: (card * 1000 + 1, 9999),
+    )
     monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(cuda=cuda))
-    assert raven.retriever._pick_device(wanted) == used
+    assert sys.modules["app.reranker"].cards.pick(wanted, "The reranker", "RERANKER_DEVICE") == used
 
 
 def test_nothing_is_lost_from_a_long_stream(filled):

@@ -1,0 +1,69 @@
+"""The reranker on a server, and no reranker at all."""
+
+import pytest
+
+from tests.fakes import _Server, words
+
+
+class FakeRerankServer(_Server):
+    """Scores a passage by the question's words in it, best first, as these servers do."""
+    status, reply, bare_numbers = 200, None, False
+
+    def handle(self, request, body) -> None:
+        asked = set(words(body["query"]))
+        results = [
+            {"index": n, "relevance_score": len(asked & set(words(text))) / len(asked) * (9 if self.bare_numbers else 1)}
+            for n, text in enumerate(body["documents"])
+        ]
+        results.sort(key=lambda item: -item["relevance_score"])
+        self.send_json(request, self.reply or {"results": results}, self.status)
+
+
+FILES = {"a.md": "# Fuse\n\nThe fuse of the amplifier is 6.3 A", "b.md": "# Lamp\n\nThe lamp of the amplifier is red"}
+
+
+@pytest.fixture
+def server(raven, monkeypatch):
+    server = FakeRerankServer()
+    raven.add("notes", FILES)
+    monkeypatch.setattr(raven.settings, "RERANKER_SERVER_URL", server.url + "/v1")
+    monkeypatch.setattr(raven.settings, "RERANKER_API_KEY", "secret")
+    raven.load()
+    yield server
+    server.stop()
+
+
+@pytest.mark.parametrize("bare_numbers", [False, True])
+def test_a_reranker_on_a_server_sorts_the_passages(raven, server, bare_numbers):
+    server.bare_numbers = bare_numbers
+    found = raven.retriever.HybridRetriever("notes").retrieve("which fuse", earlier="the amplifier lamp")
+    assert "6.3 A" in found[0].text or "red" in found[0].text
+    assert all(0 <= passage.score <= 1 for passage in found)
+    assert found[0].score >= found[1].score
+    assert [request["body"]["query"] for request in server.requests] == ["which fuse", "the amplifier lamp\nwhich fuse"]
+    assert server.requests[0]["path"] == "/v1/rerank"
+    assert server.requests[0]["headers"]["Authorization"] == "Bearer secret"
+    assert raven.reranker.seen == []
+
+
+@pytest.mark.parametrize("status, reply", [
+    (500, {"error": "no model"}), (200, {"hello": 1}), (200, {"results": [{"index": 0, "relevance_score": 1}]}),
+])
+def test_what_goes_wrong_there_is_explained(raven, server, status, reply):
+    server.status, server.reply = status, reply
+    answer = raven.ask("which fuse", model="notes")
+    assert answer.status_code == 502 and "reranker" in answer.json()["error"]["message"].lower()
+
+
+def test_a_server_that_is_off_is_named(raven, server):
+    server.stop()
+    answer = raven.ask("which fuse", model="notes")
+    assert answer.status_code == 503 and "RERANKER_SERVER_URL" in answer.json()["error"]["message"]
+
+
+def test_raven_works_without_a_reranker(raven, monkeypatch):
+    raven.add("notes", FILES)
+    monkeypatch.setattr(raven.settings, "RERANKER_MODEL", "")
+    raven.load()
+    assert "6.3 A" in raven.retriever.HybridRetriever("notes").retrieve("which fuse")[0].text
+    assert raven.reranker.seen == []

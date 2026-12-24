@@ -19,11 +19,14 @@ EMBED_API_KEY         = os.environ.get("RAVEN_EMBED_KEY", "")
 EMBED_QUESTION_FORMAT = ""
 EMBED_TEXT_FORMAT     = ""
 
-# ── Reranker ───────────────────────────────────────────────────────────────────
-RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-RERANKER_VIA_OLLAMA = False
-RERANKER_MAX_LENGTH = 512
-RERANKER_DEVICE     = "cuda:1"
+# ── Reranker: reads the question with each passage found, and sorts them ───────
+RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"   # empty leaves it out
+RERANKER_MAX_LENGTH = 512       # tokens of the question and the passage together
+RERANKER_DEVICE     = "cuda:1"  # empty means the graphics card with the most room, "cpu" the processor
+# A server with a rerank address, such as "http://localhost:8080/v1" for llama.cpp.
+# Empty means that Raven runs the reranker itself.
+RERANKER_SERVER_URL = ""
+RERANKER_API_KEY    = os.environ.get("RAVEN_RERANKER_KEY", "")
 
 # ── TabbyAPI (generation) ──────────────────────────────────────────────────────
 TABBY_BASE_URL = "http://172.23.64.1:5000/v1"

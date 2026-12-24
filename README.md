@@ -596,6 +596,7 @@ EMBED_TEXT_FORMAT     = ""
 RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 RERANKER_DEVICE     = "cuda:1"
 RERANKER_MAX_LENGTH = 512
+RERANKER_SERVER_URL = ""  # a server with a rerank address instead, such as "http://localhost:8080/v1"
 
 # Retrieval
 DENSE_TOP_K         = 20   # candidates found by meaning
