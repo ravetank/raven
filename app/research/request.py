@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 
 from app.guard import one_line
+from app.places import _telling
 from app.research import model
 from app.research.model import WORDS, form, listing, shape
 from app.research.search import Found, Purse, search, service
@@ -31,6 +32,9 @@ KINDS = {
 }
 MOST_LIMITS = 8
 MOST_KINDS = 5   # a small model names them all, and then no search is for the best ones
+# Words of a request that say nothing about its subject
+ASKING = _telling("everything anything something information sources good best want need know find about like look looking please collect all "
+                  "someone people have there what when where which how could should would only my your mine tell show give long")
 LOOKED_UP = 12  # results that the model gets to see
 
 FIRST = """Someone wants to collect good sources about something. Work out what they want.
@@ -38,7 +42,7 @@ FIRST = """Someone wants to collect good sources about something. Work out what 
 Reply with JSON only:
 - about: the thing or subject itself, by its full name as they give it, with every part that tells it from its \
 neighbours, such as the maker, the model, the edition or the size. Don't correct or complete the name.
-- wants: what they want to know about it, in a few words. Empty if they want everything.
+- wants: what they want to know about it or do with it, in their own words. Empty if they want everything.
 - limits: what else a source has to fit, only if they say so: a version, a year, a part it is used with, a place, a level \
 of difficulty. Each with a short name and its value, and must: true if they insist on it. Leave out what is part of the \
 name already, and what is only a wish for a kind of source.
@@ -66,18 +70,20 @@ newer than what you know, so where they differ from what you remember, they are 
 {results}
 
 Reply with JSON only:
-- unclear: true only if the request fits two or more different things that need different sources, such as two products or \
-generations with nearly the same name, or if nothing goes by exactly this name while several things nearly do. False if \
-one thing is clearly meant, if the results agree, or if the differences don't matter for the sources. Whoever names a \
-maker and a model that exists has been clear.
-- question: if unclear, one short question that settles it, in the language of the request. Otherwise empty.
-- choices: if unclear, the things it could be, two to five, each by its full name and with what tells it from the others, \
-such as the year. Otherwise empty.
+- things: everything that goes by the name they gave, going by the results and by what you know: every product, \
+generation, edition, place, event or meaning. Each by its full name and with what tells it from the others, such as the \
+year. Only one entry if the name stands for one thing. At most six.
+- meant: the number of the thing that the words of the request single out, counted from 1. Only what they wrote counts, \
+such as a number, a year, a mark, a use or a field that fits one of them and none of the others. 0 if it could be more than one.
+- same_sources: true if a good source about one of the things would serve just as well for the others, because they differ \
+in colour, size, price or date only, or because the subject is one and its parts belong together.
+- question: one short question that asks which of the things they mean, in the language of the request. Empty if that is clear.
 - about: the full, correct name of the thing, as its maker or the sources write it. The name as given if you aren't sure.
 - other_names: other names and spellings that sources use for exactly this thing, at most four. Empty if you know none."""
 
 SECOND_FORM = form(
-    "which_one", unclear={"type": "boolean"}, question=WORDS, choices=listing(WORDS), about=WORDS, other_names=listing(WORDS),
+    "which_one", things=listing(WORDS), meant={"type": "integer"}, same_sources={"type": "boolean"}, question=WORDS, about=WORDS,
+    other_names=listing(WORDS),
 )
 
 
@@ -130,9 +136,10 @@ def understand(
     ), SECOND_FORM, purse)
     subject.about = model.text(said.get("about")) or subject.about
     subject.other_names = [name for name in model.texts(said.get("other_names"), 4) if name != subject.about]
-    choices, question = model.texts(said.get("choices"), 5), model.text(said.get("question"), 300)
-    if said.get("unclear") is True and len(choices) > 1 and question and not asked:
-        subject.question, subject.choices = question, choices
+    things, question = model.texts(said.get("things"), 6), model.text(said.get("question"), 300)
+    # The model lists the things and weighs them, and this decides. Small models say "clear" to everything when asked outright
+    if len(things) > 1 and said.get("meant") == 0 and said.get("same_sources") is False and question and not asked:
+        subject.question, subject.choices = question, things
     return subject, found
 
 
@@ -140,15 +147,21 @@ def _first(request: str, server, purse: Purse) -> Subject:
     said = model.ask(server, FIRST.format(
         kinds="; ".join(f"{name} ({what})" for name, what in KINDS.items()), today=date.today(), request=request,
     ), FIRST_FORM, purse)
+    sites, without = model.texts(said.get("sites"), 10), model.texts(said.get("without"), 10)
     limits = [
         {"name": model.text(each.get("name"), 60), "value": model.text(each.get("value"), 120), "must": each.get("must") is True}
         for each in said.get("limits") or [] if isinstance(each, dict)
     ]
+    about, wants = model.text(said.get("about")) or request[:200], model.text(said.get("wants"))
+    taken = _telling(" ".join([about, wants, *(f"{each['name']} {each['value']}" for each in limits), *sites, *without, " ".join(KINDS.values()), *KINDS]))
+    beginnings = {word[:5] for word in taken | ASKING}  # replace and replacing are one
+    if any(word[:5] not in beginnings for word in _telling(request)):
+        wants = request  # something was left out, and it may be what matters
     return Subject(
-        request, model.text(said.get("about")) or request[:200], model.text(said.get("wants")),
+        request, about, wants,
         [each for each in limits if each["name"] and each["value"]][:MOST_LIMITS],
         [kind for kind in model.texts(said.get("kinds"), len(KINDS)) if kind in KINDS][:MOST_KINDS] or ["maker", "manual", "guide", "forum"],
-        model.texts(said.get("sites"), 10), model.texts(said.get("without"), 10), model.text(said.get("language"), 2).lower(),
+        sites, without, model.text(said.get("language"), 2).lower(),
     )
 
 
