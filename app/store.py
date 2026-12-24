@@ -18,18 +18,21 @@ import functools
 import hashlib
 import itertools
 import json
+import os
 import sqlite3
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-import lancedb
-import numpy as np
-import pyarrow as pa
-from lancedb.index import FTS, IvfRq
+os.environ.setdefault("LANCEDB_LOG", "error")  # it reports on its own inner workings otherwise
 
-from app.errors import RavenError
-from config.settings import DATA_DIR
+import lancedb  # noqa: E402
+import numpy as np  # noqa: E402
+import pyarrow as pa  # noqa: E402
+from lancedb.index import FTS, IvfRq  # noqa: E402
+
+from app.errors import RavenError  # noqa: E402
+from config.settings import DATA_DIR  # noqa: E402
 
 EVERYTHING = "all"  # the name that searches every collection
 WRITE_AT_ONCE = 1000  # passages per batch

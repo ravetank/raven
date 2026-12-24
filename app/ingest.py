@@ -250,7 +250,10 @@ def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
         print(f"  {new} new, {len(files) - len(unchanged) - new} changed, {len(unchanged)} unchanged, {len(gone)} removed")
 
     store.add_to_collection(collection_name, source)
-    store.tidy()
+    try:
+        store.tidy()
+    except Exception as error:  # everything is stored, and searching works without it
+        print(f"  ! Tidying up didn't work, so the next ingest does it: {error}")
     count = store.sizes()[collection_name]
     print(f"  ✓ Collection '{collection_name}' now contains {count} passages")
     return count

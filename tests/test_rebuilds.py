@@ -147,6 +147,16 @@ def test_stopping_between_the_last_steps_loses_nothing(raven, monkeypatch, step,
     assert raven.store.sizes() == {"notes": 2}
 
 
+def test_trouble_with_tidying_up_does_not_spoil_an_ingest(raven, monkeypatch, capsys):
+    def busy():
+        raise PermissionError("the file is in use")
+
+    monkeypatch.setattr(raven.store, "tidy", busy)
+    assert raven.add("notes", {"a.md": "# A\n\nalpha"}) == 1
+    assert "file is in use" in capsys.readouterr().out
+    assert raven.texts("notes") == ["# A\n\nalpha"]
+
+
 def test_stopping_the_very_first_ingest_before_it_is_listed(raven, monkeypatch):
     """The passages are there, and the library doesn't know it yet."""
     with monkeypatch.context() as patch:
