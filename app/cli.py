@@ -10,6 +10,7 @@ import os
 import signal
 import subprocess
 import sys
+import textwrap
 import tomllib
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -160,6 +161,11 @@ def change(given: argparse.Namespace) -> int:
         if name not in own.names(known):
             own.fitting(name, None, known)  # says that there is none, and what comes close
         print(f"{name} = {'(hidden)' if name.endswith('_KEY') and known[name] else own.written(known[name]) if known[name] is not None else 'nothing'}")
+        from config import explained
+
+        one = next(each for each in explained.read() if each.name == name)
+        usual = own.written(one.usual) if one.usual is not None else "nothing"
+        print(textwrap.fill(one.text, 100) + (f"\nUsually {usual}" if len(usual) < 100 and known[name] != one.usual else ""))
         return 0
     value = None if given.default else _as_value(given.value, known.get(name))
     own.save(settings.OWN_FILE, {name: value}, known)
