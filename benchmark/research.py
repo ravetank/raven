@@ -210,18 +210,22 @@ def try_gaps(save: Path | None = None) -> bool:
 
     results, purse = [], Purse(float("inf"))
     for collection in read("gaps"):
-        gaps = explore.gaps_in(collection["name"], documents(collection), [], purse).gaps
+        overview = explore.gaps_in(collection["name"], documents(collection), [], purse)
+        gaps = overview.gaps + overview.clues
         missed = [hole for hole in collection["holes"] if not any(re.search(hole, gap.topic, re.I) for gap in gaps)]
         results.append({"collection": collection["name"], "holes": len(collection["holes"]), "missed": missed,
+                        "first": sum(any(re.search(hole, gap.topic, re.I) for gap in overview.gaps) for hole in collection["holes"]),
                         "gaps": [gap.as_dict() for gap in gaps]})
         print(f"{collection['name']}: found {len(collection['holes']) - len(missed)} of {len(collection['holes'])}"
               f"{', and not ' + ', '.join(missed) if missed else ''}")
-        print(f"    named: {', '.join(gap.topic + (' (hunch)' if gap.hunch else '') for gap in gaps)}")
+        print(f"    named: {', '.join(gap.topic + (' (hunch)' if gap.hunch else '') for gap in overview.gaps)}")
+        print(f"    clues: {', '.join(gap.topic for gap in overview.clues)}")
     holes = sum(each["holes"] for each in results)
     found = holes - sum(len(each["missed"]) for each in results)
     named = [gap for each in results for gap in each["gaps"]]
     shown = sum(bool(gap["why"] and (gap["evidence"] or gap["hunch"])) for gap in named)
     print(f"\n{len(results)} collections with {holes} holes, {found} of them found")
+    print(f"The model's own list holds {sum(each['first'] for each in results)} of them, and the clues beside it the others")
     print(f"Says why, with the words that show it or as a hunch: {shown} of {len(named)}")
     _save(save, results)
     return found >= 0.7 * holes and shown == len(named)
