@@ -1,7 +1,7 @@
 """
 app/retriever.py
-Finds passages by meaning and by keyword, blends the two lists by rank, and
-lets a reranker put the best first.
+Finds passages by meaning and by keyword, has a reranker read the best of both,
+and puts them in order.
 """
 
 import sys
@@ -15,24 +15,10 @@ from config.settings import (
     RERANK_TOP_N,
     SPARSE_TOP_K,
 )
-from app import facts
+from app import facts, ordering
 from app.embedder import get_embedder
 from app.reranker import get_reranker
 from app.store import Collection, Passage
-
-
-# ── Reciprocal Rank Fusion ─────────────────────────────────────────────────────
-
-def _reciprocal_rank_fusion(*rankings: list[str], k: int = 60) -> list[tuple[str, float]]:
-    """
-    Merge any number of ranked lists via RRF. Returns list of (id, score)
-    sorted descending by fused score.
-    """
-    scores: dict[str, float] = {}
-    for ranking in rankings:
-        for rank, doc_id in enumerate(ranking):
-            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank + 1)
-    return sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
 
 # ── Main Retriever ─────────────────────────────────────────────────────────────
@@ -72,29 +58,28 @@ class HybridRetriever:
 
         # ── 1. Search by meaning and by keyword ───────────────────────────────
         found: dict[str, Passage] = {}
-        rankings: list[list[str]] = []
+        searches: list[tuple[ordering.Finds, ordering.Finds]] = []
         for question, vector in zip(questions, self.embedder.questions(questions), strict=True):
-            for passages in (collection.by_meaning(vector, top_k_dense), collection.by_words(question, top_k_sparse)):
-                found.update({passage.id: passage for passage in passages})
-                rankings.append([passage.id for passage in passages])
+            both = collection.by_meaning(vector, top_k_dense), collection.by_words(question, top_k_sparse)
+            found |= {passage.id: passage for passages in both for passage in passages}
+            searches.append(tuple([(passage.id, passage.score) for passage in passages] for passages in both))
 
-        # ── 2. Blend the lists, and keep more than are needed for the reranker ─
-        fused = _reciprocal_rank_fusion(*rankings)[:max(top_k_dense, top_k_sparse)]
-        if not fused:
-            return []
-
-        # ── 3. Rerank ─────────────────────────────────────────────────────────
-        if rerank and RERANKER_MODEL:
-            texts = [found[passage_id].about_and_text for passage_id, _ in fused]
+        # ── 2. Have the reranker read the best of them ────────────────────────
+        listed = ordering.shortlist([finds for each in searches for finds in each], max(top_k_dense, top_k_sparse))
+        reranked = None
+        if rerank and RERANKER_MODEL and listed:
             # Score with and without the earlier questions and keep the better
             # one. A follow-up needs them, and a change of subject must not be
             # judged by them.
-            scores = [max(each) for each in zip(*get_reranker().score(questions, texts), strict=True)]
-            fused = sorted(zip([i for i, _ in fused], scores, strict=True), key=lambda pair: pair[1], reverse=True)
+            scores = get_reranker().score(questions, [found[key].about_and_text for key in listed])
+            reranked = {key: max(each) for key, each in zip(listed, zip(*scores, strict=True), strict=True)}
 
-        for passage_id, score in fused[:top_n_rerank]:
-            found[passage_id].score = score
-        return [found[passage_id] for passage_id, _ in fused[:top_n_rerank]]
+        # ── 3. Put them in order ──────────────────────────────────────────────
+        fits = ordering.fits(listed, searches, reranked, ordering.weights_for(self.collection_name))
+        best = sorted(listed, key=fits.__getitem__, reverse=True)[:top_n_rerank]
+        for key in best:
+            found[key].score = fits[key]
+        return [found[key] for key in best]
 
     def connect(self, query: str, earlier: str, known: set[str], room: int) -> list[facts.Sheet]:
         """Facts from other documents that help with a question, for where they have been collected."""

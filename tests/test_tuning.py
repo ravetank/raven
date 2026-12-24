@@ -30,7 +30,7 @@ def test_questions_come_with_the_passages_that_answer_them(pumps):
     asked = pumps.tuning.questions_about(pumps.here, 8)
     assert len(asked) == 8 and len({each.passage for each in asked}) == 8
     case = pumps.tuning.case_for(asked[0], pumps.here)
-    assert case.right and len(case.rerank) == len({*case.meaning, *case.words}) == 12
+    assert case.right and len(case.rerank) == len({number for number, _ in [*case.meaning, *case.words]}) == 12
 
 
 @pytest.mark.parametrize("words, question", [

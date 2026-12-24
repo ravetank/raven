@@ -14,12 +14,14 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
+from app import ordering
 from app.embedder import get_embedder
 from app.guard import one_line, quoted
 from app.model_server import complete, objects_in
 from app.facts import _squash as squash
 from app.reranker import get_reranker
 from app.store import Collection, Passage
+from config.settings import RERANKER_MODEL
 
 log = logging.getLogger("raven")
 
@@ -120,11 +122,11 @@ def _checked(said: dict, passage: Passage) -> Asked | None:
 
 @dataclass
 class Case:
-    """What came up for a question, before it is put in order. Passages are numbers here."""
-    meaning: list[int]     # as the search by meaning has them, best first
-    words: list[int]       # and the search by words
-    rerank: list[float]    # what the reranker thinks of each
-    right: list[int]       # the ones that hold the answer
+    """What came up for a question, before it is put in order. Passages are named by numbers here."""
+    meaning: list[list[float]]  # number and score of what the search by meaning found, best first
+    words: list[list[float]]    # and the search by words
+    rerank: list[float]         # what the reranker thinks of each
+    right: list[int]            # the ones that hold the answer
 
 
 def case_for(asked: Asked, collection: Collection) -> Case:
@@ -134,8 +136,17 @@ def case_for(asked: Asked, collection: Collection) -> Case:
     found = {p.id: p for p in [*meaning, *words]}
     place = {key: number for number, key in enumerate(found)}
     wanted = squash(asked.words)
+    scores = get_reranker().score([asked.question], [p.about_and_text for p in found.values()])[0] if found and RERANKER_MODEL else [0.5] * len(found)
     return Case(
-        [place[p.id] for p in meaning], [place[p.id] for p in words],
-        [round(float(score), 5) for score in get_reranker().score([asked.question], [p.about_and_text for p in found.values()])[0]] if found else [],
+        [[place[p.id], round(p.score, 5)] for p in meaning], [[place[p.id], round(p.score, 4)] for p in words],
+        [round(float(score), 6) for score in scores],
         [place[p.id] for p in found.values() if p.id == asked.passage or wanted in squash(p.text)],
     )
+
+
+def in_order(case: Case, weights: ordering.Weights, depth: int) -> list[int]:
+    """The passages of a case, best first, as app/retriever.py would have them."""
+    searches = [(case.meaning[:depth], case.words[:depth])]
+    listed = ordering.shortlist(searches[0], depth)
+    fits = ordering.fits(listed, searches, {key: case.rerank[key] for key in listed}, weights)
+    return sorted(listed, key=fits.__getitem__, reverse=True)

@@ -2,6 +2,8 @@
 
 import pytest
 
+from app import ordering
+
 
 
 def search(raven, collection, question, **options):
@@ -29,10 +31,32 @@ def test_passages_carry_their_title_and_link(filled):
     assert hit.details["url"] == "https://example.test/risuai_docs/lorebook"
 
 
-def test_rank_fusion_favours_passages_found_both_ways(raven):
-    fused = raven.retriever._reciprocal_rank_fusion(["a", "b", "c"], ["c", "d"])
-    assert fused[0][0] == "c"
-    assert {name for name, _ in fused} == {"a", "b", "c", "d"}
+def test_the_shortlist_favours_passages_found_both_ways():
+    listed = ordering.shortlist([[("a", 0.9), ("b", 0.8), ("c", 0.7)], [("c", 12.0), ("d", 3.0)]], 10)
+    assert listed[0] == "c" and set(listed) == {"a", "b", "c", "d"}
+    assert ordering.shortlist([[("a", 0.9), ("b", 0.8)]], 1) == ["a"]
+
+
+def test_all_three_judges_decide_the_order():
+    searches = [([("a", 0.9), ("b", 0.5)], [("b", 10.0), ("c", 5.0)])]
+    weights = ordering.Weights(2, 1)
+    alone = ordering.fits("abc", searches, None, weights)
+    assert alone["a"] > alone["b"] > alone["c"]
+    close = ordering.fits("ab", searches, {"a": 0.5, "b": 0.55}, weights)
+    assert close["a"] > close["b"], "where the reranker hesitates, the search decides"
+    clear = ordering.fits("ab", searches, {"a": 0.05, "b": 0.95}, weights)
+    assert clear["b"] > clear["a"], "where it is sure, it wins"
+    assert all(0 < fit < 1 for fit in [*alone.values(), *close.values(), *clear.values()])
+
+
+def test_the_better_form_of_a_question_counts():
+    follow_up = [([("a", 0.9), ("b", 0.5)], []), ([("b", 0.8), ("a", 0.2)], [("b", 4.0)])]
+    assert ordering.fits("ab", follow_up, None, ordering.Weights(2, 1))["b"] > ordering.fits("ab", follow_up[:1], None, ordering.Weights(2, 1))["b"]
+
+
+@pytest.mark.parametrize("finds", [[], [("a", 0.0)], [("a", 1.0), ("b", 1.0)]])
+def test_strange_finds_have_an_order_too(finds):
+    assert all(0 < fit < 1 for fit in ordering.fits("ab", [(finds, finds)], None, ordering.Weights(2, 1)).values())
 
 
 def test_a_rebuild_of_the_same_size_serves_the_new_text(raven):
