@@ -21,6 +21,7 @@ from bs4 import BeautifulSoup
 # ── project imports ────────────────────────────────────────────────────────────
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
+from app import offline
 from app.collecting import page_anchors, page_text, page_title, save_document
 from config.settings import RAW_DIR
 
@@ -186,6 +187,7 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0) -
 # ── entry point ────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
+    offline.needs_the_internet("The website collector")
     parser = argparse.ArgumentParser(description="DeepWiki scraper for local RAG ingestion")
     parser.add_argument(
         "--url",

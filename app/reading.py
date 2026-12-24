@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Protocol
 
 import httpx
 
-from app import cards
+from app import cards, offline
 from app.errors import RavenError
 from config import settings
 
@@ -456,7 +456,7 @@ class PaddleOnServer:
             reply.raise_for_status()
             return reply.json()["choices"][0]["message"]["content"] or ""
         except (httpx.HTTPError, ValueError, KeyError, IndexError) as error:
-            raise RavenError(
+            raise offline.why(error) or RavenError(
                 f"The server that reads scans, {settings.SCAN_SERVER_URL}, didn't answer: {error}", 502,
                 "scan_server_failed",
             ) from error

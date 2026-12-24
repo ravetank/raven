@@ -15,6 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from app import offline
+
 
 def run_yt_dlp(options: list[str]) -> subprocess.CompletedProcess:
     try:
@@ -99,4 +101,5 @@ def main():
 
 
 if __name__ == "__main__":
+    offline.needs_the_internet("The YouTube collector")
     main()

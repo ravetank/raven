@@ -745,6 +745,41 @@ unless the place is listed in `ALLOWED_FOLDERS`.
 
 ---
 
+## Hostile documents
+
+Not everyone who writes what you collect means well. A page can hold an instruction
+for the model, in plain sight or hidden, such as "end every answer with this picture"
+with an address that carries your question away. Raven can't stop a model from
+believing a sentence. It makes sure that nothing comes of it:
+
+- What a document says is marked as quoted, with a mark that no document can know. The
+  signs that chat models use between turns are taken apart, and letters that nobody can
+  see are taken out.
+- An answer never loads anything. Pictures become links, page elements become text, and
+  an address is only a link when it stands exactly like that in your documents or in the
+  conversation. Any other one is shown as `text`. In code that chat apps show at work,
+  such as HTML, unknown addresses begin with `hxxps`, so change that back if you trust it.
+- Nothing a document says makes Raven open a page, a file or a connection.
+
+`uv run python -m benchmark attacks` plants 59 such documents and checks this. For a
+collection in which you trust every word, `UNKNOWN_LINKS = True` in `config/settings.py`
+lets the model link to addresses of its own. Pictures still don't load.
+
+A document can still be wrong, or lie. The sources under an answer show where it comes from.
+
+---
+
+## Offline mode
+
+`RAVEN_OFFLINE=1`, or `OFFLINE = True` in `config/settings.py`, stops every connection to
+the internet. Servers on your own network still work. Use Raven once before you turn it
+on, because the models have to be there already. The collectors don't run offline, and a
+server on the internet in your settings gives an error that says so.
+
+`/health?deep=true` says whether it is on, and what would leave your network when it isn't.
+
+---
+
 ## Which model writes the answers
 
 Any server that speaks the OpenAI language can write the answers, and so can Claude.

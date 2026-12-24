@@ -11,6 +11,7 @@ they can be set in config/settings.py.
 
 import httpx
 
+from app import offline
 from app.errors import RavenError
 from config.settings import (
     EMBED_API_KEY, EMBED_MODEL, EMBED_QUESTION_FORMAT, EMBED_SERVER_URL, EMBED_TEXT_FORMAT, OLLAMA_BASE_URL,
@@ -73,7 +74,7 @@ class Embedder:
             else:
                 vectors = data["embeddings"]
         except (httpx.HTTPError, httpx.InvalidURL) as error:
-            raise _not_answering() from error
+            raise offline.why(error) or _not_answering() from error
         except (ValueError, KeyError, TypeError) as error:
             raise RavenError(f"{_server()} gave an answer that isn't a list of vectors.", 502, "embedder_error") \
                 from error

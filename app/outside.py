@@ -12,12 +12,17 @@ from config import settings
 
 def is_outside(url: str) -> bool:
     """Whether a server is somewhere on the internet, and not on this computer or its own network."""
-    host = (urlsplit(url).hostname or "").rstrip(".").lower()
+    return is_outside_host(urlsplit(url).hostname or "")
+
+
+def is_outside_host(host: str) -> bool:
+    """The same for the name or address of a computer."""
+    host = host.rstrip(".").lower().partition("%")[0]
     try:
         return ipaddress.ip_address(host).is_global
     except ValueError:
         # A name without a dot is a computer or a container on the same network
-        return "." in host and not host.endswith((".local", ".localhost", ".internal", ".lan", ".home.arpa"))
+        return bool(host) and "." in host and not host.endswith((".local", ".localhost", ".internal", ".lan", ".home.arpa"))
 
 
 def what_leaves() -> list[str]:

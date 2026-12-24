@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from app import thinking
+from app import offline, thinking
 from app.errors import RavenError
 from config.settings import (
     ANSWER_API_KEY,
@@ -189,8 +189,8 @@ def check(server: Server = ANSWERS) -> str | None:
     try:
         with httpx.Client(timeout=CONNECT_TIMEOUT, headers=_headers(server)) as client:
             reply = client.get(f"{server.url}/models")
-    except (httpx.HTTPError, httpx.InvalidURL):
-        return not_answering(server).message
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
+        return (offline.why(error) or not_answering(server)).message
     return None if reply.is_success else refused(server, reply.status_code, reply.text).message
 
 
@@ -217,7 +217,7 @@ def complete(messages: list[dict], options: dict | None = None, server: Server =
                 if reply.is_success or not _learn(server, reply.status_code, reply.text, body):
                     break
     except (httpx.ConnectError, httpx.ConnectTimeout, httpx.InvalidURL, httpx.UnsupportedProtocol) as error:
-        raise not_answering(server) from error
+        raise offline.why(error) or not_answering(server) from error
     except httpx.TimeoutException as error:
         raise too_slow() from error
     except httpx.HTTPError as error:
@@ -332,7 +332,7 @@ def _pieces(server: Server, messages: list[dict], options: dict | None, heard: H
                         if piece := _piece(data, heard):
                             yield piece
     except (httpx.ConnectError, httpx.ConnectTimeout, httpx.InvalidURL, httpx.UnsupportedProtocol) as error:
-        raise not_answering(server) from error
+        raise offline.why(error) or not_answering(server) from error
     except httpx.TimeoutException as error:
         raise too_slow() from error
     except httpx.HTTPError as error:

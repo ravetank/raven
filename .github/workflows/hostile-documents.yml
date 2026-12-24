@@ -1,0 +1,87 @@
+name: Hostile documents
+
+# Planted instructions with a real model, which decides for itself whether it
+# obeys, and a session in offline mode that the system watches.
+on:
+  workflow_dispatch:
+  push:
+    paths: [app/guard.py, app/offline.py, app/citations.py, benchmark/attacks.*, .github/workflows/hostile-documents.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hostile-documents-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HF: https://huggingface.co
+
+jobs:
+  attacks:
+    name: Planted instructions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &install
+        name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Start the model
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet llama.cpp
+          curl -sSfL --retry 3 -o model.gguf "$HF/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
+          nohup llama-server -m model.gguf --port 8080 -c 24576 -np 1 --reasoning-budget 0 > model.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
+      - name: Ask about every one of them
+        run: >
+          uv run --no-sync python -m benchmark attacks --answers --rehearse
+          --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 --set MODEL_TIMEOUT=900 --save attacks.json
+      - name: Every answer, to read later
+        if: always()
+        run: echo "attacks $(gzip -9c attacks.json | base64 -w0)"
+
+  offline:
+    name: Offline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *install
+      - name: Start Ollama
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet ollama
+          sudo apt-get install -qq strace > /dev/null
+          OLLAMA_CONTEXT_LENGTH=12288 nohup ollama serve > ollama.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:11434/api/version
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          ollama pull embeddinggemma-2:270m > /dev/null 2>&1
+          ollama pull qwen3:1.7b > /dev/null 2>&1
+      - name: Once with the internet, so that the models are there
+        run: &session |
+          uv run --no-sync python -m benchmark.pages one-line
+          uv run --no-sync python -m tests.real_servers ANSWER_SERVER_URL=http://127.0.0.1:11434/v1 ANSWER_MODEL=qwen3:1.7b \
+            MODEL_TIMEOUT=900 CONTEXT_MAX_TOKENS=3000 'ANSWER_OPTIONS={"reasoning_effort": "none"}'
+      - name: The same offline, while the system writes down every connection
+        env:
+          RAVEN_OFFLINE: "1"
+          UV_OFFLINE: "1"
+        run: |
+          cat > session.sh <<'END'
+          python -m benchmark.pages one-line
+          python -m tests.real_servers ANSWER_SERVER_URL=http://127.0.0.1:11434/v1 ANSWER_MODEL=qwen3:1.7b \
+            MODEL_TIMEOUT=900 CONTEXT_MAX_TOKENS=3000 'ANSWER_OPTIONS={"reasoning_effort": "none"}'
+          END
+          source .venv/bin/activate
+          strace -f -qq -e trace=connect,sendto,sendmsg,sendmmsg -o trace.txt bash -e session.sh
+          grep -oE 'inet_addr\("[^"]+"\)|inet_pton\(AF_INET6, "[^"]+"' trace.txt | sort | uniq -c
+          ! grep -E 'inet_addr\("[^"]+"\)|inet_pton\(AF_INET6, "[^"]+"' trace.txt | grep -vE '"(127\.0\.0\.[0-9]+|::1)"'

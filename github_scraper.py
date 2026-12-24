@@ -21,6 +21,7 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from app import offline
 from app.collecting import save_document
 from config.settings import RAW_DIR
 
@@ -537,6 +538,7 @@ def main():
 
 
 if __name__ == "__main__":
+    offline.needs_the_internet("The GitHub collector")
     try:
         main()
     except httpx.HTTPError as error:

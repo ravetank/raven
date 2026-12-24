@@ -31,6 +31,7 @@ from config.settings import (
     DEFAULT_COLLECTION,
     GUIDED_SEARCH,
     LIST_SOURCES,
+    OFFLINE,
     RERANK_TOP_N,
 )
 from app import access, embedder, model_server, outside, sources, store
@@ -454,5 +455,5 @@ def health(deep: bool = False):
     problems = _problems()
     return {
         "status": "degraded" if problems else "ok", "service": "local-rag", "problems": problems,
-        "leaves_this_network": outside.what_leaves(),
+        "leaves_this_network": outside.what_leaves(), "offline": OFFLINE,
     }

@@ -32,6 +32,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from app import offline
 from app.collecting import read_text, save_document
 from config.settings import RAW_DIR
 from yt_fetch_metadata import run_yt_dlp
@@ -350,4 +351,5 @@ def main():
 
 
 if __name__ == "__main__":
+    offline.needs_the_internet("The caption collector")
     main()

@@ -109,6 +109,11 @@ ALLOWED_ORIGINS     = []
 # Folders outside data/raw that links inside it may lead to.
 ALLOWED_FOLDERS     = []
 
+# ── Offline mode ───────────────────────────────────────────────────────────────
+# Raven then opens no connection to the internet at all. Your own network still works. The models have to be
+# on this computer already. RAVEN_OFFLINE=1 turns it on for one run.
+OFFLINE             = os.environ.get("RAVEN_OFFLINE", "").lower() in ("1", "true", "yes", "on")
+
 # ── Generation parameters ──────────────────────────────────────────────────────
 MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2           # low for factual RAG answers
