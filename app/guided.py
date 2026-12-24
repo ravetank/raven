@@ -97,6 +97,7 @@ def search(
         new = _in_turns([[p for p in find(words) if p.id not in seen][:FROM_EACH] for words in searches])
         steps.append(Step(wish.missing, searches, len(new)))
         if not new:
+            excerpts = read(order)  # stored facts may still have been found
             break
         useful += [p for n in wish.useful if 0 < n <= len(excerpts) and not excerpts[n - 1].facts
                    for p in excerpts[n - 1].passages if p.id in {q.id for q in order}]
