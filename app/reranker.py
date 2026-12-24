@@ -85,7 +85,11 @@ def load(name: str):
 
     device = cards.pick(RERANKER_DEVICE, "The reranker", "RERANKER_DEVICE")
     try:
-        return CrossEncoder(name, max_length=RERANKER_MAX_LENGTH, device=device)
+        # Many are stored in half precision, which a processor calculates slowly
+        kind = "float32" if device == "cpu" else "auto"
+        model = CrossEncoder(name, device=device, model_kwargs={"dtype": kind})
+        model.max_seq_length = min(RERANKER_MAX_LENGTH, model.max_seq_length or RERANKER_MAX_LENGTH)
+        return model
     except Exception as error:  # which kind depends on what went wrong with the download
         raise RavenError(
             f"The reranker model '{name}' couldn't be loaded. It is downloaded the first time, "

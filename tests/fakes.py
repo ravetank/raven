@@ -106,7 +106,7 @@ class _Server:
 
 
 class FakeOllama(_Server):
-    models = ("qwen3-embedding:0.6b",)
+    models = ("embeddinggemma-2:270m",)
     fail_after: int | None = None  # texts embedded before it starts failing
     delay = 0.0
 

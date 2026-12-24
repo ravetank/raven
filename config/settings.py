@@ -8,7 +8,7 @@ RAW_DIR         = DATA_DIR / "raw"
 
 # ── Embedder: turns text into numbers that say what it means ───────────────────
 # After another EMBED_MODEL or EMBED_TEXT_FORMAT, ingest every folder again.
-EMBED_MODEL           = "qwen3-embedding:0.6b"
+EMBED_MODEL           = "embeddinggemma-2:270m"
 OLLAMA_BASE_URL       = "http://localhost:11434"
 # Any server that speaks the OpenAI language instead of Ollama, such as
 # "http://localhost:8080/v1" for llama.cpp, vLLM, LM Studio or TabbyAPI.
@@ -20,8 +20,8 @@ EMBED_QUESTION_FORMAT = ""
 EMBED_TEXT_FORMAT     = ""
 
 # ── Reranker: reads the question with each passage found, and sorts them ───────
-RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"   # empty leaves it out
-RERANKER_MAX_LENGTH = 512       # tokens of the question and the passage together
+RERANKER_MODEL      = "hindsight-ai/hs-rerank-1"   # empty leaves it out
+RERANKER_MAX_LENGTH = 1024      # tokens of the question and the passage together. A model that reads less gets less
 RERANKER_DEVICE     = "cuda:1"  # empty means the graphics card with the most room, "cpu" the processor
 # A server with a rerank address, such as "http://localhost:8080/v1" for llama.cpp.
 # Empty means that Raven runs the reranker itself.

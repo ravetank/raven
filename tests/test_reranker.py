@@ -67,3 +67,21 @@ def test_raven_works_without_a_reranker(raven, monkeypatch):
     raven.load()
     assert "6.3 A" in raven.retriever.HybridRetriever("notes").retrieve("which fuse")[0].text
     assert raven.reranker.seen == []
+
+
+def test_the_reranker_itself_loads_in_full_precision_and_within_its_length(raven, monkeypatch, tmp_path):
+    """On a processor. A real one, only very small, and stored in half precision as many are."""
+    from transformers import BertConfig, BertForSequenceClassification, BertTokenizer
+
+    from app import reranker
+
+    (tmp_path / "vocab.txt").write_text("\n".join(["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", *"abcdefgh"]), "utf-8")
+    shape = BertConfig(vocab_size=13, hidden_size=8, num_hidden_layers=1, num_attention_heads=1, intermediate_size=8,
+                       max_position_embeddings=64, num_labels=1)
+    BertForSequenceClassification(shape).half().save_pretrained(tmp_path / "model")
+    BertTokenizer(str(tmp_path / "vocab.txt"), model_max_length=64).save_pretrained(tmp_path / "model")
+    monkeypatch.setattr(reranker, "RERANKER_DEVICE", "cpu")
+    model = raven.load_reranker(str(tmp_path / "model"))
+    assert str(next(model.model.parameters()).dtype) == "torch.float32"
+    assert model.max_seq_length == 64 < reranker.RERANKER_MAX_LENGTH
+    assert len(model.predict([("a b", "c " * 900)])) == 1
