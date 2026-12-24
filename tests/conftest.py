@@ -17,28 +17,7 @@ sys.path.insert(0, str(ROOT))
 for _name in ("NO_PROXY", "no_proxy"):
     os.environ[_name] = ",".join(filter(None, [os.environ.get(_name), "127.0.0.1", "localhost"]))
 
-# Raven counts tokens with a file that tiktoken downloads on first use.
-# LlamaIndex ships the same file, so the tests need no download.
-import llama_index.core  # noqa: E402
-
-os.environ.setdefault(
-    "TIKTOKEN_CACHE_DIR",
-    str(Path(llama_index.core.__file__).parent / "_static" / "tiktoken_cache"),
-)
-
-from chromadb.api.shared_system_client import SharedSystemClient  # noqa: E402
-
 from tests.fakes import FakeCrossEncoder, FakeModelServer, FakeOllama  # noqa: E402
-
-
-def close_databases() -> None:
-    """
-    Release every file Chroma holds open in this process, as a restart would.
-    Otherwise it keeps about four open per collection until the tests end.
-    """
-    for system in list(SharedSystemClient._identifier_to_system.values()):
-        system.stop()
-    SharedSystemClient.clear_system_cache()
 
 
 class Raven:
@@ -55,12 +34,12 @@ class Raven:
 
     def load(self) -> None:
         """Load Raven afresh, as a restart of the service would."""
-        close_databases()
         for name in [n for n in sys.modules if n == "app" or n.startswith("app.")]:
             del sys.modules[name]
         self.settings = importlib.import_module("config.settings")
         self.ingest = importlib.import_module("app.ingest")
         self.retriever = importlib.import_module("app.retriever")
+        self.store = importlib.import_module("app.store")
         self.query = importlib.import_module("app.query")
         self.api = importlib.import_module("app.api")
         self._monkeypatch.setattr(self.retriever, "_get_cross_encoder", lambda: self.reranker)
@@ -87,6 +66,13 @@ class Raven:
                 {"title": f"{stem} title", "url": f"https://example.test/{collection}/{stem}"},
             )
         return self.ingest.ingest_corpus(self.raw / collection, collection, reset=reset)
+
+    def passages(self, collection: str) -> list:
+        """Everything that is stored in a collection."""
+        return self.store.Collection(collection, self.settings.EMBED_MODEL).everything()
+
+    def texts(self, collection: str) -> list[str]:
+        return sorted(passage.text for passage in self.passages(collection))
 
     # ── asking questions ──────────────────────────────────────────────────
 
@@ -138,11 +124,9 @@ def raven(tmp_path, monkeypatch):
     ollama, model = FakeOllama(), FakeModelServer()
     monkeypatch.setattr(settings, "DATA_DIR", data)
     monkeypatch.setattr(settings, "RAW_DIR", data / "raw")
-    monkeypatch.setattr(settings, "CHROMA_DIR", data / "chroma")
     monkeypatch.setattr(settings, "OLLAMA_BASE_URL", ollama.url)
     monkeypatch.setattr(settings, "TABBY_BASE_URL", model.url + "/v1")
     yield Raven(data, ollama, model, monkeypatch)
-    close_databases()
     ollama.stop()
     model.stop()
 

@@ -217,8 +217,7 @@ def test_links_to_private_files_are_skipped(raven, capsys):
     link(raven.raw / "notes" / "other.meta.json", raven.data.parent / "private.json")
     raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
 
-    from tests.test_ingest import stored
-    assert "hidden" not in str(stored(raven, "notes"))
+    assert "hidden" not in str(raven.passages("notes"))
     assert "bad.md was skipped" in capsys.readouterr().out
 
 

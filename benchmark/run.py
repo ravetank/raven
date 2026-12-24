@@ -27,7 +27,7 @@ CODE = [
 ]
 # Settings that are about one computer, or have no effect on what Raven finds and says
 NOT_SCORED = {
-    "BASE_DIR", "DATA_DIR", "RAW_DIR", "CHROMA_DIR", "CHROMA_HOST", "CHROMA_PORT", "API_HOST", "API_PORT", "API_KEY",
+    "BASE_DIR", "DATA_DIR", "RAW_DIR", "API_HOST", "API_PORT", "API_KEY",
     "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "TABBY_BASE_URL", "TABBY_API_KEY",
     "GENERATION_MODEL", "MODEL_TIMEOUT", "RERANKER_DEVICE", "LIST_SOURCES",
     "SCAN_SERVER_URL", "SCAN_API_KEY", "READING_DEVICE",
@@ -101,7 +101,6 @@ def set_up(changes: list[str]) -> dict[str, object]:
     # Runs with other settings need other passages, and the folder says which
     kind = hashlib.sha256(json.dumps(applied, sort_keys=True).encode()).hexdigest()[:8] if applied else "default"
     settings.DATA_DIR = materials.HOME / "runs" / kind
-    settings.CHROMA_DIR = settings.DATA_DIR / "chroma"
     settings.RAW_DIR = materials.READ
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
     return applied
@@ -109,31 +108,35 @@ def set_up(changes: list[str]) -> dict[str, object]:
 
 def use_small_embedder() -> None:
     """
-    Search with the small embedder that comes with Chroma, for a computer
+    Search with a small embedder that runs on the processor, for a computer
     without Ollama. It reads only the first 256 tokens of a passage.
     """
-    from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
-    from llama_index.core.embeddings import BaseEmbedding
+    import numpy as np
+    import onnxruntime
+    from huggingface_hub import hf_hub_download
+    from tokenizers import Tokenizer
 
     import app.ingest
     import app.retriever
 
-    model = ONNXMiniLM_L6_V2()
+    name = "sentence-transformers/all-MiniLM-L6-v2"
+    tokenizer = Tokenizer.from_file(hf_hub_download(name, "tokenizer.json"))
+    tokenizer.enable_truncation(256)
+    tokenizer.enable_padding()
+    model = onnxruntime.InferenceSession(hf_hub_download(name, "onnx/model.onnx"), providers=["CPUExecutionProvider"])
 
-    class Small(BaseEmbedding):
-        def _get_text_embeddings(self, texts: list[str]) -> list[list[float]]:
-            return [vector.tolist() for vector in model(texts)]
+    class Small:
+        def __init__(self) -> None:
+            self.name = name
 
-        def _get_text_embedding(self, text: str) -> list[float]:
-            return self._get_text_embeddings([text])[0]
+        def embed(self, texts: list[str]) -> list[list[float]]:
+            read = tokenizer.encode_batch(texts)
+            ids, mask = (np.array([getattr(r, part) for r in read], np.int64) for part in ("ids", "attention_mask"))
+            words = model.run(None, {"input_ids": ids, "attention_mask": mask, "token_type_ids": np.zeros_like(ids)})[0]
+            sums = (words * mask[..., None]).sum(1)
+            return (sums / np.linalg.norm(sums, axis=1, keepdims=True)).tolist()
 
-        _get_query_embedding = _get_text_embedding
-
-        async def _aget_query_embedding(self, query: str) -> list[float]:
-            return self._get_text_embedding(query)
-
-    small = Small(model_name="all-MiniLM-L6-v2")
-    app.ingest.get_embedder = app.retriever.get_embedder = lambda: small
+    app.ingest.get_embedder = app.retriever.get_embedder = Small
 
 
 def build(collections: list[str]) -> dict[str, int]:
@@ -148,14 +151,11 @@ def build(collections: list[str]) -> dict[str, int]:
     return sizes
 
 
-def ranks(question: Question, nodes: list) -> list[int | None]:
+def ranks(question: Question, passages: list) -> list[int | None]:
     """For each part of the proof, the place of the first passage that holds it."""
-    from app.ingest import FILE, SOURCE
-
     first: list[int | None] = [None] * len(question.proof)
-    for place, node in enumerate(nodes, 1):
-        meta = node.node.metadata
-        for item in proves(meta[SOURCE], meta[FILE], node.node.text, question):
+    for place, passage in enumerate(passages, 1):
+        for item in proves(passage.source, passage.file, passage.text, question):
             first[item] = first[item] or place
     return first
 
@@ -179,7 +179,6 @@ def judge(question: Question, reply: str) -> str:
 
 def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dict[str, dict], list[float]]:
     """Ask every question. Returns what each one earned, and how long every search took in ms."""
-    from app.ingest import FILE
     from app.query import QueryEngine
     from app.retriever import HybridRetriever
 
@@ -190,20 +189,20 @@ def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dic
 
     def search(retriever, question: Question) -> list[int | None]:
         began = time.perf_counter()
-        nodes = retriever.retrieve(question.ask, rerank=rerank)
+        passages = retriever.retrieve(question.ask, rerank=rerank)
         times.append((time.perf_counter() - began) * 1000)
-        return ranks(question, nodes)
+        return ranks(question, passages)
 
     def doubts(question: Question, retriever) -> list[str]:
         """
         Passages that hold every fact of a missed question but aren't listed as
         proof. If one really answers it, the question needs another quote.
         """
-        nodes = retriever.retrieve(question.ask, rerank=rerank)
+        passages = retriever.retrieve(question.ask, rerank=rerank)
         return [
-            f"{node.node.metadata[FILE]}: {' '.join(node.node.text.split())[:120]}" for node in nodes
-            if not proves(question.collection, node.node.metadata[FILE], node.node.text, question)
-            and not missing_facts(node.node.text, question)
+            f"{passage.file}: {' '.join(passage.text.split())[:120]}" for passage in passages
+            if not proves(question.collection, passage.file, passage.text, question)
+            and not missing_facts(passage.text, question)
         ]
 
     search(together, questions[0])  # so that loading the models isn't timed
@@ -225,7 +224,7 @@ def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dic
 def run(questions: list[Question], changes: list[str], rehearse: bool, rerank: bool, answers: bool) -> dict:
     """Prepare the collections, ask everything and score it."""
     applied = set_up(changes)
-    rehearsal = ["the small embedder that comes with Chroma stood in for Raven's own"] if rehearse else []
+    rehearsal = ["a small embedder stood in for Raven's own"] if rehearse else []
     if not rerank:
         rehearsal.append("the reranker was off")
     if (materials.READ / "without_models").exists():

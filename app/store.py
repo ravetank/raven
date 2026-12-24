@@ -181,9 +181,13 @@ class Collection:
     def by_words(self, words: str, limit: int) -> list[Passage]:
         return self._read(self._table.search(words, query_type="fts", fts_columns="text"), limit, "_score")
 
-    def _read(self, search, limit: int, order: str) -> list[Passage]:
+    def everything(self) -> list[Passage]:
+        """Every passage, in no particular order."""
+        return self._read(self._table.search(), None)
+
+    def _read(self, search, limit: int | None, *order: str) -> list[Passage]:
         columns = ["id", "source", "file", "version", "number", "text", "details"]
-        rows = search.where(self._here, prefilter=True).select([*columns, order]).limit(limit).to_list()
+        rows = search.where(self._here, prefilter=True).select([*columns, *order]).limit(limit).to_list()
         return [Passage(**{c: row[c] for c in columns[:-1]}, details=json.loads(row["details"])) for row in rows]
 
 

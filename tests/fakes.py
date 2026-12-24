@@ -1,6 +1,6 @@
 """Small local stand-ins for the services Raven talks to.
 
-Raven's own code, Chroma, FastAPI and LlamaIndex are the real ones in these
+Raven's own code, LanceDB, SQLite and FastAPI are the real ones in these
 tests. Only the three things that need a graphics card or a download are
 replaced: Ollama (embeddings), TabbyAPI (answers) and the reranker model.
 The first two are real HTTP servers on localhost, so a test sees exactly what

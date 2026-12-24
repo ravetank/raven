@@ -109,13 +109,33 @@ def test_a_surprise_inside_raven_is_still_reported(filled, monkeypatch):
     assert "ZeroDivisionError" in message(response)
 
 
-def test_an_empty_collection_says_how_to_fill_it(filled):
-    from app.store import open_database
+def test_a_changed_embedder_is_refused_with_the_way_out(filled, monkeypatch):
+    """Its vectors can't be compared with the ones in the index."""
+    monkeypatch.setattr(filled.settings, "EMBED_MODEL", "bge-m3")
+    filled.ollama.models = ("bge-m3",)
+    filled.load()
+    with filled.client() as client:
+        response = filled.ask("lorebook", client=client)
+        assert response.status_code == 409
+        assert "qwen3-embedding:0.6b" in message(response) and "bge-m3" in message(response)
+        assert "app.ingest" in message(response)
+        assert "read with the embedder" in str(client.get("/health", params={"deep": True}).json()["problems"])
+    for folder in ("risuai_docs", "audacity_manual"):
+        filled.ingest.ingest_corpus(filled.raw / folder, folder)
+    assert filled.ask("lorebook").status_code == 200
+    assert len(filled.store._tables()) == 1, "the vectors of the old embedder are still there"
 
-    open_database().create_collection("bare")
-    response = filled.ask("lorebook", model="bare")
-    assert response.status_code == 404
-    assert "empty" in message(response)
+
+def test_collections_from_an_older_raven_are_named(raven, caplog):
+    import sqlite3
+
+    (raven.data / "chroma").mkdir()
+    old = sqlite3.connect(raven.data / "chroma" / "chroma.sqlite3")
+    old.executescript("CREATE TABLE collections (name TEXT); INSERT INTO collections VALUES ('risuai_docs');")
+    old.close()
+    with caplog.at_level(logging.WARNING, logger="raven"), raven.client():
+        pass
+    assert "risuai_docs" in caplog.text and "again" in caplog.text
 
 
 def test_an_empty_raven_offers_no_models(raven, caplog):

@@ -35,7 +35,7 @@ def test_ingest_takes_every_folder(raven, run, capsys):
     raven.write("risuai_docs", "a.md", "# A\n\nalpha")
     raven.write("notes", "b.md", "# B\n\nbravo")
     run("app.ingest")
-    assert "Total vectors in store: 2" in capsys.readouterr().out
+    assert "Passages in these collections: 2" in capsys.readouterr().out
     raven.load()
     assert len(raven.retriever.HybridRetriever("notes").retrieve("bravo")) == 1
 
@@ -86,7 +86,6 @@ def test_the_service_starts_and_answers(filled):
         "from config import settings\n"
         f"settings.DATA_DIR = Path({str(filled.data)!r})\n"
         "settings.RAW_DIR = settings.DATA_DIR / 'raw'\n"
-        "settings.CHROMA_DIR = settings.DATA_DIR / 'chroma'\n"
         f"settings.OLLAMA_BASE_URL = {filled.ollama.url!r}\n"
         f"settings.TABBY_BASE_URL = {filled.model.url + '/v1'!r}\n"
         "settings.API_PORT = 18765\n"

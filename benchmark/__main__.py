@@ -168,7 +168,7 @@ def main(arguments: list[str] | None = None) -> int:
     p.add_argument("--only", nargs="+", metavar="COLLECTION", help="only the questions about these collections")
     p.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="try another setting for this run")
     p.add_argument("--save", metavar="FILE", help="where to save the score")
-    p.add_argument("--rehearse", action="store_true", help="use Chroma's small embedder, for a PC without Ollama")
+    p.add_argument("--rehearse", action="store_true", help="use a small embedder, for a PC without Ollama")
     p.add_argument("--no-rerank", action="store_true", help="leave out the reranker")
     p = command("compare", compare, "two saved scores side by side")
     p.add_argument("before")

@@ -4,34 +4,29 @@ import pytest
 
 
 
-def stored(raven, collection):
-    from app.store import open_database
-
-    return open_database().get_collection(collection).get(include=["documents", "metadatas"])
-
-
 def test_every_fact_is_stored(raven):
     raven.add("notes", {
         "a.md": "# One\n\nalpha fact\n\n## Two\n\nbravo fact",
         "b.txt": "charlie fact",
     })
-    text = " ".join(stored(raven, "notes")["documents"])
+    text = " ".join(raven.texts("notes"))
     assert all(word in text for word in ("alpha", "bravo", "charlie"))
 
 
 def test_a_long_section_is_split_and_nothing_is_lost(raven):
     facts = [f"Fact number {n} says that part {n} weighs {n * 7} grams." for n in range(400)]
     raven.add("notes", {"long.md": "# Long\n\n" + " ".join(facts)})
-    documents = stored(raven, "notes")["documents"]
+    documents = raven.texts("notes")
     assert len(documents) > 1
     text = " ".join(documents)
     assert all(f"Fact number {n} " in text for n in range(400))
 
 
-def test_lists_in_the_title_file_are_kept_as_text(raven):
+def test_details_in_the_title_file_are_kept_as_they_are(raven):
     raven.write("notes", "a.md", "# A\n\ntext", {"title": "T", "labels": ["bug", "ui"], "n": 3})
     raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    assert stored(raven, "notes")["metadatas"][0]["labels"] == "bug, ui"
+    details = raven.passages("notes")[0].details
+    assert details["labels"] == ["bug", "ui"] and details["n"] == 3
 
 
 def test_an_empty_folder_adds_nothing(raven):
@@ -48,7 +43,7 @@ def test_ingesting_twice_adds_nothing(raven):
 def test_a_changed_file_replaces_only_its_own_passages(raven):
     raven.add("notes", {"a.md": "# A\n\nalpha one", "b.md": "# B\n\nbravo"})
     raven.add("notes", {"a.md": "# A\n\nalpha two"})
-    text = " ".join(stored(raven, "notes")["documents"])
+    text = " ".join(raven.texts("notes"))
     assert "alpha two" in text and "bravo" in text
     assert "alpha one" not in text
 
@@ -57,7 +52,7 @@ def test_a_deleted_file_leaves_the_collection(raven):
     raven.add("notes", {"a.md": "# A\n\nalpha", "b.md": "# B\n\nbravo"})
     (raven.raw / "notes" / "a.md").unlink()
     raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    text = " ".join(stored(raven, "notes")["documents"])
+    text = " ".join(raven.texts("notes"))
     assert "bravo" in text and "alpha" not in text
 
 
@@ -66,7 +61,7 @@ def test_a_failed_rebuild_keeps_the_old_collection(raven):
     raven.ollama.stop()
     with pytest.raises(Exception, match="(?i)ollama|connect"):
         raven.add("notes", {"a.md": "# A\n\nbravo"}, reset=True)
-    assert "alpha" in " ".join(stored(raven, "notes")["documents"])
+    assert "alpha" in " ".join(raven.texts("notes"))
 
 
 def test_a_rebuild_shows_up_without_a_restart(raven):
@@ -93,4 +88,4 @@ def test_subfolders_are_read(raven):
     raven.write("notes", "top.md", "# A\n\nalpha")
     raven.write("notes", "chapter one/page.md", "# B\n\nbravo")
     raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    assert "bravo" in " ".join(stored(raven, "notes")["documents"])
+    assert "bravo" in " ".join(raven.texts("notes"))

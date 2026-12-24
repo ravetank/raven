@@ -503,12 +503,12 @@ def test_a_run_has_its_own_data_folder(monkeypatch, tmp_path):
     import sys
     for name in ("app.store", "app.ingest", "app.retriever"):
         monkeypatch.delitem(sys.modules, name, raising=False)
-    for name in ("DATA_DIR", "CHROMA_DIR", "RAW_DIR", "CHUNK_SIZE"):
+    for name in ("DATA_DIR", "RAW_DIR", "CHUNK_SIZE"):
         monkeypatch.setattr(run.settings, name, getattr(run.settings, name))
     monkeypatch.setattr(materials, "HOME", tmp_path)
     assert run.set_up(["CHUNK_SIZE=500"]) == {"CHUNK_SIZE": 500}
     assert run.settings.CHUNK_SIZE == 500
-    assert Path(run.settings.CHROMA_DIR).is_relative_to(tmp_path / "runs")
+    assert Path(run.settings.DATA_DIR).is_relative_to(tmp_path / "runs")
     monkeypatch.setitem(sys.modules, "app.store", object())
     with pytest.raises(RuntimeError, match="already loaded"):
         run.set_up([])
