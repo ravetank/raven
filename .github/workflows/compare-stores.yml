@@ -1,0 +1,43 @@
+name: Compare storage
+
+# LanceDB beside what else was considered, with the same 100,000 made-up passages.
+on:
+  push:
+    paths: [benchmark/stores.py, .github/workflows/compare-stores.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-stores-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: ${{ matrix.store }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { store: lancedb, packages: "lancedb==0.42.1 pyarrow==27.0.0" }
+          - { store: chroma, packages: "chromadb==1.5.9" }
+          - { store: sqlite, packages: "sqlite-vec" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install
+        env:
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          pipx install "uv==0.11.32"
+          uv venv --python 3.13
+          uv pip install numpy $PACKAGES
+      - name: Measure
+        env:
+          STORE: ${{ matrix.store }}
+        run: |
+          .venv/bin/python -m benchmark.stores "$STORE"
+          grep -m1 "model name" /proc/cpuinfo; nproc

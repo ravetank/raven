@@ -36,15 +36,13 @@ live codebase). Use it for research/discovery tasks, bring results back to Claud
 
 ## Current Corpus State
 
-Run this to see live vector counts:
+Run this to see how many passages each collection has:
 ```bash
 cd ~/projects/rag
 uv run python -c "
-import chromadb
-from config.settings import CHROMA_DIR
-client = chromadb.PersistentClient(path=str(CHROMA_DIR))
-for col in sorted(client.list_collections(), key=lambda c: c.count(), reverse=True):
-    print(f'{col.count():>6} vectors — {col.name}')
+from app.store import sizes
+for name, count in sorted(sizes().items(), key=lambda item: -item[1]):
+    print(f'{count:>6} passages in {name}')
 "
 ```
 
@@ -189,21 +187,6 @@ uv run python -m app.ingest --corpus obs_plugins
 ---
 
 ## Pending Code Work
-
-### HIGH PRIORITY: Multi-collection query endpoint
-Currently each ChromaDB collection is a separate "model" in Open WebUI. A query
-only searches ONE collection at a time. The multi-collection endpoint queries ALL
-collections simultaneously, fuses results via RRF, reranks globally, and returns
-one synthesized answer. This is the single biggest remaining architectural gap.
-
-Add to `app/api.py`: a `/v1/chat/completions` mode that accepts
-`"model": "all"` (or similar) and fans out to all collections.
-
-### Recursive ingest support
-`app/ingest.py` currently only reads flat directories (`glob("*.md")`).
-Needs `rglob` for subdirectories. Also needs to accept `.txt` files
-(preprocess.py outputs .txt, not .md).
-**Partial fix applied:** `.txt` support added to glob. Recursive still pending.
 
 ### Re-ingest all existing collections with new chunk settings
 CHUNK_SIZE changed from 600 → 1000, CHUNK_OVERLAP from 80 → 150.

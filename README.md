@@ -34,7 +34,7 @@ leaves the machine. No output truncation.
 You ask a question. The pipeline:
 
 1. Embeds your query with `qwen3-embedding:0.6b` via Ollama
-2. Runs hybrid retrieval — dense (ChromaDB cosine similarity) + sparse (BM25)
+2. Searches the collection you picked, or `all` of them, by meaning (cosine similarity) and by keyword (BM25), both in LanceDB
 3. Fuses results via Reciprocal Rank Fusion
 4. Re-ranks top candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` on GPU
 5. Sends the top 10 chunks, the conversation so far and your question to Mistral Small 24B via TabbyAPI
@@ -88,13 +88,13 @@ documentation from whatever corpus you're querying and cites it.
                │                            │
                ▼                            ▼
 ┌──────────────────────────┐   ┌────────────────────────────────┐
-│   LlamaIndex Query       │   │         ChromaDB               │
-│   Engine (app/query.py)  │   │   data/chroma/ (persistent)    │
+│   Query engine           │   │  LanceDB in data/passages/     │
+│   (app/query.py)         │   │  SQLite in data/library.db     │
 │                          │   │                                │
 │ HybridRetriever          │   │   Collections:                 │
 │  - qwen3-embedding:0.6b  │   │   - risuai_docs (1050)         │
 │    via Ollama :11434      │   │   - risuai_github (TBD)        │
-│  - BM25Okapi (cached)    │   │   - obs_studio (796)           │
+│  - BM25 keyword search   │   │   - obs_studio (796)           │
 │  - RRF fusion            │   │   - obs_docs (677)             │
 │  - CrossEncoder reranker │   │   - streamerbot_docs (9418)    │
 │    cuda:0 (RTX 3090)     │   │   - sammi_docs (1239)          │
@@ -335,7 +335,7 @@ is needed.
 ---
 
 ### `app/ingest.py` — Corpus Ingestion
-Chunks markdown files, embeds with qwen3-embedding:0.6b, stores in ChromaDB.
+Cuts text and Markdown files into passages, embeds them with qwen3-embedding:0.6b and stores them in LanceDB.
 
 ```bash
 # ingest a specific corpus
@@ -353,26 +353,28 @@ uv run python -m app.ingest --corpus kwaroran_RisuAI --reset
 
 **What it does:**
 1. Loads markdown files from `data/raw/<corpus>/`
-2. Splits on heading boundaries (MarkdownNodeParser)
-3. Falls back to SentenceSplitter for oversized chunks (>1000 tokens via tiktoken)
-4. Embeds the new and changed chunks via Ollama qwen3-embedding:0.6b
-5. Stores them in ChromaDB with full metadata and removes what they replace
+2. Cuts them at their headings, and a section of more than `CHUNK_SIZE` tokens between paragraphs or sentences
+3. Embeds the new and changed passages through Ollama, each with its document's title and headings
+4. Stores them and removes what they replace, all in one step at the end
+
+A folder can be in several collections and is only stored once. The name `all`
+is taken: it searches everything.
 
 **Running it again** only does the work that is needed. Unchanged files are left
 alone, a changed file replaces its own passages, and a deleted file's passages
 are removed. A new title or link, or a new passage size in the settings, counts
 as a change. An emptied folder changes nothing, in case that was a mistake.
 
-**If it stops halfway**, run the same command again and it carries on. With
-`--reset` the rebuild is made beside the old collection, which keeps answering
-until the new one is complete.
+**If it stops halfway**, nothing has changed yet and Raven keeps answering from
+what was there. Run the same command again and it carries on.
 
 A running Raven notices the changes by itself. It doesn't need a restart.
 
-> **Coming from an older Raven?** Copy the `data/` folder somewhere safe first.
-> The first ingest of each collection then embeds every file once more, because
-> the older version didn't record which version of a file it had stored. Later
-> runs only do what changed.
+> **Coming from an older Raven?** It kept its passages in ChromaDB, in `data/chroma`,
+> which this version doesn't read or change. Run `uv run python -m app.ingest` once to
+> read every folder in `data/raw` again. Folders that you put in a collection of
+> another name need their own run with `--collection`. When everything is there, you can
+> delete `data/chroma` and `data/bm25_cache`.
 
 ---
 
@@ -443,15 +445,13 @@ uv run python -m app.ingest --corpus channel_name
 
 ## Current Corpus Inventory
 
-Check live vector counts:
+See how many passages each collection has:
 ```bash
 cd ~/projects/rag
 uv run python -c "
-import chromadb
-from config.settings import CHROMA_DIR
-client = chromadb.PersistentClient(path=str(CHROMA_DIR))
-for col in sorted(client.list_collections(), key=lambda c: c.count(), reverse=True):
-    print(f'{col.count():>6} vectors — {col.name}')
+from app.store import sizes
+for name, count in sorted(sizes().items(), key=lambda item: -item[1]):
+    print(f'{count:>6} passages in {name}')
 "
 ```
 
@@ -593,8 +593,8 @@ RERANKER_DEVICE     = "cuda:1"
 RERANKER_MAX_LENGTH = 512
 
 # Retrieval
-DENSE_TOP_K         = 20   # ChromaDB candidates
-SPARSE_TOP_K        = 20   # BM25 candidates
+DENSE_TOP_K         = 20   # candidates found by meaning
+SPARSE_TOP_K        = 20   # candidates found by keyword
 RERANK_TOP_N        = 10   # final chunks after reranking
 CHUNK_SIZE          = 1000 # tokens
 CHUNK_OVERLAP       = 150  # tokens
@@ -721,7 +721,7 @@ uv run python tools/scan_packages.py       # look for known vulnerabilities in t
 
 GitHub runs all of this for every push, and the tests run on both Linux and Windows.
 
-The tests use the real Raven code, ChromaDB and FastAPI. Ollama, TabbyAPI, the
+The tests use the real Raven code, LanceDB, SQLite and FastAPI. Ollama, TabbyAPI, the
 reranker and the text reader are small stand-ins, found in `tests/fakes.py`.
 
 Tests marked `fault(...)` describe faults from the December 2026 audit that are
@@ -789,17 +789,16 @@ ip addr show eth0 | grep 'inet ' | awk '{print $2}' | cut -d/ -f1
 ```
 And update settings.py TABBY_BASE_URL if the Windows host IP also changed.
 
-### Ingest fails with metadata validation error
-ChromaDB only accepts str/int/float/None metadata values. Lists (e.g. GitHub
-issue labels) are automatically converted to comma-separated strings by the
-`_sanitize_meta()` function in `app/ingest.py`.
+### "These folders were read with the embedder ..."
+Vectors of two embedders can't be compared, so Raven doesn't search a mix. After
+changing `EMBED_MODEL`, ingest every folder again with `uv run python -m app.ingest`.
+The old vectors keep working until then if you set the old model back.
 
 ---
 
 ## Roadmap
 
-- [ ] Multi-collection query endpoint — single query searches across all
-      collections simultaneously, results fused and re-ranked globally
+- [x] Search across all collections at once, by picking `all` as the model
 - [ ] LightRAG integration for hardware/benchmark corpus — knowledge graph
       retrieval for PC tuning data where relationships matter
 - [ ] OBS plugin corpus — batch_scraper.py run on ~50 plugins

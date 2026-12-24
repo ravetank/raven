@@ -1,12 +1,12 @@
 {
- "made": "2026-12-23T23:28:36+00:00",
- "commit": "a233d5c",
- "code": "8c56724b36f1",
+ "made": "2026-12-24T01:56:58+00:00",
+ "commit": "79650b9",
+ "code": "913a347d556e",
  "documents": "793317f78293",
  "rehearsal": [
-  "the small embedder that comes with Chroma stood in for Raven's own",
+  "a small embedder stood in for Raven's own",
   "the reranker was off",
-  "pages that are only a picture were left out"
+  "PDFs were read without the models that find headings, tables and scans"
  ],
  "answers": false,
  "changed_settings": {},
@@ -22,93 +22,100 @@
   "RERANKER_MODEL": "cross-encoder/ms-marco-MiniLM-L-6-v2",
   "RERANKER_VIA_OLLAMA": false,
   "RERANK_TOP_N": 10,
+  "SCAN_DPI": 200,
+  "SCAN_MODEL": "PaddlePaddle/PaddleOCR-VL-1.6",
+  "SCAN_MODEL_REVISION": "main",
+  "SCAN_READER": "auto",
   "SPARSE_TOP_K": 20,
   "SYSTEM_PROMPT": "You are an expert technical assistant with deep knowledge of the ingested documentation corpus.\n\nAnswer questions based on the provided context excerpts. When answering:\n- Be thorough and complete. Never truncate a response mid-sentence or mid-block.\n- If producing code, modules, or structured output, output them in full.\n- Cite the source section when relevant (e.g. \"per the Architecture page...\").\n- If the context does not contain enough information to answer fully, say so explicitly and indicate what additional documentation would be needed.\n- Do not hallucinate. If you do not know, say so.",
   "TEMPERATURE": 0.2
  },
  "model": "",
  "passages": {
-  "backups": 689,
-  "everything": 2364,
-  "household": 140,
-  "music-library": 889,
-  "papers": 163,
-  "radio": 176,
-  "science-kit": 54,
-  "synths": 142,
+  "backups": 635,
+  "everything": 2079,
+  "household": 123,
+  "music-library": 715,
+  "papers": 162,
+  "radio": 162,
+  "science-kit": 47,
+  "synths": 129,
   "videos": 14,
-  "workshop": 97
+  "workshop": 92
  },
  "search_ms": {
-  "middle": 48,
-  "slowest_5_percent": 59
+  "middle": 19,
+  "slowest_5_percent": 28
  },
  "results": {
   "backups-01": {
    "mark": "592a9bc6d41b",
    "picked": [
-    null,
-    null
+    2,
+    2
    ],
    "together": [
-    null,
-    null
+    3,
+    3
    ]
   },
   "backups-02": {
    "mark": "d85087755e97",
    "picked": [
-    2
+    3
    ],
    "together": [
-    2
+    4
    ]
   },
   "backups-03": {
    "mark": "e9e5ce1bb029",
    "picked": [
-    3
+    10
    ],
    "together": [
-    2
+    9
    ]
   },
   "backups-04": {
    "mark": "b8ec0ac354f2",
    "picked": [
-    2
+    4
    ],
    "together": [
-    2
+    4
    ]
   },
   "backups-05": {
    "mark": "e24ca3452bce",
    "picked": [
-    3
+    null
    ],
    "together": [
-    3
+    null
+   ],
+   "doubts": [
+    "changes.html.md: ## Version 1.1.4 (2017-12-31)[¶](#version-1-1-4-2017-12-31 \"Link to this heading\") Compatibility notes: - When upgrading"
    ]
   },
   "backups-06": {
    "mark": "0b201f9af6b9",
    "picked": [
-    5,
-    5
+    9,
+    8
    ],
    "together": [
-    6,
-    6
+    9,
+    8
    ]
   },
   "backups-07": {
    "mark": "cf07a7b2356f",
    "picked": [
-    2
+    1
    ],
    "together": [
-    2
+    1
    ]
   },
   "backups-08": {
@@ -117,7 +124,7 @@
     1
    ],
    "together": [
-    1
+    2
    ]
   },
   "backups-09": {
@@ -150,10 +157,10 @@
   "backups-12": {
    "mark": "3e5af0939506",
    "picked": [
-    1
+    2
    ],
    "together": [
-    1
+    2
    ]
   },
   "backups-13": {
@@ -170,7 +177,7 @@
   "backups-14": {
    "mark": "5ebc02eff532",
    "picked": [
-    2
+    1
    ],
    "together": [
     1
@@ -188,21 +195,21 @@
   "backups-16": {
    "mark": "b0f0ae59fe41",
    "picked": [
-    6,
-    6
+    1,
+    1
    ],
    "together": [
-    5,
-    5
+    1,
+    1
    ]
   },
   "backups-17": {
    "mark": "cadc32d06905",
    "picked": [
-    3
+    1
    ],
    "together": [
-    8
+    1
    ]
   },
   "backups-18": {
@@ -217,19 +224,19 @@
   "backups-19": {
    "mark": "ef9a499e713b",
    "picked": [
-    5
+    7
    ],
    "together": [
-    4
+    7
    ]
   },
   "backups-20": {
    "mark": "5e5bb1616d0a",
    "picked": [
-    5
+    8
    ],
    "together": [
-    5
+    8
    ]
   },
   "backups-21": {
@@ -255,16 +262,19 @@
   "backups-28": {
    "mark": "393178fbbe6d",
    "picked": [
-    null,
-    3
+    2,
+    null
    ],
    "together": [
-    null,
-    3
+    2,
+    null
    ],
    "doubts": [
+    "quickstart.html.md: ## Automating backups[¶](#automating-backups \"Link to this heading\") The following example script is meant to be run dai",
     "usage/prune.html.md: ## Examples[¶](#examples \"Link to this heading\") Be careful, prune is a potentially dangerous command, it will remove ba",
-    "usage/notes.html.md: ### Drawbacks[¶](#drawbacks \"Link to this heading\") As data is only appended, and nothing removed, commands like `prune`"
+    "usage/notes.html.md: ### Drawbacks[¶](#drawbacks \"Link to this heading\") As data is only appended, and nothing removed, commands like `prune`",
+    "usage/compact.html.md: ## Examples[¶](#examples \"Link to this heading\") ``` # compact segments and free repo disk space $ borg compact /path/to",
+    "usage/delete.html.md: ## Examples[¶](#examples \"Link to this heading\") ``` # delete a single backup archive: $ borg delete /path/to/repo::Mond"
    ]
   },
   "backups-22": {
@@ -304,10 +314,10 @@
   "household-02": {
    "mark": "3e1fade2eaf8",
    "picked": [
-    2
+    1
    ],
    "together": [
-    2
+    1
    ]
   },
   "household-03": {
@@ -316,7 +326,7 @@
     2
    ],
    "together": [
-    2
+    6
    ]
   },
   "household-04": {
@@ -325,21 +335,18 @@
     2
    ],
    "together": [
-    3
+    2
    ]
   },
   "household-05": {
    "mark": "0213b30d8871",
    "picked": [
-    null,
-    2
+    1,
+    4
    ],
    "together": [
-    null,
-    1
-   ],
-   "doubts": [
-    "family-notes.md: ## 19 October 2025 Boiler lost pressure again: 0.9 bar on Sunday. Topped up to 1.5. If it drops again within two weeks w"
+    1,
+    null
    ]
   },
   "household-06": {
@@ -363,7 +370,7 @@
   "household-08": {
    "mark": "3a2082c3ae7e",
    "picked": [
-    5
+    2
    ],
    "together": [
     2
@@ -372,19 +379,19 @@
   "household-09": {
    "mark": "20b7d8bc0b4f",
    "picked": [
-    9
+    1
    ],
    "together": [
-    5
+    1
    ]
   },
   "household-10": {
    "mark": "cdf7b82d2d7e",
    "picked": [
-    2
+    1
    ],
    "together": [
-    3
+    1
    ]
   },
   "household-11": {
@@ -393,27 +400,27 @@
     1
    ],
    "together": [
-    3
+    1
    ]
   },
   "household-12": {
    "mark": "fee07f099706",
    "picked": [
     2,
-    6
+    null
    ],
    "together": [
     2,
-    3
+    6
    ]
   },
   "household-13": {
    "mark": "0891b84fc529",
    "picked": [
-    4
+    1
    ],
    "together": [
-    3
+    1
    ]
   },
   "household-14": {
@@ -442,7 +449,7 @@
    ],
    "together": [
     1,
-    9
+    3
    ]
   },
   "household-17": {
@@ -484,16 +491,16 @@
   "household-21": {
    "mark": "5eca72f79543",
    "picked": [
-    6,
+    8,
     7,
-    null,
-    3
+    3,
+    2
    ],
    "together": [
-    5,
-    4,
-    null,
-    6
+    9,
+    7,
+    3,
+    2
    ]
   },
   "household-22": {
@@ -511,29 +518,29 @@
    "mark": "4f96c582e530",
    "picked": [
     null,
-    8
+    3
    ],
    "together": [
     null,
-    5
+    7
    ]
   },
   "household-24": {
    "mark": "84a401b8b9ee",
    "picked": [
-    9,
-    1
+    1,
+    2
    ],
    "together": [
-    6,
+    2,
     1
    ]
   },
   "household-25": {
    "mark": "c5a0267a4e6c",
    "picked": [
-    3,
-    2
+    2,
+    1
    ],
    "together": [
     2,
@@ -582,24 +589,19 @@
   "music-02": {
    "mark": "581373ea3689",
    "picked": [
-    null
+    3
    ],
    "together": [
-    null
-   ],
-   "doubts": [
-    "plugins/ipfs.html.md: ### Adding[¶](#adding \"Link to this heading\") To add albums to ipfs, making them shareable, use the `-a` or `--add` flag",
-    "faq.html.md: ### […find all the albums I imported “as-is”?](#id3)[¶](#find-all-the-albums-i-imported-as-is \"Link to this heading\") En",
-    "reference/query.html.md: ## Specific Fields[¶](#specific-fields \"Link to this heading\") Sometimes, a broad keyword match isn’t enough. Beets supp"
+    2
    ]
   },
   "music-03": {
    "mark": "543a9ee5ed3a",
    "picked": [
-    2
+    1
    ],
    "together": [
-    2
+    1
    ]
   },
   "music-04": {
@@ -608,7 +610,7 @@
     1
    ],
    "together": [
-    5
+    1
    ]
   },
   "music-05": {
@@ -632,10 +634,10 @@
   "music-07": {
    "mark": "2bd56fcb1065",
    "picked": [
-    2
+    1
    ],
    "together": [
-    5
+    1
    ]
   },
   "music-08": {
@@ -644,13 +646,13 @@
     4
    ],
    "together": [
-    4
+    3
    ]
   },
   "music-09": {
    "mark": "99f8bca550de",
    "picked": [
-    3,
+    4,
     2
    ],
    "together": [
@@ -664,7 +666,7 @@
     1
    ],
    "together": [
-    4
+    1
    ]
   },
   "music-11": {
@@ -679,8 +681,8 @@
   "music-12": {
    "mark": "86041e345273",
    "picked": [
-    2,
-    2
+    1,
+    1
    ],
    "together": [
     1,
@@ -690,7 +692,7 @@
   "music-13": {
    "mark": "945b4163742f",
    "picked": [
-    3
+    2
    ],
    "together": [
     2
@@ -699,64 +701,67 @@
   "music-14": {
    "mark": "db69db9b6e3d",
    "picked": [
-    2
-   ],
-   "together": [
-    2
-   ]
-  },
-  "music-15": {
-   "mark": "da2eef0f7ebf",
-   "picked": [
-    1
-   ],
-   "together": [
-    1
-   ]
-  },
-  "music-16": {
-   "mark": "d4eaa0072089",
-   "picked": [
-    3
-   ],
-   "together": [
-    3
-   ]
-  },
-  "music-17": {
-   "mark": "bd1446b28d11",
-   "picked": [
-    5
-   ],
-   "together": [
-    7
-   ]
-  },
-  "music-18": {
-   "mark": "344f13034597",
-   "picked": [
-    1
-   ],
-   "together": [
-    1
-   ]
-  },
-  "music-19": {
-   "mark": "ed8eeca13475",
-   "picked": [
-    2
+    8
    ],
    "together": [
     8
    ]
   },
-  "music-20": {
-   "mark": "f44f11e1d901",
+  "music-15": {
+   "mark": "da2eef0f7ebf",
    "picked": [
     2
    ],
    "together": [
+    2
+   ]
+  },
+  "music-16": {
+   "mark": "d4eaa0072089",
+   "picked": [
     1
+   ],
+   "together": [
+    1
+   ]
+  },
+  "music-17": {
+   "mark": "bd1446b28d11",
+   "picked": [
+    null
+   ],
+   "together": [
+    null
+   ],
+   "doubts": [
+    "plugins/duplicates.html.md: ## Usage[¶](#usage \"Link to this heading\") To use the `duplicates` plugin, first enable it in your configuration (see [U"
+   ]
+  },
+  "music-18": {
+   "mark": "344f13034597",
+   "picked": [
+    2
+   ],
+   "together": [
+    2
+   ]
+  },
+  "music-19": {
+   "mark": "ed8eeca13475",
+   "picked": [
+    3
+   ],
+   "together": [
+    2
+   ]
+  },
+  "music-20": {
+   "mark": "f44f11e1d901",
+   "picked": [
+    5
+   ],
+   "together": [
+    4
    ]
   },
   "music-21": {
@@ -771,7 +776,7 @@
   "music-27": {
    "mark": "f7d336e46c15",
    "picked": [
-    4,
+    5,
     1
    ],
    "together": [
@@ -782,8 +787,8 @@
   "music-28": {
    "mark": "93aedec01110",
    "picked": [
-    3,
-    3
+    1,
+    1
    ],
    "together": [
     1,
@@ -825,22 +830,22 @@
    ]
   },
   "papers-02": {
-   "mark": "6d93e913e836",
+   "mark": "505a8b8f2deb",
    "picked": [
-    1
+    2
    ],
    "together": [
-    1
+    2
    ]
   },
   "papers-03": {
    "mark": "2111b62298bb",
    "picked": [
-    null,
+    9,
     1
    ],
    "together": [
-    7,
+    8,
     1
    ]
   },
@@ -850,16 +855,16 @@
     4
    ],
    "together": [
-    null
+    4
    ]
   },
   "papers-05": {
    "mark": "7f87909b2a18",
    "picked": [
-    1
+    3
    ],
    "together": [
-    7
+    4
    ]
   },
   "papers-06": {
@@ -868,7 +873,7 @@
     1
    ],
    "together": [
-    null
+    1
    ]
   },
   "papers-07": {
@@ -877,13 +882,13 @@
     1
    ],
    "together": [
-    6
+    1
    ]
   },
   "papers-08": {
    "mark": "673dda8ddf61",
    "picked": [
-    4
+    6
    ],
    "together": [
     null
@@ -910,14 +915,14 @@
   "papers-11": {
    "mark": "b74444eb740d",
    "picked": [
-    null,
-    4,
-    null
+    8,
+    3,
+    6
    ],
    "together": [
     null,
-    5,
-    10
+    3,
+    6
    ]
   },
   "papers-12": {
@@ -932,32 +937,28 @@
   "papers-13": {
    "mark": "a43aa0b7e9ed",
    "picked": [
-    1
+    2
    ],
    "together": [
-    2
+    3
    ]
   },
   "papers-14": {
    "mark": "42fbf121ddef",
    "picked": [
-    null
+    8
    ],
    "together": [
-    null
-   ],
-   "doubts": [
-    "traja.md: ### Recurrent Neural Networks In recent years, deep learning has transformed the field of machine learning. For example,",
-    "traja.md: It performs nonlinear optimisation with a Stochastic Gradient Descent-like algorithm. The `Trainer` class by default imp"
+    4
    ]
   },
   "papers-15": {
    "mark": "78fb20e82bff",
    "picked": [
-    2
+    1
    ],
    "together": [
-    2
+    1
    ]
   },
   "papers-16": {
@@ -969,25 +970,26 @@
     null
    ],
    "doubts": [
-    "pysindy-2.md: In order for this strategy to be successful, a reasonably accurate approximation of $\\mathbf{f}(\\mathbf{q})$ should exis"
+    "pysindy-1.md: The `PySINDy` package is aimed at researchers and practitioners alike, enabling anyone with access to measurement data t",
+    "pysindy-2.md: # New features Given spatiotemporal data $\\mathbf{Q}(\\mathbf{x}, t) \\in \\mathbb{R}^{m\\times n}$, and optional control in"
    ]
   },
   "papers-17": {
    "mark": "d5120aad3e76",
    "picked": [
-    null
+    2
    ],
    "together": [
-    null
+    2
    ]
   },
   "papers-18": {
    "mark": "9af6c00b62a0",
    "picked": [
-    3
+    4
    ],
    "together": [
-    1
+    4
    ]
   },
   "papers-19": {
@@ -996,7 +998,7 @@
     1
    ],
    "together": [
-    3
+    1
    ]
   },
   "papers-20": {
@@ -1005,7 +1007,7 @@
     1
    ],
    "together": [
-    5
+    6
    ]
   },
   "papers-25": {
@@ -1015,14 +1017,14 @@
     2
    ],
    "together": [
-    null,
+    10,
     2
    ]
   },
   "papers-26": {
    "mark": "9e219b4ec272",
    "picked": [
-    null,
+    7,
     null
    ],
    "together": [
@@ -1053,10 +1055,10 @@
   "radio-01": {
    "mark": "4c70fe16603b",
    "picked": [
-    null
+    10
    ],
    "together": [
-    9
+    7
    ]
   },
   "radio-02": {
@@ -1065,7 +1067,7 @@
     1
    ],
    "together": [
-    2
+    1
    ]
   },
   "radio-03": {
@@ -1107,20 +1109,23 @@
   "radio-07": {
    "mark": "46095ce81725",
    "picked": [
-    8
+    null
    ],
    "together": [
-    7
+    null
+   ],
+   "doubts": [
+    "jawbreaker.html.md: ## Transmit Power[](#transmit-power \"Link to this heading\") The maximum TX power for Jawbreaker varies by operating fre"
    ]
   },
   "radio-08": {
    "mark": "5c8a396a99d3",
    "picked": [
-    2,
+    9,
     null
    ],
    "together": [
-    8,
+    9,
     null
    ]
   },
@@ -1136,10 +1141,10 @@
   "radio-10": {
    "mark": "a7c622c4e3d2",
    "picked": [
-    5
+    3
    ],
    "together": [
-    7
+    3
    ]
   },
   "radio-11": {
@@ -1154,10 +1159,10 @@
   "radio-12": {
    "mark": "0db6aa9afd4f",
    "picked": [
-    7
+    9
    ],
    "together": [
-    9
+    5
    ]
   },
   "radio-13": {
@@ -1166,18 +1171,18 @@
     2
    ],
    "together": [
-    null
+    2
    ]
   },
   "radio-14": {
    "mark": "85ef49394381",
    "picked": [
-    9,
-    9
+    3,
+    3
    ],
    "together": [
-    9,
-    9
+    3,
+    3
    ]
   },
   "radio-15": {
@@ -1201,10 +1206,10 @@
   "radio-17": {
    "mark": "6fc03b8395ad",
    "picked": [
-    1
+    2
    ],
    "together": [
-    1
+    2
    ]
   },
   "radio-18": {
@@ -1228,12 +1233,12 @@
   "radio-20": {
    "mark": "c28176edd4fe",
    "picked": [
-    4,
-    7
+    10,
+    5
    ],
    "together": [
     null,
-    3
+    4
    ]
   },
   "radio-21": {
@@ -1259,63 +1264,52 @@
   "science-01": {
    "mark": "589b8a3f0968",
    "picked": [
-    null
+    10
    ],
    "together": [
-    null
-   ],
-   "doubts": [
-    "eyes17.txt: Verify that the output is the sum of inputs The output is given by Vout = R1 Rf V1 + R2 Rf V2 + ... 3.10.3 Discussion Th",
-    "eyes17.txt: A wide range of sensors to measure tem- perature, pressure, velocity, acceleration, magnetic ﬁeld etc. are available in ",
-    "eyes17.txt: # 8 volt maximum 9.21 select_range(channel, range) The input range of A1 and A2 can be set from ±0.5V to ±16V fullscale,"
+    7
    ]
   },
   "science-02": {
    "mark": "d6c960d7162f",
    "picked": [
-    null
-   ],
-   "together": [
-    null
-   ],
-   "doubts": [
-    "eyes17.txt: Exceeding these limits may result in damage to the equipment. To measure higher voltages, scale them down using resistiv",
-    "eyes17.txt: The frequency can be set from the GUI from 1Hz to 5kHz, but it can be programmed to generate 0.1Hz to 1MHz. SQ1 has a 10",
-    "eyes17.txt: This results in larger ripple and not suitable for higher current. A fullwave rectiﬁer solves this by providing output f",
-    "eyes17.txt: When SQR is selected, the output shifts to SQ2. There is also a menu to select the amplitude of WG output. The allowed v"
-   ]
-  },
-  "science-03": {
-   "mark": "002f9cf24b0c",
-   "picked": [
-    3
-   ],
-   "together": [
-    3
-   ]
-  },
-  "science-04": {
-   "mark": "81993ee909b2",
-   "picked": [
-    3
+    1
    ],
    "together": [
     1
    ]
   },
+  "science-03": {
+   "mark": "002f9cf24b0c",
+   "picked": [
+    7
+   ],
+   "together": [
+    8
+   ]
+  },
+  "science-04": {
+   "mark": "81993ee909b2",
+   "picked": [
+    1
+   ],
+   "together": [
+    2
+   ]
+  },
   "science-05": {
    "mark": "002f5fa8a70e",
    "picked": [
-    3
+    1
    ],
    "together": [
-    9
+    1
    ]
   },
   "science-06": {
    "mark": "1996e2e21e48",
    "picked": [
-    2
+    1
    ],
    "together": [
     1
@@ -1351,28 +1345,28 @@
   "science-10": {
    "mark": "5d8ef4b08c22",
    "picked": [
-    1
+    null
    ],
    "together": [
-    3
+    null
    ]
   },
   "science-11": {
    "mark": "4205366d47c0",
    "picked": [
-    5
+    6
    ],
    "together": [
-    2
+    7
    ]
   },
   "science-12": {
    "mark": "d71169a95e81",
    "picked": [
-    1
+    3
    ],
    "together": [
-    3
+    4
    ]
   },
   "science-13": {
@@ -1387,30 +1381,30 @@
   "science-14": {
    "mark": "7ed4ee46705a",
    "picked": [
-    2
+    1
    ],
    "together": [
-    2
+    1
    ]
   },
   "science-15": {
    "mark": "40cee7f96b6c",
    "picked": [
-    3
+    1
    ],
    "together": [
-    2
+    1
    ]
   },
   "science-16": {
    "mark": "57e695f7912e",
    "picked": [
-    2,
-    2
+    1,
+    1
    ],
    "together": [
-    2,
-    2
+    1,
+    1
    ]
   },
   "science-17": {
@@ -1445,16 +1439,16 @@
   "synths-02": {
    "mark": "8f183fa76794",
    "picked": [
-    4
+    5
    ],
    "together": [
-    3
+    5
    ]
   },
   "synths-03": {
    "mark": "6f060718d536",
    "picked": [
-    3
+    2
    ],
    "together": [
     2
@@ -1463,7 +1457,7 @@
   "synths-04": {
    "mark": "b8fa68f6ef73",
    "picked": [
-    3
+    1
    ],
    "together": [
     1
@@ -1484,25 +1478,25 @@
     null
    ],
    "together": [
-    null
+    6
    ]
   },
   "synths-07": {
    "mark": "b7498a3d5cac",
    "picked": [
-    4
+    1
    ],
    "together": [
-    6
+    1
    ]
   },
   "synths-08": {
    "mark": "141f39f2bf53",
    "picked": [
-    2
+    1
    ],
    "together": [
-    4
+    1
    ]
   },
   "synths-09": {
@@ -1517,10 +1511,10 @@
   "synths-10": {
    "mark": "047bc1cdc873",
    "picked": [
-    5
+    1
    ],
    "together": [
-    5
+    2
    ]
   },
   "synths-11": {
@@ -1547,7 +1541,7 @@
    "mark": "31caec86cec8",
    "picked": [
     1,
-    2
+    1
    ],
    "together": [
     1,
@@ -1568,14 +1562,14 @@
   "synths-15": {
    "mark": "d9f69af0d950",
    "picked": [
-    1,
-    4,
-    3
+    2,
+    5,
+    8
    ],
    "together": [
     2,
-    4,
-    3
+    5,
+    8
    ]
   },
   "synths-16": {
@@ -1584,16 +1578,16 @@
     1
    ],
    "together": [
-    1
+    2
    ]
   },
   "synths-17": {
    "mark": "37b1f662ed03",
    "picked": [
-    2
+    1
    ],
    "together": [
-    2
+    1
    ]
   },
   "synths-18": {
@@ -1617,7 +1611,7 @@
   "synths-20": {
    "mark": "c7f345013f4d",
    "picked": [
-    2
+    1
    ],
    "together": [
     3
@@ -1644,32 +1638,32 @@
   "synths-23": {
    "mark": "0d0c8133da98",
    "picked": [
-    6,
-    7,
-    4
+    4,
+    3,
+    1
    ],
    "together": [
     4,
-    6,
+    3,
     1
    ]
   },
   "synths-24": {
    "mark": "a41d587d7aaa",
    "picked": [
-    2,
-    3
+    7,
+    2
    ],
    "together": [
-    4,
-    5
+    null,
+    4
    ]
   },
   "synths-25": {
    "mark": "f38a872dc399",
    "picked": [
     1,
-    5
+    3
    ],
    "together": [
     1,
@@ -1679,12 +1673,12 @@
   "synths-26": {
    "mark": "bc2ae7e703da",
    "picked": [
-    7,
-    null
+    5,
+    3
    ],
    "together": [
-    4,
-    null
+    3,
+    2
    ]
   },
   "synths-27": {
@@ -1740,10 +1734,10 @@
   "videos-02": {
    "mark": "b3b3aab1bd0f",
    "picked": [
-    2
+    1
    ],
    "together": [
-    3
+    1
    ]
   },
   "videos-03": {
@@ -1752,16 +1746,16 @@
     1
    ],
    "together": [
-    4
+    1
    ]
   },
   "videos-04": {
    "mark": "6130cc101018",
    "picked": [
-    1
+    2
    ],
    "together": [
-    8
+    5
    ]
   },
   "videos-05": {
@@ -1770,7 +1764,7 @@
     1
    ],
    "together": [
-    2
+    1
    ]
   },
   "videos-06": {
@@ -1779,7 +1773,7 @@
     5
    ],
    "together": [
-    4
+    null
    ]
   },
   "videos-07": {
@@ -1808,7 +1802,7 @@
    ],
    "together": [
     1,
-    6
+    2
    ]
   },
   "videos-10": {
@@ -1823,10 +1817,10 @@
   "videos-11": {
    "mark": "d4c92420722d",
    "picked": [
-    1
+    2
    ],
    "together": [
-    5
+    4
    ]
   },
   "videos-12": {
@@ -1850,21 +1844,21 @@
   "videos-14": {
    "mark": "611ac4aff344",
    "picked": [
-    1,
-    2
+    2,
+    1
    ],
    "together": [
-    3,
-    7
+    6,
+    2
    ]
   },
   "videos-15": {
    "mark": "0d74bc359b01",
    "picked": [
-    2
+    1
    ],
    "together": [
-    2
+    1
    ]
   },
   "videos-16": {
@@ -1900,7 +1894,7 @@
     1
    ],
    "together": [
-    null
+    2
    ]
   },
   "videos-20": {
@@ -1976,7 +1970,7 @@
     2
    ],
    "together": [
-    3
+    2
    ]
   },
   "workshop-03": {
@@ -1991,21 +1985,21 @@
   "workshop-04": {
    "mark": "4f9e323e19c1",
    "picked": [
-    4
+    1
    ],
    "together": [
-    4
+    1
    ]
   },
   "workshop-05": {
    "mark": "e207f1d24399",
    "picked": [
-    6,
-    4
+    4,
+    1
    ],
    "together": [
-    6,
-    3
+    3,
+    1
    ]
   },
   "workshop-06": {
@@ -2121,22 +2115,22 @@
   "workshop-18": {
    "mark": "0e8f2ca907a6",
    "picked": [
-    5
+    1
    ],
    "together": [
-    3
+    1
    ]
   },
   "workshop-19": {
    "mark": "8ddd39b8e435",
    "picked": [
     1,
-    4,
-    2
+    2,
+    3
    ],
    "together": [
-    2,
     1,
+    2,
     3
    ]
   },
@@ -2152,44 +2146,44 @@
   "workshop-21": {
    "mark": "7982dfc0c430",
    "picked": [
-    6,
-    8
+    null,
+    null
    ],
    "together": [
-    3,
-    4
+    null,
+    10
    ]
   },
   "workshop-22": {
    "mark": "76adb9951d59",
    "picked": [
     1,
-    3
+    4
    ],
    "together": [
-    1,
-    3
+    2,
+    5
    ]
   },
   "workshop-23": {
    "mark": "ed31a1c1e0db",
    "picked": [
-    4,
-    1
+    1,
+    2
    ],
    "together": [
-    3,
-    1
+    1,
+    2
    ]
   },
   "workshop-24": {
    "mark": "2981a86932a0",
    "picked": [
-    1,
+    2,
     4
    ],
    "together": [
-    1,
+    2,
     4
    ]
   },
@@ -2226,51 +2220,51 @@
  },
  "scores": {
   "top 10, in the right collection": {
-   "score": 90.6,
-   "low": 86.1,
-   "high": 94.6,
+   "score": 93.6,
+   "low": 90.1,
+   "high": 97.0,
    "questions": 202,
    "more_is_better": true
   },
   "top 3, in the right collection": {
-   "score": 73.8,
-   "low": 67.8,
-   "high": 79.2,
+   "score": 77.2,
+   "low": 71.3,
+   "high": 83.2,
    "questions": 202,
    "more_is_better": true
   },
   "top 1, in the right collection": {
-   "score": 46.0,
-   "low": 39.1,
-   "high": 53.0,
+   "score": 56.4,
+   "low": 49.5,
+   "high": 63.4,
    "questions": 202,
    "more_is_better": true
   },
   "top 10, in everything at once": {
-   "score": 88.6,
-   "low": 84.2,
-   "high": 93.1,
+   "score": 92.1,
+   "low": 88.1,
+   "high": 95.5,
    "questions": 202,
    "more_is_better": true
   },
   "top 3, in everything at once": {
-   "score": 67.3,
-   "low": 60.9,
-   "high": 73.8,
+   "score": 74.3,
+   "low": 67.8,
+   "high": 80.2,
    "questions": 202,
    "more_is_better": true
   },
   "top 1, in everything at once": {
-   "score": 42.1,
-   "low": 35.6,
-   "high": 49.0,
+   "score": 53.0,
+   "low": 46.0,
+   "high": 59.9,
    "questions": 202,
    "more_is_better": true
   },
   "top 10, in everything at once: gear manuals": {
-   "score": 88.9,
-   "low": 81.0,
-   "high": 95.2,
+   "score": 92.1,
+   "low": 84.1,
+   "high": 98.4,
    "questions": 63,
    "more_is_better": true
   },
@@ -2282,9 +2276,9 @@
    "more_is_better": true
   },
   "top 10, in everything at once: research papers": {
-   "score": 59.1,
-   "low": 40.9,
-   "high": 77.3,
+   "score": 81.8,
+   "low": 63.6,
+   "high": 95.5,
    "questions": 22,
    "more_is_better": true
   },
@@ -2303,9 +2297,9 @@
    "more_is_better": true
   },
   "top 10, in everything at once: needs several passages": {
-   "score": 76.6,
-   "low": 63.8,
-   "high": 87.2,
+   "score": 80.9,
+   "low": 68.1,
+   "high": 91.5,
    "questions": 47,
    "more_is_better": true
   }

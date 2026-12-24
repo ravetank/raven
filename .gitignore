@@ -11,6 +11,8 @@ wheels/
 
 # Data — scraped content, vector DB, OCR output
 data/chroma/
+data/passages/
+data/*.db*
 data/raw/
 data/bm25_cache/
 data/benchmark/
@@ -48,7 +50,6 @@ Thumbs.db
 # Keep data dir structure but not contents
 !data/.gitkeep
 !data/raw/.gitkeep
-!data/chroma/.gitkeep
 
 # Misc junk
 *.deb

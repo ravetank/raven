@@ -512,3 +512,13 @@ def test_a_run_has_its_own_data_folder(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "app.store", object())
     with pytest.raises(RuntimeError, match="already loaded"):
         run.set_up([])
+
+
+def test_the_storage_comparison_runs():
+    import subprocess
+    import sys
+
+    done = subprocess.run([sys.executable, "-m", "benchmark.stores", "lancedb", "--passages", "400"],
+                          cwd=Path(__file__).parent.parent, capture_output=True, text=True, encoding="utf-8")
+    assert done.returncode == 0, done.stderr
+    assert "meaning, right ones found, %                      100.0" in done.stdout
