@@ -31,9 +31,9 @@ RERANKER_API_KEY    = os.environ.get("RAVEN_RERANKER_KEY", "")
 # ── Answer checker ─────────────────────────────────────────────────────────────
 # Reads every answer again, and names the sentences that the documents don't clearly support
 CHECK_ANSWERS       = True
-CHECKER_MODEL       = ""        # empty only looks for numbers and names that stand nowhere
+CHECKER_MODEL       = "Horizon-Labs/hallucination-guard-base"  # empty only looks for numbers and names that stand nowhere
 CHECKER_DEVICE      = ""        # empty means the graphics card with the most room, "cpu" the processor
-CHECKER_LIMIT       = 0.5       # from 0 to 1. Higher marks more sentences, and more of them wrongly
+CHECKER_LIMIT       = 0.07      # from 0 to 1. Higher marks more sentences, and more of them wrongly
 
 # ── The model that writes the answers ──────────────────────────────────────────
 # Any server that speaks the OpenAI language. For example:
