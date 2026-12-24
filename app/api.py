@@ -23,7 +23,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 from starlette.routing import Route
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -37,7 +37,7 @@ from config.settings import (
     OFFLINE,
     RERANK_TOP_N,
 )
-from app import access, assistants, embedder, model_server, outside, sources, store, unanswered
+from app import access, asking, assistants, embedder, model_server, outside, sources, store, unanswered
 from app.checker import Check
 from app.errors import RavenError
 from app.query import QueryEngine
@@ -145,6 +145,8 @@ async def _on_bad_request(request: Request, error: RequestValidationError) -> JS
         f"{'.'.join(str(part) for part in issue['loc'] if part != 'body') or 'request'}: {issue['msg']}"
         for issue in error.errors()
     )
+    if "json" not in request.headers.get("content-type", ""):
+        problems = "It has to be sent with the header Content-Type: application/json"
     known = RavenError(f"Raven can't read this request. {problems}", status=400, code="bad_request")
     return JSONResponse(known.as_dict(), status_code=400)
 
@@ -201,7 +203,7 @@ def _pick_collection(request: "ChatCompletionRequest") -> str:
 
 # ── Pydantic models ────────────────────────────────────────────────────────────
 
-class ChatMessage(BaseModel):
+class ChatMessage(asking.Request):
     role: str
     content: str | list[dict] | None = None
 
@@ -224,7 +226,7 @@ PASSED_ON = (
 )
 
 
-class ChatCompletionRequest(BaseModel):
+class ChatCompletionRequest(asking.Request):
     model_config = ConfigDict(extra="allow")
 
     model: str = ANSWER_MODEL
@@ -429,7 +431,7 @@ def list_collections():
     return {"collections": [{"name": name, "count": count} for name, count in store.sizes().items()]}
 
 
-class SearchRequest(BaseModel):
+class SearchRequest(asking.Request):
     query: str = Field(min_length=1, max_length=4000)
     collection: str = store.EVERYTHING
     limit: int = Field(8, ge=1, le=assistants.MOST)
@@ -441,7 +443,7 @@ def search(request: SearchRequest) -> assistants.Results:
     return assistants.search(request.query, request.collection, request.limit)
 
 
-class FetchRequest(BaseModel):
+class FetchRequest(asking.Request):
     id: str = Field(min_length=1, max_length=200)
     around: int = Field(3, ge=0, le=assistants.FARTHEST)
 
@@ -452,7 +454,7 @@ def fetch(request: FetchRequest) -> assistants.Document:
     return assistants.fetch(request.id, request.around)
 
 
-class IngestRequest(BaseModel):
+class IngestRequest(asking.Request):
     corpus: str = Field(min_length=1)
     reset: bool = False
 

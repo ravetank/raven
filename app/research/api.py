@@ -14,9 +14,9 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-from app import offline
+from app import asking, offline
 from app.errors import RavenError
 from app.research import explore, review, sort
 from app.research.find import Research, estimate, every, folder_of
@@ -25,7 +25,7 @@ from app.research.search import service
 router = APIRouter(prefix="/v1/research", tags=["research"])
 
 
-class Begin(BaseModel):
+class Begin(asking.Request):
     request: str
     starts: list[str] = []
     without: list[str] = []
@@ -33,25 +33,25 @@ class Begin(BaseModel):
     parent: str = ""  # the research that it grew out of, for a side topic
 
 
-class Said(BaseModel):
+class Said(asking.Request):
     answer: str
 
 
-class Stop(BaseModel):
+class Stop(asking.Request):
     stop: str
 
 
-class NewRule(BaseModel):
+class NewRule(asking.Request):
     value: str
     name: str = ""
     never: bool = False
 
 
-class Page(BaseModel):
+class Page(asking.Request):
     url: str
 
 
-class Collect(BaseModel):
+class Collect(asking.Request):
     collection: str
     urls: list[str]
 

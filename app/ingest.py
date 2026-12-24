@@ -39,6 +39,7 @@ from config.settings import (
 )
 from app import notes, ordering, places, splitting, store, unanswered
 from app.embedder import Embedder, get_embedder
+from app.asking import whole
 from app.errors import RavenError
 from app.store import Passage
 
@@ -147,7 +148,7 @@ def _read_sidecar(path: Path) -> dict:
     if not sidecar.exists():
         return {}
     try:
-        data = json.loads(sidecar.read_text(encoding="utf-8"))
+        data = whole(json.loads(sidecar.read_text(encoding="utf-8")))
     except ValueError as error:
         print(f"  ! {sidecar.name} can't be read, so {path.name} has no title or link: {error}")
         return {}

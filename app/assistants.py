@@ -24,6 +24,7 @@ from typing import Annotated, Any
 import httpx
 from pydantic import BaseModel, Field
 
+from app.asking import whole
 from app.errors import RavenError
 from app.guard import one_line
 from config import settings
@@ -89,7 +90,7 @@ def collections() -> Collections:
 def search(query: str, collection: str = EVERYTHING, limit: int = 8) -> Results:
     from app.retriever import HybridRetriever
 
-    query = " ".join(query.split())[:2000]
+    query, collection = " ".join(whole(query).split())[:2000], whole(collection)
     if not query:
         raise RavenError("Say what to search for.", 400, "empty_query")
     _known(collection)
@@ -105,7 +106,7 @@ def fetch(id: str, around: int = 3) -> Document:
     from app.splitting import join
 
     everything = store.Collection(EVERYTHING, get_embedder().name)
-    if not (found := everything.by_id([id])):
+    if not (found := everything.by_id([whole(id)])):
         raise RavenError("There is no passage with this id any more. Search again.", 404, "passage_not_found")
     around = max(0, min(around, FARTHEST))
     near = sorted(everything.around(found[:1], around + 1), key=lambda each: each.number)
