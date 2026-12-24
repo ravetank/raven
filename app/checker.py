@@ -25,8 +25,7 @@ from config import settings
 
 log = logging.getLogger("raven")
 
-ALONE = 6       # passages that a sentence is compared with one by one, those that share most with it
-TOGETHER = 3    # and the first of them as one text, for a sentence that joins two facts
+TOGETHER = 3    # passages that a sentence is compared with, those that share most with it
 LONGEST = 2048  # tokens of the text and the sentence
 MOST = 60       # sentences of one answer
 
@@ -243,15 +242,8 @@ class Checker:
         return scores
 
     def support(self, near: list[Passage], sentence: str) -> float:
-        """How well the passages support a sentence: the best that one of them does, or the first few together."""
-        texts = [passage.about_and_text for passage in near[:ALONE]]
-        joined = ["\n\n".join(texts[:TOGETHER])] if len(texts) > 1 else []
-        best = 0.0
-        for text in [*joined, *texts]:
-            best = max(best, *self.score([text], sentence))
-            if best >= settings.CHECKER_LIMIT:
-                break  # it is supported, and nothing can change that
-        return best
+        """How well what was read supports a sentence. The passages that share most with it are read as one text."""
+        return self.score(["\n\n".join(passage.about_and_text for passage in near[:TOGETHER])], sentence)[0]
 
 
 def get_checker() -> Checker:

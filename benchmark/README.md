@@ -195,6 +195,28 @@ uv run python -m benchmark gaps
 
 `gaps.toml` names ten collections with known holes. Six are collections of this benchmark with some documents taken out, and four are small ones written for it. Raven has to name at least 70% of the 31 missing topics, and say for each one what shows it, or that it is a hunch. The words that count as naming a topic are in the file.
 
+## Planted errors
+
+```
+uv run python -m benchmark.checkers            Raven's own checker, as it is set up
+uv run python -m benchmark.checkers MODEL      another model from Hugging Face, or the address of a model server
+```
+
+`planted.toml` holds 123 true sentences, each one also with an error planted in it: another number, a swapped name, a turned-round condition. Raven's checker reads all 246, beside what Raven had read for the question. It has to find at least half of the errors, and may doubt at most 5% of the true ones. The search for this uses the small embedder, so it runs on any computer.
+
+How the models did on Dec 24, 2026, each together with Raven's own look at numbers and names, on the 236 sentences whose proof was among what Raven had read. The limit of each was set on one half of the questions and tried on the other, so that no model is judged on what it was tuned for.
+
+| model | licence | errors found, of 118 | true sentences doubted, of 118 |
+|---|---|---|---|
+| none, only numbers and names | | 33 | 0 |
+| **Horizon-Labs/hallucination-guard-base** | Apache 2.0 | **76** | 4 |
+| lytang/MiniCheck-RoBERTa-Large | MIT | 73 | 10 |
+| KRLabsOrg/lettucedect-v2-mmbert-base | Apache 2.0 | 62 | 6 |
+| Horizon-Labs/hallucination-guard-small | Apache 2.0 | 60 | 5 |
+| Tamarillo/groundedness-guard-base | Apache 2.0 | 59 | 5 |
+| Tamarillo/groundedness-guard-small | Apache 2.0 | 59 | 6 |
+| cross-encoder/nli-deberta-v3-base | Apache 2.0 | 48 | 7 |
+
 ## Checking the citations
 
 ```

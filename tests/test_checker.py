@@ -104,7 +104,7 @@ class Doubter:
 
     def support(self, near, sentence):
         self.asked.append((sentence, [passage.text for passage in near]))
-        return 0.1 if self.word in sentence else 0.9
+        return 0.01 if self.word in sentence else 0.9
 
 
 def test_the_model_judges_what_the_rules_let_through(tern):
@@ -154,14 +154,12 @@ def test_both_kinds_of_model_are_read_rightly(tern, tmp_path, kind):
     assert score == pytest.approx(float(chances[5:7, 0].min() if kind == "words" else chances[1]), abs=1e-5)
 
 
-def test_support_stops_at_the_first_text_that_supports_it(tern):
+def test_a_sentence_is_compared_with_the_closest_passages_together(tern):
     checker = object.__new__(tern.checker.Checker)
     asked = []
-    checker.score = lambda texts, sentence: [asked.append(texts[0]) or (0.8 if "two" in texts[0] else 0.2)]
-    passage = lambda text: type("Passage", (), {"about_and_text": text})  # noqa: E731
-    assert checker.support([passage("one"), passage("two"), passage("three")], "x") == 0.8 and len(asked) == 1
-    asked.clear()
-    assert checker.support([passage("one"), passage("six")], "x") == 0.2 and asked == ["one\n\nsix", "one", "six"]
+    checker.score = lambda texts, sentence: asked.extend(texts) or [0.8]
+    passages = [type("Passage", (), {"about_and_text": text})() for text in ("one", "two", "three", "four")]
+    assert checker.support(passages, "x") == 0.8 and asked == ["one\n\ntwo\n\nthree"]
 
 
 # ── the trial ──────────────────────────────────────────────────────────────────
