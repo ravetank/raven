@@ -178,14 +178,11 @@ def _learn(server: Server, status: int, reply: str, body: dict) -> bool:
 
 
 def _client(server: Server) -> httpx.Client:
-    client = httpx.Client(timeout=httpx.Timeout(MODEL_TIMEOUT, connect=CONNECT_TIMEOUT), headers=_headers(server))
+    wait = httpx.Timeout(MODEL_TIMEOUT, connect=CONNECT_TIMEOUT)
     if not server.model:
-        try:
+        with httpx.Client(timeout=wait, headers=_headers(server)) as client:
             server.model = first_model(server, client)
-        except BaseException:
-            client.close()
-            raise
-    return client
+    return httpx.Client(timeout=wait, headers=_headers(server))
 
 
 def first_model(server: Server, client: httpx.Client) -> str:

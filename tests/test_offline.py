@@ -56,7 +56,7 @@ def test_nothing_connects_to_the_internet_and_the_reason_is_given(offline, monke
     monkeypatch.setattr(settings, "ANSWER_SERVER_URL", "https://api.example.com/v1")
     offline.load()
     error = offline.ask("which fuse", model="notes").json()["error"]
-    assert error["code"] == "offline" and "api.example.com" in error["message"] and "OFFLINE in config" in error["message"]
+    assert error["code"] == "offline" and "api.example.com" in error["message"] and "OFFLINE in settings.toml" in error["message"]
     monkeypatch.setattr(settings, "EMBED_SERVER_URL", "https://embed.example.com/v1")
     offline.load()
     assert "embed.example.com" in offline.ask("which fuse", model="notes").json()["error"]["message"]

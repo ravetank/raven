@@ -93,7 +93,7 @@ class _Server:
         raise NotImplementedError
 
     def answer_get(self, request: BaseHTTPRequestHandler) -> None:
-        self.send_json(request, {"object": "list", "data": []})
+        self.send_json(request, {"object": "list", "data": [{"id": "a-model"}]})
 
     @staticmethod
     def send_json(request: BaseHTTPRequestHandler, data: dict, status: int = 200) -> None:

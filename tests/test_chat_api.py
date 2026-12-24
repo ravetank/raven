@@ -262,7 +262,7 @@ def test_raven_starts_with_no_collections(raven):
 
 def test_a_question_to_an_empty_raven_says_what_to_do(raven):
     response = raven.ask("hello")
-    assert "ingest" in response.text.lower()
+    assert "raven add FOLDER" in response.text
 
 
 @pytest.mark.parametrize("stream", [False, True])
