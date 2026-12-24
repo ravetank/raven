@@ -63,7 +63,7 @@ answer = "21. It was Nightjar X."
 facts = ["21", "Nightjar X"]
 proof = [
     ["log-2025-spring.md", "this time with Nightjar X"],
-    ["shopping-and-loans.md", "10 April 2025: Nightjar X, 21"],
+    ["shopping-and-loans.md", "April 2025: Nightjar X, 21, after the mess"],
 ]
 
 [[question]]
@@ -86,7 +86,7 @@ answer = "72: 40 for stage 1, 32 for stage 2 and none for stage 3."
 facts = ["72"]
 proof = [
     ["frostline-cup-2025-rules.md", "The best result in a stage earns 50 points, the second 40, the third 32"],
-    ["frostline-cup-2025-results.md", "2. Rook, 2,231"],
+    ["frostline-cup-2025-results.md", "Rook, 2,231 3. Tamsin"],
     ["frostline-cup-2025-results.md", "Rook, 55.9 ns"],
     ["frostline-cup-2025-results.md", "Rook's DDR4-4266 was left out"],
 ]
@@ -109,7 +109,7 @@ ask = "Until when could Rook have protested against the stage 3 results?"
 answer = "Until 5 November 2025, 48 hours after they were published on 3 November."
 facts = ["5 November|November 5"]
 proof = [
-    ["frostline-cup-2025-results.md", "Stage 3, published 3 November 2025"],
+    ["frostline-cup-2025-results.md", "## Stage 3, published 3 November"],
     ["frostline-cup-2025-rules.md", "within 48 hours after the results of a stage are published"],
 ]
 
@@ -327,8 +327,8 @@ ask = "Is the fan above ANVIL's memory still under warranty in June 2026?"
 answer = "Yes, until 28 December 2026."
 facts = ["December 2026"]
 proof = [
-    ["log-2024.md", "New fan, no errors"],
-    ["cooling.md", "replaced on 28 December 2024. It has a warranty of two years"],
+    ["cooling.md", "The fan above the memory of ANVIL is a Reed 80, replaced on 28 December 2024"],
+    ["cooling.md", "It has a warranty of two years"],
 ]
 
 [[question]]
@@ -360,9 +360,9 @@ ask = "Who won the cup over all three stages, and with how many points?"
 answer = "Halden_K, with 140: 50, 40 and 50."
 facts = ["Halden_K", "140"]
 proof = [
-    ["frostline-cup-2025-results.md", "1. Halden_K, 2,318"],
+    ["frostline-cup-2025-results.md", "Halden_K, 2,318 2. Rook"],
     ["frostline-cup-2025-results.md", "Halden_K, 55.2 ns"],
-    ["frostline-cup-2025-results.md", "1. Halden_K, DDR4-4400"],
+    ["frostline-cup-2025-results.md", "Halden_K, DDR4-4400 2. Tamsin"],
     ["frostline-cup-2025-rules.md", "The best result in a stage earns 50 points"],
 ]
 
@@ -410,7 +410,7 @@ facts = ["Slate 4000|SL-4410", "Tamsin"]
 proof = [
     ["log-2025-autumn.md", "Frostline Cup, stage 3. DDR4-4266"],
     ["memory-kits.md", "The Slate 4000 has been in COLDBOX since 9 September 2025"],
-    ["memory-kits.md", "180, used, from Tamsin"],
+    ["memory-kits.md", "used, from Tamsin | SL-4410"],
 ]
 
 [[question]]
@@ -493,4 +493,4 @@ id = "overclocking-45"
 kind = "none"
 ask = "How many points did Rook get in the Frostline Cup of 2024?"
 answer = "The notes only cover the cup of 2025."
-near = [["frostline-cup-2025-results.md", "2. Rook, 2,231"]]
+near = [["frostline-cup-2025-results.md", "Rook, 2,231 3. Tamsin"]]
