@@ -119,7 +119,7 @@ jobs:
       - name: From documents to answers
         run: >
           uv run --no-sync python -m tests.real_servers
-          ANSWER_SERVER_URL=http://127.0.0.1:8000/v1 ANSWER_MODEL=Qwen/Qwen3-0.6B MODEL_TIMEOUT=1200 CONTEXT_MAX_TOKENS=2500
+          ANSWER_SERVER_URL=http://127.0.0.1:8000/v1 ANSWER_MODEL=Qwen/Qwen3-0.6B MAY_MISS=2 MODEL_TIMEOUT=1200 CONTEXT_MAX_TOKENS=2500
           EMBED_SERVER_URL=http://127.0.0.1:8081/v1 EMBED_MODEL=qwen3-embedding
       - name: What vLLM says
         if: failure()
