@@ -142,7 +142,7 @@ def understand(args) -> int:
         run.use_small_embedder()
     from benchmark import research
 
-    return 0 if getattr(research, f"try_{args.command}")(args.save) else 1
+    return 0 if getattr(research, f"try_{args.what}")(args.save) else 1
 
 
 def follow(args) -> int:
@@ -258,6 +258,7 @@ def main(arguments: list[str] | None = None) -> int:
                        ("sorting", "see whether each page lands in the pile it belongs in"),
                        ("claims", "see whether copies and contradictions between pages are noticed")):
         p = command(name, understand, said)
+        p.set_defaults(what=name)
         p.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="another setting, such as ANSWER_SERVER_URL")
         p.add_argument("--rehearse", action="store_true", help="use a small embedder, for a PC without Ollama")
         p.add_argument("--save", type=Path, metavar="FILE", help="where to put the results")

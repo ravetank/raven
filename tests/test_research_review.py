@@ -362,6 +362,22 @@ def test_the_planted_copies_and_confirmations_are_told_apart(claims):
         assert claims.independent(*both, made) is (kind != "copied"), (kind, claim["about"])
 
 
+@pytest.mark.parametrize("what, counted", [
+    ("requests", "40 requests over 12 subjects"), ("sorting", "48 pages, "), ("claims", "Copies counted as a second source: 0 of 50"),
+])
+def test_the_model_tests_run_with_any_model_server(raven, what, counted, tmp_path):
+    """Here with a model that is of no use, so they have to fail and say how badly."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    done = subprocess.run(
+        [sys.executable, "-m", "benchmark", what, "--set", f"ANSWER_SERVER_URL={raven.model.url}/v1", "--save", str(tmp_path / "all.json")],
+        cwd=Path(__file__).parent.parent, capture_output=True, text=True, encoding="utf-8", timeout=100)
+    assert done.returncode == 1 and counted in done.stdout, done.stderr[-1500:]
+    assert json.loads((tmp_path / "all.json").read_text("utf-8"))
+
+
 def test_the_test_pages_are_whole(sorting):
     from benchmark import research
 

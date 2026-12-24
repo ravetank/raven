@@ -30,6 +30,7 @@ KINDS = {
     "official": "laws, standards and public bodies",
 }
 MOST_LIMITS = 8
+MOST_KINDS = 5   # a small model names them all, and then no search is for the best ones
 LOOKED_UP = 12  # results that the model gets to see
 
 FIRST = """Someone wants to collect good sources about something. Work out what they want.
@@ -146,7 +147,7 @@ def _first(request: str, server, purse: Purse) -> Subject:
     return Subject(
         request, model.text(said.get("about")) or request[:200], model.text(said.get("wants")),
         [each for each in limits if each["name"] and each["value"]][:MOST_LIMITS],
-        [kind for kind in model.texts(said.get("kinds"), len(KINDS)) if kind in KINDS] or ["maker", "manual", "guide", "forum"],
+        [kind for kind in model.texts(said.get("kinds"), len(KINDS)) if kind in KINDS][:MOST_KINDS] or ["maker", "manual", "guide", "forum"],
         model.texts(said.get("sites"), 10), model.texts(said.get("without"), 10), model.text(said.get("language"), 2).lower(),
     )
 
