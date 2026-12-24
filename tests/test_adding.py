@@ -1,0 +1,236 @@
+"""Adding a folder of your own, and adding it again after a change."""
+
+import importlib
+import json
+from types import SimpleNamespace
+
+import pytest
+
+
+@pytest.fixture
+def mine(raven, tmp_path, monkeypatch):
+    """A folder with documents, and a stand-in for the page readers."""
+    raven.adding = importlib.reload(importlib.import_module("app.adding"))
+    raven.read = []
+
+    def process_file(path, out):
+        raven.read.append(path.name)
+        words = path.read_text("utf-8", "replace")
+        if "damaged" in words:
+            raise ValueError("it is damaged")
+        if not words.strip():
+            return None
+        out.write_text(words, "utf-8")
+        out.with_name(f"{out.stem}.pages.json").write_text("{}")
+        out.with_name(f"{out.stem}.original{path.suffix}").write_text(words)
+        return out
+
+    monkeypatch.setattr(raven.adding.preprocess, "process_file", process_file)
+    monkeypatch.setattr(raven.adding.reading, "get_ready", lambda: None)
+    raven.folder = tmp_path / "My Synths"
+    (raven.folder / "manuals").mkdir(parents=True)
+    (raven.folder / "notes.md").write_text("# Notes\n\nThe filter whistles above noon.", "utf-8")
+    (raven.folder / "manuals/fantom.pdf").write_text("Hold SHIFT and press SCENE to save.", "utf-8")
+    return raven
+
+
+def texts(raven, name="my_synths"):
+    return sorted(p.text for p in raven.passages(name))
+
+
+def test_a_folder_becomes_a_collection(mine):
+    done = mine.adding.add(mine.folder)
+    assert (done.collection, done.new, done.passages) == ("my_synths", 2, 2)
+    assert any("SCENE to save" in text for text in texts(mine)) and any("whistles" in text for text in texts(mine))
+    assert sorted(p.name for p in mine.folder.rglob("*") if p.is_file()) == ["fantom.pdf", "notes.md"], "your folder stays as it is"
+
+
+def test_only_what_changed_is_read_again(mine):
+    mine.adding.add(mine.folder)
+    (mine.folder / "notes.md").write_text("# Notes\n\nThe filter was replaced.", "utf-8")
+    (mine.folder / "new.pdf").write_text("A new manual.", "utf-8")
+    mine.read.clear()
+    done = mine.adding.add(mine.folder)
+    assert (done.new, done.unchanged) == (2, 1) and mine.read == ["new.pdf"]
+    assert any("was replaced" in text for text in texts(mine)) and not any("whistles" in text for text in texts(mine))
+
+
+def test_what_is_gone_from_your_folder_goes_from_the_collection(mine):
+    mine.adding.add(mine.folder)
+    (mine.folder / "manuals/fantom.pdf").unlink()
+    done = mine.adding.add(mine.folder)
+    assert done.gone == 1 and done.passages == 1
+    assert not list((mine.raw / "my_synths/manuals").iterdir()), "its pages and its copy are gone too"
+
+
+def test_two_folders_in_one_collection_keep_out_of_each_others_way(mine, tmp_path):
+    other = tmp_path / "Other"
+    other.mkdir()
+    (other / "notes.md").write_text("# Other\n\nThe belt needs oil.", "utf-8")
+    mine.adding.add(mine.folder, "gear")
+    mine.adding.add(other, "gear")
+    assert len(texts(mine, "gear")) == 3
+    mine.adding.add(mine.folder, "gear")
+    assert len(texts(mine, "gear")) == 3
+    (other / "notes.md").unlink()
+    (other / "more.md").write_text("# More\n\nThe pump is quiet.", "utf-8")
+    assert mine.adding.add(other, "gear").gone == 1 and len(texts(mine, "gear")) == 3
+
+
+def test_a_manual_and_its_picture_of_the_same_name_both_count(mine):
+    (mine.folder / "manuals/fantom.png").write_text("A photo of the panel.", "utf-8")
+    assert mine.adding.add(mine.folder).passages == 3
+
+
+def test_damaged_empty_and_foreign_files_are_named(mine):
+    (mine.folder / "bad.pdf").write_text("damaged", "utf-8")
+    (mine.folder / "empty.pdf").write_text("", "utf-8")
+    (mine.folder / "song.mp3").write_text("la", "utf-8")
+    (mine.folder / ".hidden.md").write_text("secret", "utf-8")
+    done = mine.adding.add(mine.folder)
+    said = mine.adding.say_it(done)
+    assert done.passages == 2 and "bad.pdf: it is damaged" in said and "empty.pdf: no text found" in said and "song.mp3" in said
+    assert not any("secret" in text for text in texts(mine))
+
+
+def test_a_file_that_breaks_later_keeps_its_old_text(mine):
+    mine.adding.add(mine.folder)
+    (mine.folder / "manuals/fantom.pdf").write_text("damaged", "utf-8")
+    done = mine.adding.add(mine.folder)
+    assert done.failed and done.gone == 0 and any("SCENE to save" in text for text in texts(mine))
+
+
+def test_a_link_out_of_the_folder_is_not_followed(mine, tmp_path):
+    (tmp_path / "private.md").write_text("# Private\n\nmy secret", "utf-8")
+    try:
+        (mine.folder / "link.md").symlink_to(tmp_path / "private.md")
+    except OSError:
+        pytest.skip("links need a right that this account doesn't have")
+    mine.adding.add(mine.folder)
+    assert not any("my secret" in text for text in texts(mine))
+
+
+@pytest.mark.parametrize("what, said", [("nowhere", "nothing at"), ("raw", "belongs to Raven"), ("empty", "nothing in"), ("all", "all collections")])
+def test_what_cannot_be_added_says_why(mine, tmp_path, what, said):
+    (tmp_path / "empty").mkdir()
+    where = {"raw": mine.raw / "x", "all": mine.folder}.get(what, tmp_path / what)
+    if what == "raw":
+        where.mkdir()
+    with pytest.raises(mine.adding.RavenError, match=said):
+        mine.adding.add(where, "all" if what == "all" else "")
+
+
+def test_one_file_can_be_added_too(mine):
+    done = mine.adding.add(mine.folder / "notes.md", "bits")
+    assert done.passages == 1 and json.loads((mine.raw / "bits/.added.json").read_text()).keys() == {"notes.md"}
+
+
+# ── the command ────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def cli(mine, monkeypatch):
+    module = importlib.reload(importlib.import_module("app.cli"))
+    monkeypatch.setattr(module, "_health", lambda deep=False: None)
+    return module
+
+
+def test_from_a_folder_to_a_cited_answer(cli, mine, capsys):
+    mine.model.answer = "Hold SHIFT and press SCENE [1]."
+    assert cli.main(["add", str(mine.folder)]) == 0
+    assert cli.main(["ask", "how do I save a scene?", "--in", "my_synths"]) == 0
+    said = capsys.readouterr().out
+    assert "'my_synths' now holds 2 passages" in said and "Hold SHIFT and press SCENE [" in said and "fantom" in said
+    assert cli.main(["collections"]) == 0 and "my_synths: 2 passages" in capsys.readouterr().out
+
+
+def test_asking_too_early_or_in_the_wrong_place(cli, mine, capsys):
+    assert cli.main(["ask", "anything?"]) == 1 and "raven add FOLDER" in capsys.readouterr().out
+    mine.adding.add(mine.folder)
+    assert cli.main(["ask", "anything?", "--in", "nowhere"]) == 1 and "There are: my_synths" in capsys.readouterr().out
+
+
+def test_settings_from_the_command_line(cli, mine, capsys):
+    assert cli.main(["set", "temperature", "0.7"]) == 0 and cli.main(["set", "GUIDED_SEARCH", "False"]) == 0
+    assert cli.main(["set", "RESEARCH_WITHOUT", "['a.com']"]) == 0 and cli.main(["set", "ANSWER_API_KEY", "s3cret"]) == 0
+    capsys.readouterr()
+    assert cli.main(["set"]) == 0
+    said = capsys.readouterr().out
+    assert "TEMPERATURE = 0.7" in said and "GUIDED_SEARCH = false" in said and '["a.com"]' in said and "s3cret" not in said
+    assert cli.main(["set", "TEMPERATURE", "warm"]) == 1 and "is a number" in capsys.readouterr().err
+    assert cli.main(["set", "TEMPRATURE"]) == 1 and "there is no setting" in capsys.readouterr().err
+    assert cli.main(["set", "TEMPERATURE", "--default"]) == 0
+    assert "TEMPERATURE" not in mine.settings.OWN_FILE.read_text("utf-8")
+    capsys.readouterr()
+    assert cli.main(["set", "SEARCH_PRICE"]) == 0 and "nothing" in capsys.readouterr().out
+
+
+def test_status_names_what_is_missing(cli, mine, capsys):
+    assert cli.main(["status"]) == 1
+    assert "raven add FOLDER" in capsys.readouterr().out
+
+
+def test_a_wrong_folder_is_an_answer_and_not_a_traceback(cli, capsys):
+    assert cli.main(["add", "/nowhere/at/all"]) == 1 and "nothing at" in capsys.readouterr().err
+
+
+# ── setting up ─────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def new_pc(raven, monkeypatch):
+    module = importlib.reload(importlib.import_module("app.setting_up"))
+    raven.setup, raven.said, raven.pulled = module, [], []
+    raven.running = []
+    monkeypatch.setattr(module, "look_around", lambda: raven.running)
+    monkeypatch.setattr(module, "pull", lambda name, say: raven.pulled.append(name) or True)
+    monkeypatch.setattr(module, "memory_of_card", lambda: 24)
+    raven.go = lambda **k: module.set_up(say=raven.said.append, **k)
+    return raven
+
+
+def own(raven):
+    return importlib.import_module("config.own").read(raven.settings.OWN_FILE)
+
+
+def test_setup_with_a_loaded_model_uses_it(new_pc):
+    new_pc.running = [new_pc.setup.Running("Ollama", "http://o/v1", ["qwen3.5:4b"]), new_pc.setup.Running("TabbyAPI", "http://t/v1", ["big"])]
+    assert new_pc.go() and own(new_pc) == {"ANSWER_SERVER_URL": "http://t/v1", "ANSWER_MODEL": ""}
+
+
+def test_setup_with_ollama_takes_the_largest_or_fetches_one(new_pc):
+    ollama = new_pc.setup.Running("Ollama", "http://o/v1", ["qwen3.5:4b", "qwen3.8:27b", "qwen3.5:9b"])
+    new_pc.running = [ollama]
+    assert new_pc.go() and own(new_pc)["ANSWER_MODEL"] == "qwen3.8:27b"
+    ollama.models = []
+    assert not new_pc.go(), "nobody said yes"
+    assert new_pc.go(yes=True) and new_pc.pulled == ["qwen3.8:27b"]
+
+
+def test_setup_without_ollama_says_where_to_get_it(new_pc):
+    assert not new_pc.go() and "https://ollama.com/download" in "".join(new_pc.said) and not new_pc.settings.OWN_FILE.exists()
+
+
+def test_setup_fetches_the_model_that_searches(new_pc):
+    new_pc.ollama.models = ("other",)
+    new_pc.running = [new_pc.setup.Running("Ollama", "http://o/v1", ["qwen3.5:4b"])]
+    assert new_pc.go(yes=True) and new_pc.pulled == [new_pc.settings.EMBED_MODEL]
+
+
+@pytest.mark.parametrize("memory, name", [(24, "qwen3.8:27b"), (12, "qwen3.5:9b"), (6, "qwen3.5:4b"), (0, "qwen3.5:2b")])
+def test_the_suggested_model_fits_the_card(new_pc, monkeypatch, memory, name):
+    monkeypatch.setattr(new_pc.setup, "memory_of_card", lambda: memory)
+    assert new_pc.setup.suggested()[0] == name
+
+
+def test_looking_around_finds_what_answers(raven, monkeypatch):
+    module = importlib.reload(importlib.import_module("app.setting_up"))
+    replies = {"http://localhost:5000/v1/models": (401, {}), "http://localhost:1234/v1/models": (200, {"data": [{"id": "bge-m3"}, {"id": "gemma"}]}),
+               "http://localhost:8080/v1/models": (200, ["what?"])}
+
+    def get(url, **_):
+        if url not in replies:
+            raise module.httpx.ConnectError("nobody")
+        status, said = replies[url]
+        return SimpleNamespace(status_code=status, is_success=status == 200, json=lambda: said)
+
+    monkeypatch.setattr(module.httpx, "get", get)
+    assert [(each.name, each.models, each.wants_key) for each in module.look_around()] == [("TabbyAPI", [], True), ("LM Studio", ["gemma"], False)]

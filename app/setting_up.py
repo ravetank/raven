@@ -19,10 +19,9 @@ import httpx
 from app.model_server import NOT_A_WRITER
 from config import own, settings
 
-OLLAMA = "http://localhost:11434"
 SERVERS = {  # programs that run models, and where they answer when nobody moved them
     "TabbyAPI": "http://localhost:5000/v1", "LM Studio": "http://localhost:1234/v1", "llama.cpp": "http://localhost:8080/v1",
-    "vLLM": "http://localhost:8000/v1", "Ollama": f"{OLLAMA}/v1",
+    "vLLM": "http://localhost:8000/v1",
 }
 # What to suggest where there is no model yet: memory of the graphics card in GB, the model in Ollama, and its download in GB
 SUGGESTED = ((22, "qwen3.8:27b", 18), (8, "qwen3.5:9b", 7), (5, "qwen3.5:4b", 3.5), (0, "qwen3.5:2b", 3))
@@ -46,10 +45,16 @@ def ask(question: str, usual: bool = True) -> bool:
     return usual if not said else said.startswith(("y", "j", "s", "o"))  # yes, ja, sí, oui
 
 
+def _ollama() -> str:
+    return settings.OLLAMA_BASE_URL.rstrip("/")
+
+
 def look_around() -> list[Running]:
-    """The model servers that run on this computer now."""
-    found = []
-    for name, url in SERVERS.items():
+    """The model servers that run on this computer now, and the one in the settings."""
+    found, places = [], SERVERS | {"Ollama": f"{_ollama()}/v1"}
+    if settings.ANSWER_SERVER_URL.rstrip("/") not in places.values():
+        places["The server in your settings"] = settings.ANSWER_SERVER_URL.rstrip("/")
+    for name, url in places.items():
         headers = {"Authorization": f"Bearer {settings.ANSWER_API_KEY}"} if settings.ANSWER_API_KEY and url == settings.ANSWER_SERVER_URL else {}
         try:
             reply = httpx.get(f"{url}/models", timeout=3, headers=headers, trust_env=False)
@@ -85,7 +90,7 @@ def pull(name: str, say: Callable[[str], None] = print) -> bool:
     """Have Ollama fetch a model, with its progress."""
     last = ""
     try:
-        with httpx.stream("POST", f"{OLLAMA}/api/pull", json={"model": name}, timeout=httpx.Timeout(600, connect=5), trust_env=False) as reply:
+        with httpx.stream("POST", f"{_ollama()}/api/pull", json={"model": name}, timeout=httpx.Timeout(600, connect=5), trust_env=False) as reply:
             for line in reply.iter_lines():
                 news = json.loads(line or "{}")
                 if news.get("error"):
@@ -167,7 +172,7 @@ def _choose(running: list[Running], agreed: Callable[[str], bool], say: Callable
         return None
     name, size = suggested()
     if agreed(f"\nThere is no model yet that writes answers. {name} fits this computer. Fetch it (about {size} GB)?") and pull(name, say):
-        return SERVERS["Ollama"], name
+        return f"{_ollama()}/v1", name
     say(f"Fetch one with 'ollama pull {name}', and run 'raven setup' again.")
     return None
 

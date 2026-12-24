@@ -128,6 +128,7 @@ def raven(tmp_path, monkeypatch):
     ollama, model = FakeOllama(), FakeModelServer()
     monkeypatch.setattr(settings, "DATA_DIR", data)
     monkeypatch.setattr(settings, "RAW_DIR", data / "raw")
+    monkeypatch.setattr(settings, "OWN_FILE", data / "settings.toml")
     monkeypatch.setattr(settings, "OLLAMA_BASE_URL", ollama.url)
     monkeypatch.setattr(settings, "ANSWER_SERVER_URL", model.url + "/v1")
     monkeypatch.setattr(settings, "CHECKER_MODEL", "")

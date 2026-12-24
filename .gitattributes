@@ -1,2 +1,1 @@
-# Store text with Unix line endings, and check it out the same way on every system.
-* text=auto eol=lf
+installer/install.cmd text eol=crlf

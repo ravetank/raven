@@ -1,0 +1,104 @@
+"""
+installer/package.py
+Makes what people download: one file for Linux, and the folder that Inno Setup
+turns into the installer for Windows.
+
+    uv run --no-project installer/package.py linux    --uv /path/to/uv       dist/raven-1.0.0-linux-x64.run
+    uv run --no-project installer/package.py windows  --uv C:/path/to/uv.exe dist/windows, for raven.iss
+
+What goes in is what Git knows, so nothing private that lies in the folder can
+end up in a download. Raven's packages aren't in it: the installer fetches
+exactly the locked ones from their makers.
+"""
+
+import argparse
+import hashlib
+import io
+import shutil
+import subprocess
+import sys
+import tarfile
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from app.installed import LEAVE_OUT
+
+HEAD = """\
+#!/bin/sh
+# Installs Raven {version} for your account. No administrator is needed.
+#   sh {name}                     install or upgrade
+#   sh {name} --data /big/raven   keep your data there
+set -e
+case "$(uname -s) $(uname -m)" in "Linux x86_64") ;; *) echo "Raven runs on Linux with an x86-64 processor." >&2; exit 1;; esac
+if [ "$(id -u)" = 0 ] && [ -z "$RAVEN_PLACE" ]; then echo "Run this as yourself, not as root. Raven is installed for one account." >&2; exit 1; fi
+here=$(mktemp -d)
+trap 'rm -rf "$here"' EXIT INT TERM
+tail -n +{line} "$0" > "$here/raven.tar.xz"
+if [ "$(sha256sum "$here/raven.tar.xz" | cut -d' ' -f1)" != {sum} ]; then echo "This file is damaged. Download it again." >&2; exit 1; fi
+tar -xJf "$here/raven.tar.xz" -C "$here"
+RAVEN_PLACE=${{RAVEN_PLACE:-${{XDG_DATA_HOME:-$HOME/.local/share}}/raven}}
+export RAVEN_PLACE UV_PYTHON_INSTALL_DIR="$RAVEN_PLACE/python" UV_CACHE_DIR="$RAVEN_PLACE/cache"
+"$here/raven/uv" run --quiet --no-config --no-project --managed-python --python 3.13 "$here/raven/app/installed.py" install --uv "$here/raven/uv" "$@"
+echo "
+Next: raven setup"
+exit 0
+"""
+
+
+def version() -> str:
+    return tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+
+
+def contents() -> list[Path]:
+    """The files that Git knows, without what only builds and tests Raven."""
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
+    return [Path(name) for name in listed if name and Path(name).parts[0] not in LEAVE_OUT | {"installer", ".gitignore"}]
+
+
+def linux(uv: Path, out: Path) -> Path:
+    packed = io.BytesIO()
+
+    def tidy(info: tarfile.TarInfo) -> tarfile.TarInfo:
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        info.mtime = 0  # the same files always make the same download
+        return info
+
+    with tarfile.open(fileobj=packed, mode="w:xz") as made:
+        for name in contents():
+            made.add(ROOT / name, f"raven/{name.as_posix()}", filter=tidy)
+        made.add(uv, "raven/uv", filter=lambda info: (setattr(info, "mode", 0o755), tidy(info))[1])
+    name, data = f"raven-{version()}-linux-x64.run", packed.getvalue()
+    sizes = {"version": version(), "name": name, "sum": hashlib.sha256(data).hexdigest()}
+    head = HEAD.format(line=HEAD.count("\n") + 1, **sizes)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / name).write_bytes(head.encode() + data)
+    (out / name).chmod(0o755)
+    return out / name
+
+
+def windows(uv: Path, out: Path) -> Path:
+    there = out / "windows"
+    shutil.rmtree(there, ignore_errors=True)
+    for name in contents():
+        (there / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, there / name)
+    shutil.copyfile(uv, there / "uv.exe")
+    shutil.copyfile(ROOT / "installer" / "install.cmd", there / "install.cmd")
+    return there
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Make Raven's downloads")
+    parser.add_argument("system", choices=["linux", "windows"])
+    parser.add_argument("--uv", type=Path, required=True)
+    parser.add_argument("--out", type=Path, default=ROOT / "dist")
+    given = parser.parse_args()
+    made = {"linux": linux, "windows": windows}[given.system](given.uv.resolve(strict=True), given.out)
+    print(made)
+
+
+if __name__ == "__main__":
+    main()
