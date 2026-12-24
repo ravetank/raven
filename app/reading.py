@@ -17,6 +17,7 @@ import functools
 import io
 import re
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -42,7 +43,7 @@ NUMBER = re.compile(r"\d+(?:[.,:/]\d+)*")
 PAGE_WORDS = {"", "p", "of", "page", "page of", "pagina", "pagina van", "pagina di", "página", "página de",
               "page sur", "seite", "seite von"}
 MARGIN = 4  # points left around a part when it is cut from its page
-AT_ONCE = 8  # parts read together on a graphics card
+AT_ONCE = 8  # parts read together
 
 
 @dataclass
@@ -439,7 +440,8 @@ class PaddleOnServer:
         self.client = httpx.Client(headers=key, timeout=settings.MODEL_TIMEOUT)
 
     def read(self, parts: list[tuple["Image", str, int]]) -> list[str]:
-        return [self._read(*part) for part in parts]
+        with ThreadPoolExecutor(AT_ONCE) as pool:  # a server reads several at once, or lines them up itself
+            return list(pool.map(lambda part: self._read(*part), parts))
 
     def _read(self, image: "Image", task: str, room: int) -> str:
         data = io.BytesIO()

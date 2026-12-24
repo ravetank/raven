@@ -24,8 +24,9 @@ jobs:
       matrix:
         include:
           - { label: raven-built-in, reader: raven-built-in, only: 6, packages: "docling" }
-          - { label: paddleocr-vl-1.6, reader: raven, model: "PaddlePaddle/PaddleOCR-VL-1.6", only: 2, looks: "photo", packages: "docling" }
-          - { label: paddleocr-vl-1.8, reader: raven, model: "PaddlePaddle/PaddleOCR-VL-1.8", only: 2, looks: "photo", packages: "docling" }
+          - { label: paddleocr-vl-1.6, reader: raven, serve: PaddleOCR-VL-1.6-GGUF, only: 3, packages: "docling" }
+          - { label: paddleocr-vl-1.8, reader: raven, serve: PaddleOCR-VL-1.8-GGUF, only: 3, packages: "docling" }
+          - { label: paddleocr-vl-1.6 in Python, reader: raven, model: "PaddlePaddle/PaddleOCR-VL-1.6", only: 1, looks: "photo", packages: "docling" }
           - { label: pymupdf, reader: pymupdf, only: 6, packages: "pymupdf==1.27.2.3" }
           - { label: surya-0.14.1, reader: surya, only: 2, looks: "photo", packages: "surya-ocr==0.14.1 transformers==4.53.3 pypdfium2" }
           - { label: granite-docling-2, reader: granite, only: 6, looks: "photo", packages: "transformers==5.27.1 torchvision docling-core pypdfium2" }
@@ -47,14 +48,32 @@ jobs:
           VIRTUAL_ENV=.maker uv pip install reportlab==5.2.0 pypdfium2==5.16.0 numpy pillow
       - name: Make the pages
         run: .maker/bin/python -m benchmark.pages make pages
+      - name: Start llama.cpp with the model
+        if: matrix.serve
+        env:
+          MODEL: ${{ matrix.serve }}
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet llama.cpp
+          for file in "$MODEL.gguf" "$MODEL-mmproj.gguf"; do
+            curl -sSfLO --retry 3 "https://huggingface.co/PaddlePaddle/$MODEL/resolve/main/$file"
+          done
+          sha256sum ./*.gguf
+          llama-server --version
+          nohup llama-server -m "$MODEL.gguf" --mmproj "$MODEL-mmproj.gguf" --port 8080 -np 2 -c 16384 > server.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:8080/health
       - name: Read them
         env:
           READER: ${{ matrix.reader }}
           LABEL: ${{ matrix.label }}
           MODEL: ${{ matrix.model }}
           ONLY: ${{ matrix.only }}
+          SERVER: ${{ matrix.serve && 'http://127.0.0.1:8080/v1' || '' }}
           LOOKS: ${{ matrix.looks || 'file scan poor-scan photo' }}
-        run: .reader/bin/python -m benchmark.pages read pages --reader "$READER" --label "$LABEL" --model "$MODEL" --only "$ONLY" --looks $LOOKS
+        run: .reader/bin/python -m benchmark.pages read pages --reader "$READER" --label "$LABEL" --model "$MODEL" --server "$SERVER" --only "$ONLY" --looks $LOOKS
+      - name: What the server says
+        if: always() && matrix.serve
+        run: tail -60 server.log
       - name: Score
         if: always()
         run: |
