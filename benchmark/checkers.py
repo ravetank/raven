@@ -41,7 +41,7 @@ def cases() -> list[dict]:
     for name, kind, true, false in planted():
         q = known[name]
         engine = engines.setdefault(q.collection, QueryEngine(f"benchmark_{q.collection}"))
-        excerpts = engine.prepare(q.ask).read
+        excerpts = engine.prepare(q.ask, guided=False).read
         passages = [passage for excerpt in excerpts for passage in excerpt.passages]
         there = {part for p in passages for part in proves(p.source, p.file, p.text, q)}
         for sentence, holds in ((true, True), (false, False)):
