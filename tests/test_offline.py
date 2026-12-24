@@ -101,7 +101,7 @@ print("asked")
 """
 
 
-@pytest.mark.skipif(not shutil.which("strace"), reason="strace isn't here. It shows what a program asks the system for")
+@pytest.mark.skipif(not sys.platform.startswith("linux") or not shutil.which("strace"), reason="strace shows this on Linux")
 def test_a_whole_session_asks_the_system_for_no_outside_connection(tmp_path):
     """Seen from outside the program, so parts that aren't written in Python count too."""
     trace = tmp_path / "trace"
