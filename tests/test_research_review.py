@@ -42,6 +42,8 @@ class Reviewer(Planner):
             checks = [{"number": int(n), "answer": "yes" if "Page is about" in rule or "about, or for" in rule else answer, "says": says,
                        "words": says if "firmware" in rule else words} for n, rule in re.findall(r"^(\d+)\. (.*)$", text, re.M)]
             return json.dumps({"about": "Fantom", "fits": fits, "fits_words": words, "kind": "guide", "date": "", "checks": checks})
+        if name == "second":
+            return json.dumps({"named": "Live setups", "answer": "another"})
         if name == "claims":
             return json.dumps({"claims": next((found for title, found in self.claims.items() if f'THE PAGE, "{title}"' in text), [])})
         if name == "questions":
@@ -168,6 +170,24 @@ def test_a_page_about_a_neighbour_is_not_taken_for_the_thing(sorting):
     said = {"about": "Rampage V Extreme", "fits": "this", "fits_words": "settings for the Rampage V Extreme", "kind": "forum", "date": ""}
     labels = sorting._about(said, "Rampage V\nMy settings for the Rampage V Extreme", sorting.Subject("x", "ASUS Rampage V Edition 10"))
     assert labels.fits == "unsaid"
+
+
+@pytest.mark.parametrize("fits, text, named, answer, becomes", [
+    ("family", "On the Rampage V Edition 10 it held.", "Rampage V Edition 10", "same", "this"),
+    ("other", "My Rampage holds 4.4 GHz.", "My Rampage", "open", "unsaid"),
+    ("family", "On the Rampage V Extreme it held.", "Rampage V Extreme", "another", "family"),
+    ("family", "On the Rampage V Extreme it held.", "Rampage V Extreme", "same", "family"),      # the page never names the Edition 10
+    ("family", "On the Rampage V Edition 10 it held.", "words of its own", "same", "family"),    # which aren't on the page
+    ("other", "Pigeons in the opera house.", None, "", "other"),                                 # not asked again
+    ("this", "On the Rampage V Edition 10 it held.", None, "", "this"),
+])
+def test_a_page_beside_the_thing_gets_a_second_look(sorting, monkeypatch, fits, text, named, answer, becomes):
+    asked = []
+    monkeypatch.setattr(sorting.model, "planner", lambda: None)
+    monkeypatch.setattr(sorting.model, "ask", lambda *_: asked.append(1) or {"named": named, "answer": answer})
+    subject = sorting.Subject("x", "ASUS Rampage V Edition 10")
+    labels = sorting._second_look(sorting.Labels("A page", fits, "words"), "A page", text, subject, None)
+    assert labels.fits == becomes and bool(asked) == (named is not None)
 
 
 @pytest.mark.parametrize("wanted, says, answer", [
