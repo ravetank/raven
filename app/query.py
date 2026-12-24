@@ -10,8 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
+    CONNECT_FACTS,
     CONTEXT_MAX_TOKENS,
     DEFAULT_COLLECTION,
+    FACTS_MAX_TOKENS,
     HISTORY_MAX_TOKENS,
     RERANK_TOP_N,
     SYSTEM_PROMPT,
@@ -21,11 +23,17 @@ from app.context import REACH, Excerpt, excerpts
 from app.errors import RavenError
 from app.model_server import AnswerStream, complete
 from app.retriever import HybridRetriever
+from app.splitting import count_tokens
 from app.sources import as_data, as_text, with_citations
 from app.store import Passage
 
 
 NOTHING_FOUND = "No relevant documentation found for that query."
+DATED = (("Product", "product"), ("Version", "version"), ("Date", "date"))  # what a collector or a person noted
+KEEP_APART = (
+    "The excerpts can be about different products, versions and dates. Say which one your answer holds for, and never "
+    "combine a value of one with that of another as if they were the same."
+)
 HOW_TO_CITE = (
     "Behind every sentence that rests on an excerpt, put the excerpt's number in square brackets, like [1] or [2][3]. "
     "Use no other numbers in brackets, and don't write a list of sources."
@@ -41,8 +49,11 @@ def _format_context(read: list[Excerpt], sources: list[dict]) -> str:
     """
     parts = []
     for excerpt, source in zip(read, sources, strict=True):
-        section = " > ".join(excerpt.passages[0].details.get("section") or [])
-        lines = [f"[{source['number']}] {source['title']}", source["document_url"], section and f"Section: {section}"]
+        details = excerpt.passages[0].details
+        section = "" if excerpt.facts else " > ".join(details.get("section") or [])
+        lines = [f"[{source['number']}] {source['title']}", source["document_url"]]
+        lines += [f"{name}: {details[key]}" for name, key in DATED if details.get(key)]
+        lines += ["Facts from this document" if excerpt.facts else section and f"Section: {section}"]
         parts.append("\n".join(filter(None, lines)) + f"\n\n{excerpt.text}")
     return "\n\n---\n\n".join(parts)
 
@@ -52,7 +63,7 @@ def _build_user_message(question: str, context: str) -> str:
         f"Using the following documentation excerpts, answer this question completely.\n\n"
         f"DOCUMENTATION:\n{context}\n\n"
         f"QUESTION: {question}\n\n"
-        f"{HOW_TO_CITE}"
+        f"{KEEP_APART}\n\n{HOW_TO_CITE}"
     )
 
 
@@ -164,9 +175,22 @@ class QueryEngine:
         self.retriever = HybridRetriever(collection_name=collection_name)
         self.collection_name = collection_name
 
-    def read(self, passages: list[Passage]) -> list[Excerpt]:
-        """What the model gets to read of what was found: the passages, and the text around them."""
-        return excerpts(passages, self.retriever.around(passages, REACH), CONTEXT_MAX_TOKENS)
+    def read(self, passages: list[Passage], question: str = "", earlier: str = "") -> list[Excerpt]:
+        """
+        What the model gets to read of what was found: the passages, the text
+        around them, and facts from other documents that help with the question.
+        """
+        around = self.retriever.around(passages, REACH)
+        read = excerpts(passages, around, CONTEXT_MAX_TOKENS)
+        if not CONNECT_FACTS or not question:
+            return read
+        known = {passage.id for excerpt in read for passage in excerpt.passages}
+        sheets = self.retriever.connect(question, earlier, known, FACTS_MAX_TOKENS)
+        if not sheets:
+            return read
+        room = CONTEXT_MAX_TOKENS - sum(count_tokens(sheet.as_text) for sheet in sheets)
+        return [*excerpts(passages, around, room),
+                *(Excerpt(sheet.as_text, sheet.passages[0], sheet.passages, facts=True) for sheet in sheets)]
 
     def _prepare(
         self,
@@ -188,7 +212,7 @@ class QueryEngine:
             return [], []
 
         full_system = f"{SYSTEM_PROMPT}\n\n{system}" if system else SYSTEM_PROMPT
-        read = self.read(passages)
+        read = self.read(passages, question, _earlier_questions(history))
         user_msg = _build_user_message(question, _format_context(read, as_data(read)))
         return read, _build_messages(full_system, history, user_msg)
 

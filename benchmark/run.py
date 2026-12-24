@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 
 from benchmark import materials
-from benchmark.question_set import Question, missing_facts, proves
+from benchmark.question_set import Question, facts_prove, missing_facts, proves
 from benchmark.scoring import in_top, scores
 from config import settings
 
@@ -31,7 +31,7 @@ NOT_SCORED = {
     "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "ANSWER_SERVER_URL", "ANSWER_API_KEY",
     "ANSWER_MODEL", "MODEL_TIMEOUT", "RERANKER_DEVICE", "LIST_SOURCES",
     "SCAN_SERVER_URL", "SCAN_API_KEY", "READING_DEVICE", "EMBED_SERVER_URL", "EMBED_API_KEY",
-    "RERANKER_SERVER_URL", "RERANKER_API_KEY", "PUBLIC_ADDRESS",
+    "RERANKER_SERVER_URL", "RERANKER_API_KEY", "PUBLIC_ADDRESS", "FACTS_SERVER_URL", "FACTS_API_KEY", "FACTS_AT_ONCE",
 }
 
 JUDGE = """You compare a reply with the known right answer to a question. Reply with one word.
@@ -220,9 +220,10 @@ def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dic
         """The places of the proof among the passages found, and whether each part is in what the model reads."""
         began = time.perf_counter()
         passages = engine.retriever.retrieve(question.ask, rerank=rerank)
-        excerpts = engine.read(passages)
+        excerpts = engine.read(passages, question.ask)
         times.append((time.perf_counter() - began) * 1000)
-        held = {item for e in excerpts for item in proves(e.best.source, e.best.file, e.text, question)}
+        held = {item for e in excerpts for item in (facts_prove if e.facts else proves)(
+            e.best.source, e.best.file, e.text, question)}
         return ranks(question, passages), [item in held for item in range(len(question.proof))]
 
     def doubts(question: Question, retriever) -> list[str]:

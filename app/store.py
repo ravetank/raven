@@ -3,9 +3,10 @@ app/store.py
 Keeps the passages, and knows which folders make up a collection.
 
 In the data folder there are:
-  passages/       a LanceDB table for each embedder, with every passage and its vector
+  passages/       LanceDB: a table for each embedder with every passage and its vector, and one with the facts
   library.db      SQLite: which folders a collection has, and which table each folder is in
   unfinished.db   what an ingest that isn't done yet has made so far
+  facts.db        what a model found in each passage it read for facts
 
 A folder changes in a single commit. Until then questions are answered from
 what was there before, so an ingest that is stopped changes nothing, and the
@@ -63,6 +64,37 @@ class Passage:
         return f"{self.about}\n\n{self.text}" if self.about else self.text
 
 
+@dataclass
+class Fact:
+    """One thing that a passage says about something, with the words that say so."""
+    passage: str  # the id of the passage
+    source: str
+    file: str
+    key: str      # the name in `about` as it is compared with others
+    about: str
+    version: str  # what it holds for, such as "firmware 2.1", or nothing
+    what: str
+    value: str
+    date: str     # 2026, 2026-03 or 2026-03-14, or nothing
+    quote: str
+
+    @property
+    def id(self) -> str:
+        return hashlib.sha256(json.dumps(list(vars(self).values())).encode()).hexdigest()[:32]
+
+    @property
+    def as_text(self) -> str:
+        """What the embedder, the keyword search and the reranker go by."""
+        about = ", ".join(filter(None, (self.about, self.version, self.date)))
+        return f"{about}: {self.what}: {self.value}"
+
+    @property
+    def as_row(self) -> str:
+        """What the answering model reads."""
+        cells = (self.about, self.version, self.what, self.value, self.date, " ".join(self.quote.split()))
+        return f"| {' | '.join(cell.replace('|', '/') for cell in cells)} |"
+
+
 # ── the library ────────────────────────────────────────────────────────────────
 
 @contextlib.contextmanager
@@ -94,6 +126,12 @@ def sizes() -> dict[str, int]:
             "SELECT collections.name, SUM(passages) FROM collections JOIN folders ON folders.name = folder "
             "GROUP BY collections.name ORDER BY collections.name"
         ).fetchall())
+
+
+def folders(embedder: str) -> list[str]:
+    """The folders that this embedder has read."""
+    with _library() as library:
+        return [name for name, in library.execute("SELECT name FROM folders WHERE embedder = ? ORDER BY name", (embedder,))]
 
 
 def old_collections() -> list[str]:
@@ -187,6 +225,7 @@ class Collection:
                 break
             folders = now
         self._here = _from(folder for folder, _, _ in folders)
+        self._facts = _facts_for(embedder, self._table.schema.field("vector").type.list_size, make=False)
 
     def by_meaning(self, vector: list[float], limit: int) -> list[Passage]:
         found = self._table.search(vector, vector_column_name="vector").distance_type("cosine")
@@ -208,9 +247,38 @@ class Collection:
         ]
         return self._read(self._table.search(), None, where=" OR ".join(conditions)) if wanted else []
 
+    def by_id(self, ids: list[str]) -> list[Passage]:
+        """These passages, for as far as they are still there."""
+        wanted = ", ".join(map(_quoted, dict.fromkeys(ids)))
+        return self._read(self._table.search(), None, where=f"id IN ({wanted})") if ids else []
+
     def everything(self) -> list[Passage]:
         """Every passage, in no particular order."""
         return self._read(self._table.search(), None)
+
+    @property
+    def has_facts(self) -> bool:
+        return self._facts is not None
+
+    def facts_by_meaning(self, vector: list[float], limit: int, about: list[str] | None = None) -> list[Fact]:
+        """The facts that fit best, if there are any. `about` names the things they have to be about."""
+        if not self.has_facts:
+            return []
+        where = f"{self._here} AND key IN ({', '.join(map(_quoted, about))})" if about else self._here
+        found = self._facts.search(vector, vector_column_name="vector").distance_type("cosine")
+        return _facts_in(found.where(where, prefilter=True), limit, "_distance")
+
+    def facts_by_words(self, words: str, limit: int) -> list[Fact]:
+        if not self.has_facts:
+            return []
+        found = self._facts.search(words, query_type="fts", fts_columns="words")
+        return _facts_in(found.where(self._here, prefilter=True), limit, "_score")
+
+    def names(self) -> list[str]:
+        """Everything that there are facts about."""
+        if not self.has_facts:
+            return []
+        return sorted({row["key"] for row in self._facts.search().where(self._here).select(["key"]).limit(None).to_list()})
 
     def _read(self, search, limit: int | None, *order: str, where: str = "") -> list[Passage]:
         columns = ["id", "source", "file", "version", "number", "text", "about", "details"]
@@ -316,6 +384,11 @@ def tidy() -> None:
     with _library() as library:
         places = library.execute("SELECT name, passages_in FROM folders").fetchall()
     for name in _tables():
+        if name.startswith("facts_"):
+            table = _database().open_table(name)
+            table.delete(f"NOT ({_from(folder for folder, _ in places)})" if places else "true")
+            table.optimize(cleanup_older_than=KEEP_OLD)
+            continue
         here = [folder for folder, place in places if place == name]
         if not here:
             _database().drop_table(name)
@@ -326,6 +399,98 @@ def tidy() -> None:
         if table.count_rows() >= INDEX_FROM and not any(index.columns == ["vector"] for index in table.list_indices()):
             table.create_index("vector", config=IvfRq(distance_type="cosine"))
         table.optimize(cleanup_older_than=KEEP_OLD)
+
+
+# ── facts ──────────────────────────────────────────────────────────────────────
+
+FACT = list(Fact.__dataclass_fields__)
+
+
+def _facts_for(embedder: str, size: int, make: bool = True) -> lancedb.table.Table | None:
+    """The table for the facts whose vectors an embedder made."""
+    name = f"facts_{hashlib.sha256(f'{LAYOUT} {embedder} {size}'.encode()).hexdigest()[:12]}"
+    if name not in _tables():
+        if not make:
+            return None
+        _database().create_table(name, exist_ok=True, schema=pa.schema([
+            ("id", pa.string()), *((column, pa.string()) for column in FACT), ("words", pa.string()),
+            ("vector", pa.list_(pa.float32(), size)),
+        ]))
+    table = _database().open_table(name)
+    if make and not table.list_indices():
+        table.create_index("words", config=FTS(base_tokenizer="icu/split", stem=True, remove_stop_words=False))
+    return table
+
+
+def _facts_in(search, limit: int | None, *order: str) -> list[Fact]:
+    return [Fact(**{c: row[c] for c in FACT}) for row in search.select([*FACT, *order]).limit(limit).to_list()]
+
+
+def passages_of(folder: str, embedder: str) -> list[Passage]:
+    """Every passage of a folder, in the order of its documents."""
+    place = _place_of(folder, embedder)
+    if place is None:
+        return []
+    columns = ["id", "source", "file", "version", "number", "text", "about", "details"]
+    rows = _database().open_table(place).search().where(_from([folder])).select(columns).limit(None).to_list()
+    found = [Passage(**{**row, "details": json.loads(row["details"])}) for row in rows]
+    return sorted(found, key=lambda passage: (passage.file, passage.number))
+
+
+def _size_in(folder: str, embedder: str) -> int | None:
+    """How long the vectors of a folder are."""
+    place = _place_of(folder, embedder)
+    return _database().open_table(place).schema.field("vector").type.list_size if place else None
+
+
+def facts_of(folder: str, embedder: str) -> list[Fact]:
+    size = _size_in(folder, embedder)
+    table = _facts_for(embedder, size, make=False) if size else None
+    return _facts_in(table.search().where(_from([folder])), None) if table else []
+
+
+def replace_facts(folder: str, embedder: str, staying: list[str], new: list[tuple[Fact, bytes]]) -> None:
+    """Make a folder have the facts named in `staying` and the new ones, and no others."""
+    size = _size_in(folder, embedder)
+    table = _facts_for(embedder, size, make=bool(new)) if size else None
+    if table is None:
+        return
+    kept = f" AND id NOT IN ({', '.join(map(_quoted, staying))})" if staying else ""
+    facts = [fact for fact, _ in new]
+    rows = pa.record_batch([
+        pa.array([f.id for f in facts], pa.string()),
+        *(pa.array([getattr(f, column) for f in facts], pa.string()) for column in FACT),
+        pa.array([f"{f.as_text} {f.quote}" for f in facts], pa.string()),
+        _vectors(b"".join(vector for _, vector in new), size),
+    ], schema=table.schema)
+    table.merge_insert("id").when_matched_update_all().when_not_matched_insert_all() \
+        .when_not_matched_by_source_delete(_from([folder]) + kept).execute(rows)
+    table.optimize(cleanup_older_than=KEEP_OLD)
+
+
+def _facts_read():
+    return _sqlite("facts.db", """
+        CREATE TABLE IF NOT EXISTS read (folder TEXT NOT NULL, mark TEXT NOT NULL, facts TEXT NOT NULL, PRIMARY KEY (folder, mark));
+    """)
+
+
+def read_for_facts(folder: str) -> dict[str, list[dict]]:
+    """What a model listed for every passage it has read, by the mark of the passage."""
+    with _facts_read() as opened:
+        rows = opened.execute("SELECT mark, facts FROM read WHERE folder = ?", (folder,)).fetchall()
+    return {mark: json.loads(facts) for mark, facts in rows}
+
+
+def keep_read(folder: str, mark: str, facts: list[dict]) -> None:
+    with _facts_read() as opened:
+        opened.execute("INSERT OR REPLACE INTO read VALUES (?, ?, ?)", (folder, mark, json.dumps(facts, ensure_ascii=False)))
+
+
+def forget_read(folder: str, keep: set[str]) -> None:
+    """Forget passages that aren't there any more."""
+    with _facts_read() as opened:
+        marks = [mark for mark, in opened.execute("SELECT mark FROM read WHERE folder = ?", (folder,)).fetchall()]
+        opened.executemany("DELETE FROM read WHERE folder = ? AND mark = ?", [(folder, m) for m in marks if m not in keep])
 
 
 # ── work of an ingest that isn't done ──────────────────────────────────────────

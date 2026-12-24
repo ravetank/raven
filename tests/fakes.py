@@ -150,7 +150,7 @@ class FakeModelServer(_Server):
     def __init__(self) -> None:
         super().__init__()
         self.mode = "ok"
-        self.answer = "The answer from the model."
+        self.answer = "The answer from the model."  # or a function that makes one from the request
         self.delay = 0.0
         self.piece_delay = 0.0
         self.finish_reason = "stop"
@@ -182,6 +182,7 @@ class FakeModelServer(_Server):
         if self.mode == "nonsense":
             self.send_json(request, {"hello": "there"})
             return
+        answer = self.answer(body) if callable(self.answer) else self.answer
         if not body.get("stream"):
             self.send_json(
                 request,
@@ -189,7 +190,7 @@ class FakeModelServer(_Server):
                     "choices": [
                         {
                             "index": 0,
-                            "message": {"role": "assistant", "content": self.answer},
+                            "message": {"role": "assistant", "content": answer},
                             "finish_reason": self.finish_reason,
                         }
                     ],
@@ -213,7 +214,7 @@ class FakeModelServer(_Server):
                 self.abandoned.set()
                 raise
 
-        pieces = re.findall(r"\S+\s*", self.answer)
+        pieces = re.findall(r"\S+\s*", answer)
         for i, piece in enumerate(pieces):
             if i == 2 and self.mode == "dies":
                 request.close_connection = True

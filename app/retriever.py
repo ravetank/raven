@@ -15,6 +15,7 @@ from config.settings import (
     RERANK_TOP_N,
     SPARSE_TOP_K,
 )
+from app import facts
 from app.embedder import get_embedder
 from app.reranker import get_reranker
 from app.store import Collection, Passage
@@ -94,6 +95,15 @@ class HybridRetriever:
         for passage_id, score in fused[:top_n_rerank]:
             found[passage_id].score = score
         return [found[passage_id] for passage_id, _ in fused[:top_n_rerank]]
+
+    def connect(self, query: str, earlier: str, known: set[str], room: int) -> list[facts.Sheet]:
+        """Facts from other documents that help with a question, for where they have been collected."""
+        collection = Collection(self.collection_name, self.embedder.name)
+        if not collection.has_facts:
+            return []
+        question = f"{earlier}\n{query}" if earlier else query
+        score = (lambda texts: get_reranker().score([question], texts)[0]) if RERANKER_MODEL else None
+        return facts.connect(question, self.embedder.questions([question])[0], collection, score, known, room)
 
     def around(self, passages: list[Passage], distance: int) -> list[Passage]:
         """These passages and their neighbours, for as far as they are still there."""

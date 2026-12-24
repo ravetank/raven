@@ -1,6 +1,7 @@
 """Answers from any model server, from Claude, and what leaves the network."""
 
 import json
+from importlib import import_module
 
 import pytest
 
@@ -135,18 +136,17 @@ def claude(filled, monkeypatch):
     monkeypatch.setattr(filled.settings, "ANSWER_MODEL", "some-claude")
     monkeypatch.setattr(filled.settings, "ANSWER_OPTIONS", {"output_config": {"effort": "low"}})
     filled.load()
-    monkeypatch.setattr("app.model_server.CLAUDE", True)
+    monkeypatch.setattr(import_module("app.model_server").ANSWERS, "is_claude", True)
     monkeypatch.setattr("anthropic._base_client.INITIAL_RETRY_DELAY", 0.01)
     yield server
     server.stop()
 
 
 def test_claude_is_known_by_its_address(filled, monkeypatch):
-    from importlib import import_module
-    assert import_module("app.model_server").CLAUDE is False
+    assert import_module("app.model_server").ANSWERS.is_claude is False
     monkeypatch.setattr(filled.settings, "ANSWER_SERVER_URL", "https://api.anthropic.com/v1/")
     filled.load()
-    assert import_module("app.model_server").CLAUDE is True
+    assert import_module("app.model_server").ANSWERS.is_claude is True
 
 
 @pytest.mark.parametrize("stream", [False, True])

@@ -19,6 +19,7 @@ class Excerpt:
     text: str
     best: Passage  # the one that fits the question best
     passages: list[Passage]
+    facts: bool = False  # it is a table of facts, and not the text itself
 
 
 def excerpts(found: list[Passage], around: list[Passage], room: int) -> list[Excerpt]:

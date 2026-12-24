@@ -36,7 +36,7 @@ def test_an_address_that_never_responds_is_not_called_slow(filled, monkeypatch, 
 
     monkeypatch.setattr(
         sys.modules["app.model_server"], "_client",
-        lambda: httpx.Client(transport=httpx.MockTransport(no_reply)),
+        lambda server: httpx.Client(transport=httpx.MockTransport(no_reply)),
     )
     response = filled.ask("lorebook", stream=stream)
     assert response.status_code == 503

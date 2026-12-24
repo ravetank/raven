@@ -26,5 +26,6 @@ def what_leaves() -> list[str]:
         (settings.ANSWER_SERVER_URL, "Your questions and the passages that fit them"),
         (settings.EMBED_SERVER_URL or settings.OLLAMA_BASE_URL, "All your documents and questions"),
         (settings.RERANKER_SERVER_URL, "Your questions and the passages found for them"),
+        (settings.FACTS_SERVER_URL, "All your documents, when their facts are collected,"),
         (settings.SCAN_SERVER_URL, "Pictures of scanned pages"),
     ) if url and is_outside(url)]

@@ -32,13 +32,27 @@ from config.settings import (
 log = logging.getLogger("raven")
 
 CONNECT_TIMEOUT = 5  # seconds
-URL = ANSWER_SERVER_URL.rstrip("/")
-CLAUDE = urlsplit(ANSWER_SERVER_URL).hostname == "api.anthropic.com"  # speaks a language of its own
 ALWAYS_SENT = {"model", "messages", "stream"}
 
-# Options this server has turned down, so that they are only tried once
-_left_out: set[str] = set()
-_other_names: dict[str, str] = {}
+
+@dataclass
+class Server:
+    """One model on one server."""
+    url: str
+    key: str
+    model: str
+    options: dict
+    name: str  # what its settings begin with, such as ANSWER for ANSWER_SERVER_URL
+    # Options it has turned down, so that they are only tried once
+    left_out: set[str] = field(default_factory=set)
+    other_names: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.url = self.url.rstrip("/")
+        self.is_claude = urlsplit(self.url).hostname == "api.anthropic.com"  # speaks a language of its own
+
+
+ANSWERS = Server(ANSWER_SERVER_URL, ANSWER_API_KEY, ANSWER_MODEL, ANSWER_OPTIONS, "ANSWER")
 
 
 @dataclass
@@ -50,10 +64,10 @@ class Heard:
 
 # ── what can go wrong ──────────────────────────────────────────────────────────
 
-def not_answering() -> RavenError:
+def not_answering(server: Server) -> RavenError:
     return RavenError(
-        f"The model server at {ANSWER_SERVER_URL} isn't answering. Start it, or correct "
-        "ANSWER_SERVER_URL in config/settings.py.",
+        f"The model server at {server.url} isn't answering. Start it, or correct "
+        f"{server.name}_SERVER_URL in config/settings.py.",
         status=503, code="model_server_down",
     )
 
@@ -103,18 +117,18 @@ def _what_it_said(body: str) -> str:
     return body.strip()[:300]
 
 
-def refused(status: int, body: str) -> RavenError:
+def refused(server: Server, status: int, body: str) -> RavenError:
     said = _what_it_said(body)
     if status in (401, 403):
         return RavenError(
-            "The model server rejected Raven's key. Put the right one in the environment as RAVEN_ANSWER_KEY, "
-            f"or in config/settings.py as ANSWER_API_KEY. It said: {said}",
+            f"The model server rejected Raven's key. Put the right one in the environment as RAVEN_{server.name}_KEY, "
+            f"or in config/settings.py as {server.name}_API_KEY. It said: {said}",
             status=502, code="model_server_key",
         )
     if status == 404:
         return RavenError(
-            f"The model server doesn't know the model '{ANSWER_MODEL}', or its address is wrong. Correct "
-            f"ANSWER_MODEL or ANSWER_SERVER_URL in config/settings.py. It said: {said}",
+            f"The model server doesn't know the model '{server.model}', or its address is wrong. Correct "
+            f"{server.name}_MODEL or {server.name}_SERVER_URL in config/settings.py. It said: {said}",
             status=502, code="model_missing",
         )
     if status in (402, 429):
@@ -129,19 +143,19 @@ def refused(status: int, body: str) -> RavenError:
 
 # ── asking ─────────────────────────────────────────────────────────────────────
 
-def _headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {ANSWER_API_KEY}"} if ANSWER_API_KEY else {}
+def _headers(server: Server) -> dict[str, str]:
+    return {"Authorization": f"Bearer {server.key}"} if server.key else {}
 
 
-def _body(messages: list[dict], stream: bool, options: dict | None) -> dict:
+def _body(server: Server, messages: list[dict], stream: bool, options: dict | None) -> dict:
     wanted = {
-        "max_tokens": MAX_NEW_TOKENS, "temperature": TEMPERATURE, **ANSWER_OPTIONS, **(options or {}),
+        "max_tokens": MAX_NEW_TOKENS, "temperature": TEMPERATURE, **server.options, **(options or {}),
     }
-    kept = {_other_names.get(name, name): value for name, value in wanted.items() if name not in _left_out}
-    return {"model": ANSWER_MODEL, "messages": messages, **kept, "stream": stream}
+    kept = {server.other_names.get(name, name): value for name, value in wanted.items() if name not in server.left_out}
+    return {"model": server.model, "messages": messages, **kept, "stream": stream}
 
 
-def _learn(status: int, reply: str, body: dict) -> bool:
+def _learn(server: Server, status: int, reply: str, body: dict) -> bool:
     """
     Some models turn down a request over one option: a temperature they don't
     have, or a length limit that goes by another name. Remember that, and say
@@ -151,33 +165,33 @@ def _learn(status: int, reply: str, body: dict) -> bool:
         return False
     said = _what_it_said(reply)
     if "max_tokens" in body and "max_completion_tokens" in said:
-        _other_names["max_tokens"] = "max_completion_tokens"
+        server.other_names["max_tokens"] = "max_completion_tokens"
         return True
     for name in sorted(set(body) - ALWAYS_SENT, key=len, reverse=True):
         # A length limit that is too high is for the user to correct
         if "max" not in name and re.search(rf"\b{re.escape(name)}\b", said):
             log.warning("The model server doesn't take '%s', so Raven leaves it out. It said: %s", name, said)
-            _left_out.add(name)
+            server.left_out.add(name)
             return True
     return False
 
 
-def _client() -> httpx.Client:
-    return httpx.Client(timeout=httpx.Timeout(MODEL_TIMEOUT, connect=CONNECT_TIMEOUT), headers=_headers())
+def _client(server: Server) -> httpx.Client:
+    return httpx.Client(timeout=httpx.Timeout(MODEL_TIMEOUT, connect=CONNECT_TIMEOUT), headers=_headers(server))
 
 
-def check() -> str | None:
+def check(server: Server = ANSWERS) -> str | None:
     """Return what is wrong with the model server, or None when it answers."""
-    if CLAUDE:
+    if server.is_claude:
         from app import claude
 
-        return claude.check()
+        return claude.check(server)
     try:
-        with httpx.Client(timeout=CONNECT_TIMEOUT, headers=_headers()) as client:
-            reply = client.get(f"{URL}/models")
+        with httpx.Client(timeout=CONNECT_TIMEOUT, headers=_headers(server)) as client:
+            reply = client.get(f"{server.url}/models")
     except (httpx.HTTPError, httpx.InvalidURL):
-        return not_answering().message
-    return None if reply.is_success else refused(reply.status_code, reply.text).message
+        return not_answering(server).message
+    return None if reply.is_success else refused(server, reply.status_code, reply.text).message
 
 
 class Answer:
@@ -189,27 +203,27 @@ class Answer:
         self.usage = usage or {}
 
 
-def complete(messages: list[dict], options: dict | None = None) -> Answer:
+def complete(messages: list[dict], options: dict | None = None, server: Server = ANSWERS) -> Answer:
     """Ask for a whole answer."""
-    if CLAUDE:
-        stream = AnswerStream(messages, options)
+    if server.is_claude:
+        stream = AnswerStream(messages, options, server)
         text = "".join(stream)
         return Answer(text, stream.finish_reason or "stop", stream.usage)
     try:
-        with _client() as client:
+        with _client(server) as client:
             while True:
-                body = _body(messages, False, options)
-                reply = client.post(f"{URL}/chat/completions", json=body)
-                if reply.is_success or not _learn(reply.status_code, reply.text, body):
+                body = _body(server, messages, False, options)
+                reply = client.post(f"{server.url}/chat/completions", json=body)
+                if reply.is_success or not _learn(server, reply.status_code, reply.text, body):
                     break
     except (httpx.ConnectError, httpx.ConnectTimeout, httpx.InvalidURL, httpx.UnsupportedProtocol) as error:
-        raise not_answering() from error
+        raise not_answering(server) from error
     except httpx.TimeoutException as error:
         raise too_slow() from error
     except httpx.HTTPError as error:
         raise cut_short() from error
     if not reply.is_success:
-        raise refused(reply.status_code, reply.text)
+        raise refused(server, reply.status_code, reply.text)
     try:
         data = reply.json()
         choice = data["choices"][0]
@@ -234,8 +248,8 @@ class AnswerStream:
     even halfway through. Call close() to stop the model early.
     """
 
-    def __init__(self, messages: list[dict], options: dict | None = None):
-        self._heard = Heard()
+    def __init__(self, messages: list[dict], options: dict | None = None, server: Server = ANSWERS):
+        self._heard, self._server = Heard(), server
         self._pieces = self._read(messages, options)
 
     @property
@@ -253,12 +267,13 @@ class AnswerStream:
         self._pieces.close()
 
     def _read(self, messages: list[dict], options: dict | None) -> Iterator[str]:
-        if CLAUDE:
+        if self._server.is_claude:
             from app import claude
 
-            arriving = claude.pieces(messages, {**ANSWER_OPTIONS, **_without_tuning(options)}, self._heard)
+            wanted = {**self._server.options, **_without_tuning(options)}
+            arriving = claude.pieces(self._server, messages, wanted, self._heard)
         else:
-            arriving = _pieces(messages, options, self._heard)
+            arriving = _pieces(self._server, messages, options, self._heard)
         said_something, thoughts = False, thinking.Remover()
         try:
             for piece in arriving:
@@ -281,19 +296,19 @@ def _without_tuning(options: dict | None) -> dict:
     return {name: value for name, value in (options or {}).items() if name in ("max_tokens", "stop")}
 
 
-def _pieces(messages: list[dict], options: dict | None, heard: Heard) -> Iterator[str]:
+def _pieces(server: Server, messages: list[dict], options: dict | None, heard: Heard) -> Iterator[str]:
     """The pieces of an answer from a server that speaks the OpenAI language."""
     try:
-        with _client() as client:
+        with _client(server) as client:
             again = True
             while again:
                 again = False
-                body = _body(messages, True, options)
-                with client.stream("POST", f"{URL}/chat/completions", json=body) as reply:
+                body = _body(server, messages, True, options)
+                with client.stream("POST", f"{server.url}/chat/completions", json=body) as reply:
                     if not reply.is_success:
                         said = reply.read().decode("utf-8", "replace")
-                        if not _learn(reply.status_code, said, body):
-                            raise refused(reply.status_code, said)
+                        if not _learn(server, reply.status_code, said, body):
+                            raise refused(server, reply.status_code, said)
                         again = True
                         continue
                     for line in reply.iter_lines():
@@ -305,7 +320,7 @@ def _pieces(messages: list[dict], options: dict | None, heard: Heard) -> Iterato
                         if piece := _piece(data, heard):
                             yield piece
     except (httpx.ConnectError, httpx.ConnectTimeout, httpx.InvalidURL, httpx.UnsupportedProtocol) as error:
-        raise not_answering() from error
+        raise not_answering(server) from error
     except httpx.TimeoutException as error:
         raise too_slow() from error
     except httpx.HTTPError as error:

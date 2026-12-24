@@ -71,6 +71,18 @@ NOTES_READ_TOKENS   = 6000  # how much of the document it reads for that
 NOTES_AT_ONCE       = 4     # requests at the same time
 CONTEXT_MAX_TOKENS  = 8000  # what the model gets to read: the best passages first, then what stands around them
 
+# ── Connecting facts ───────────────────────────────────────────────────────────
+# Facts from different documents, each with its date and version, for questions that no
+# single passage answers. They are collected with: uv run python -m app.facts
+CONNECT_FACTS       = True   # use them where they have been collected
+FACTS_MAX_TOKENS    = 1500   # of CONTEXT_MAX_TOKENS, for facts from documents the model doesn't read anyway
+FACTS_AT_ONCE       = 4      # passages read at the same time
+# The model that reads the documents. Empty means the one that writes the answers.
+FACTS_SERVER_URL    = ""
+FACTS_API_KEY       = os.environ.get("RAVEN_FACTS_KEY", "")
+FACTS_MODEL         = ""
+FACTS_OPTIONS       = {}
+
 # ── Cross-encoder re-ranker ────────────────────────────────────────────────────
 
 # ── FastAPI service ────────────────────────────────────────────────────────────

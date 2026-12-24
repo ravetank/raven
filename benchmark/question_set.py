@@ -180,6 +180,27 @@ def proves(collection: str, file: str, text: str, question: Question) -> set[int
     }
 
 
+def facts_prove(collection: str, file: str, table: str, question: Question) -> set[int]:
+    """
+    Which items of the proof a table of facts holds. A fact quotes only a few
+    words, so most of the shorter of the two quotes has to be in the other,
+    with every number that the proof needs.
+    """
+    if collection != question.collection:
+        return set()
+    rows = [(squash(row), squash(row.strip(" |").rpartition("|")[2])) for row in table.splitlines()]
+
+    def shows(row: str, words: str, quote: str) -> bool:
+        wanted = squash(quote)
+        shared = SequenceMatcher(None, words, wanted, autojunk=False).find_longest_match().size
+        return bool(words) and shared >= 0.6 * min(len(words), len(wanted)) and all(n in row for n in _digits(quote))
+
+    return {
+        number for number, item in enumerate(question.proof)
+        if any(same_file(file, quote.file) and shows(row, words, quote.text) for quote in item for row, words in rows)
+    }
+
+
 # ── is the answer right? ───────────────────────────────────────────────────────
 
 def _plain(text: str) -> str:

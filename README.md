@@ -591,6 +591,36 @@ for plain numbers and no list, or set `LIST_SOURCES` to `False` for all apps.
 
 ---
 
+## Facts from many documents
+
+Some questions have no answer in any single passage: which of three machines is the
+quietest, or what the part costs that someone names in another document. For those,
+Raven can collect the facts in your documents beforehand:
+
+```bash
+uv run python -m app.facts                    # every folder, or on where it stopped
+uv run python -m app.facts --corpus synths    # one folder
+uv run python -m app.facts --status           # how far it is
+uv run python -m app.facts --remove synths    # forget the facts of a folder
+```
+
+A model reads every passage once and lists what it says, each fact with its version,
+its date and the exact words. Raven keeps a fact only when those words are in the
+passage and so is every number. That is one request per passage, so a large collection
+takes a night. Stop it with Ctrl+C whenever you like: what is there is used already,
+and the next run goes on. After an ingest, run it again, and only what is new or changed
+is read. A fact from a document that has changed since is never used.
+
+With facts, a question first finds the facts that fit it, and then the facts about what
+those name. The model reads them as a table beside the passages, with the instruction to
+keep versions, dates and products apart. Citations work as for any other sentence.
+
+By default the model that writes the answers does the reading. `FACTS_SERVER_URL`,
+`FACTS_MODEL` and `RAVEN_FACTS_KEY` choose another one, and `CONNECT_FACTS = False`
+leaves the facts out of the answers.
+
+---
+
 ## Configuration Reference
 
 **`config/settings.py`** — single source of truth for all tunables:
