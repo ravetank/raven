@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import preprocess
-from app import ingest, reading, store
+from app import embedder, ingest, reading, store
 from app.collecting import write_whole
 from app.errors import RavenError
 from config import settings
@@ -62,6 +62,8 @@ def add(path: Path, name: str = "", say: Callable[[str], None] = print) -> Added
     if not files and not any(_within(Path(each["from"]), path) for each in before.values()):
         raise RavenError(f"There is nothing in {path} that Raven can read. It reads PDFs, pictures of pages, .md and .txt.",
                          400, "nothing_to_read")
+    if files and (problem := embedder.check()):
+        raise RavenError(problem, 503, "embedder_unavailable")  # before hours of reading, and not after them
     there.mkdir(parents=True, exist_ok=True)
     marks = {file: mark for file in files if (mark := _mark(file, done, root))}
     files = list(marks)

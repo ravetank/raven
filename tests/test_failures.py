@@ -118,7 +118,7 @@ def test_a_changed_embedder_is_refused_with_the_way_out(filled, monkeypatch):
         response = filled.ask("lorebook", client=client)
         assert response.status_code == 409
         assert "embeddinggemma-2:270m" in message(response) and "bge-m3" in message(response)
-        assert "app.ingest" in message(response)
+        assert "raven ingest" in message(response)
         assert "read with the embedder" in str(client.get("/health", params={"deep": True}).json()["problems"])
     for folder in ("risuai_docs", "audacity_manual"):
         filled.ingest.ingest_corpus(filled.raw / folder, folder)

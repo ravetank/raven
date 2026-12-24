@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import sys
 import tomllib
 from pathlib import Path
 
@@ -18,13 +19,22 @@ NOT_YOURS = {"BASE_DIR", "DATA_DIR", "RAW_DIR", "OWN_FILE"}  # where Raven is, w
 IN_ENVIRONMENT = re.compile(r'^([A-Z][A-Z_]*)\s*=\s*os\.environ\.get\("(\w+)"', re.M)
 
 BEGINNING = """\
-# Your own settings for Raven. What each one does stands in config/settings.py.
+# Your own settings for Raven. What each one does is told by: raven set NAME
 # Raven reads this file when it starts. A line that you take out goes back to its default.
 """
 
 
 class WrongSetting(Exception):
     """Something in settings.toml that Raven can't use."""
+
+
+LEAST_AND_MOST = {  # where a number outside would only lead to an error later on
+    "API_PORT": (1, 65535), "CHECKER_LIMIT": (0, 1), "CHUNK_SIZE": (50, 8000), "SCAN_DPI": (72, 600), "TEMPERATURE": (0, 5),
+    **dict.fromkeys(("DENSE_TOP_K", "SPARSE_TOP_K"), (1, 500)), "RERANK_TOP_N": (1, 100), "RERANKER_MAX_LENGTH": (64, 32768),
+    "CONTEXT_MAX_TOKENS": (500, 2_000_000), "NOTES_READ_TOKENS": (100, 2_000_000), "RESEARCH_PAGES": (1, 1000),
+    **dict.fromkeys(("MAX_NEW_TOKENS", "MODEL_TIMEOUT", "RESEARCH_TIMEOUT", "RESEARCH_SEARCHES"), (1, 1_000_000)),
+    **dict.fromkeys(("FACTS_AT_ONCE", "NOTES_AT_ONCE", "RESEARCH_AT_ONCE"), (1, 64)),
+}
 
 
 def names(known: dict) -> set[str]:
@@ -49,6 +59,9 @@ def fitting(name: str, value: object, known: dict) -> object:
             raise WrongSetting(f"{name} is a whole number")
         if value < 0:
             raise WrongSetting(f"{name} can't be less than 0")
+        least, most = LEAST_AND_MOST.get(name, (0, math.inf))
+        if not least <= value <= most:
+            raise WrongSetting(f"{name} is a number from {least} to {most}")
         return int(value) if isinstance(usual, int) else float(value)
     if isinstance(usual, str):
         if isinstance(value, str):
@@ -83,14 +96,17 @@ def apply(known: dict, path: Path) -> None:
     """Put your own values in the place of the usual ones. The environment still wins, because it holds for one run."""
     source = Path(known["__file__"]).read_text("utf-8")
     from_outside = {name for name, variable in IN_ENVIRONMENT.findall(source) if os.environ.get(variable)}
-    wrong, fine = [], {}
+    wrong, unknown, fine = [], [], {}
     for name, value in read(path).items():
         try:
             fine[name] = fitting(name, value, known)
         except WrongSetting as error:
-            wrong.append(str(error))
-    if wrong:
-        raise WrongSetting(f"Raven can't use these lines in {path}:\n" + "\n".join(f"  - {each}" for each in wrong))
+            (wrong if name in names(known) else unknown).append(str(error))
+    if unknown:  # a slip, or a setting that only another version of Raven has. Neither is a reason to stand still
+        print(f"Raven leaves these lines in {path} aside:\n" + "\n".join(f"  - {each}" for each in unknown), file=sys.stderr)
+    if wrong and sys.argv[1:2] != ["set"]:  # "raven set" has to run, because it can put them right
+        raise WrongSetting(f"Raven can't use these lines in {path}:\n" + "\n".join(f"  - {each}" for each in wrong)
+                           + "\nCorrect them there, or with: raven set NAME VALUE. Back to the usual value: raven set NAME --default")
     known.update({name: value for name, value in fine.items() if name not in from_outside})
 
 

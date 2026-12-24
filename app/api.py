@@ -64,7 +64,7 @@ def _how_to_start() -> str:
         return HOW_TO_START
     return (
         f"These collections are from an older Raven, in a database that this one doesn't read: {', '.join(old)}. "
-        "Ingest their folders under data/raw again with: uv run python -m app.ingest. Raven leaves the old "
+        "Ingest their folders again with: raven ingest. Raven leaves the old "
         "database in data/chroma alone, so you can delete it once everything is there."
     )
 

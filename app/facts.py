@@ -18,6 +18,7 @@ changed is read the next time. Without facts, Raven works as before.
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import threading
@@ -207,7 +208,7 @@ def _build(folder: str, stop: threading.Event, say: Callable[[str], None]) -> Pr
     passages = store.passages_of(folder, embedder.name)
     if not passages:
         raise RavenError(
-            f"The folder '{folder}' has no passages yet. Ingest it first, with: uv run python -m app.ingest --corpus {folder}",
+            f"The folder '{folder}' has no passages yet. Ingest it first, with: raven ingest --corpus {folder}",
             404, "folder_not_found",
         )
     marks = {passage.id: _mark(passage, server) for passage in passages}
@@ -334,7 +335,7 @@ def _blend(*lists: list[Fact]) -> list[Fact]:
 # ── command ────────────────────────────────────────────────────────────────────
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Collect the facts in your documents")
+    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Collect the facts in your documents")
     parser.add_argument("--corpus", help="only this folder under data/raw")
     parser.add_argument("--status", action="store_true", help="show how far it is, and change nothing")
     parser.add_argument("--remove", metavar="FOLDER", help="forget the facts of a folder. The documents stay")
@@ -346,11 +347,11 @@ def main() -> None:
         print(f"✓ The facts of '{args.remove}' are gone. The documents and their passages are still there")
         return
     if args.status:
-        print("\n".join(map(str, status())) or "No folder is ingested yet")
+        print("\n".join(map(str, status())) or "Raven has no documents yet. Give it a folder of yours: raven add FOLDER")
         return
     folders = [args.corpus] if args.corpus else store.folders(embedder.name)
     if not folders:
-        raise RavenError("No folder is ingested yet. Start with: uv run python -m app.ingest", 404, "folder_not_found")
+        raise RavenError("Raven has no documents yet. Give it a folder of yours: raven add FOLDER", 404, "folder_not_found")
     stop = threading.Event()
     for folder in folders:
         build(folder, stop)

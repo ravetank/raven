@@ -26,6 +26,7 @@ Usage:
 
 import argparse
 import copy
+import os
 import re
 import sys
 import time
@@ -368,7 +369,7 @@ def scrape_plugin(
 # ── entry point ────────────────────────────────────────────────────────────────
 
 def main():
-    parser = argparse.ArgumentParser(description="Batch OBS plugin scraper")
+    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Collect the pages and discussions of OBS plugins")
     parser.add_argument("--input",   required=True, help="Input file with plugin URLs")
     parser.add_argument("--out",     default=None,  help="Name of the folder in Raven's data (default: obs_plugins)")
     parser.add_argument("--dry-run", action="store_true")

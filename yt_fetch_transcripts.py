@@ -26,6 +26,7 @@ import argparse
 import difflib
 import html
 import json
+import os
 import re
 import sys
 import tempfile
@@ -249,7 +250,7 @@ def save_video(video: dict, spoken: list[tuple[float, str]], out_file: Path) -> 
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Download transcripts for curated YouTube videos")
+    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Collect what is said in the videos you chose")
     parser.add_argument("--metadata",  required=True, help="Metadata JSON from yt_fetch_metadata.py")
     parser.add_argument("--titles",    required=True, help="Curated titles file (one title per line)")
     parser.add_argument("--out",       default=None,  help="Name of the folder in Raven's data (default: yt_<channel>)")

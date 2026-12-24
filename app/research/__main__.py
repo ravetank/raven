@@ -19,6 +19,7 @@ collection when you name them with --collect, and in no other way.
 """
 
 import argparse
+import os
 import sys
 
 from app import offline
@@ -31,7 +32,7 @@ from app.research.sort import STOPS, stops
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("request", nargs="?", help="what you want to know about, in your own words")
     parser.add_argument("--start", action="append", default=[], metavar="ADDRESS", help="a page or site to begin with")
     parser.add_argument("--without", action="append", default=[], metavar="SITE", help="a site you don't want")
@@ -55,6 +56,8 @@ def main() -> int:
         for folder in every():
             run = Research.load(folder)
             print(f"{folder.name}: {run.subject.about}, {len(run.sources)} pages, {run.state}")
+        if not every():
+            print('Nothing is researched yet. Begin with: raven research "what you want to know"')
         return 0
     if given.collect:
         if not given.into or not given.pages:
@@ -98,6 +101,9 @@ def main() -> int:
         cost = estimate(given.limit)
         if service():
             print(f"{cost.searches} searches at most with {service().title}. {cost}")
+        elif not given.start:
+            raise RavenError("Raven has no search service yet. Choose one with: raven set SEARCH_SERVICE tavily (or exa, brave, searxng). "
+                             "Without one, give it pages to begin with: --start https://example.com", 400, "no_search_service")
         else:
             print("No search service is set, so Raven only follows links from the pages you gave.")
         if not given.yes and not _agreed("Begin?"):
@@ -115,7 +121,7 @@ def main() -> int:
     try:
         run.run(lambda said: print(f"  {said}", flush=True))
     except KeyboardInterrupt:
-        print(f"\nStopped. Go on with: uv run python -m app.research --go-on {run.folder.name}")
+        print(f"\nStopped. Go on with: raven research --go-on {run.folder.name}")
         return 130
     judge(run, given)
     show(run)

@@ -210,12 +210,12 @@ class Collection:
                 raise RavenError(
                     f"These folders were read with the embedder '{', '.join(others)}', and Raven now uses "
                     f"'{embedder}': {stale}. The two can't be compared. Ingest them again with "
-                    "uv run python -m app.ingest, or set EMBED_MODEL back.", 409, "embedder_changed",
+                    "raven ingest, or set EMBED_MODEL back.", 409, "embedder_changed",
                 )
             if len({place for _, _, place in folders}) > 1:
                 raise RavenError(
                     f"The embedder '{embedder}' has changed the size of its vectors, and only some folders were read "
-                    "again since. Do the rest with: uv run python -m app.ingest --reset", 409, "embedder_changed",
+                    "again since. Do the rest with: raven ingest --reset", 409, "embedder_changed",
                 )
             self._table = _database().open_table(folders[0][2])
             self._table.checkout(self._table.version)
@@ -322,7 +322,7 @@ def replace_folder(folder: str, embedder: str, staying: list[str], new: Iterator
     if staying and table.name != _place_of(folder, embedder):
         raise RavenError(
             f"The embedder '{embedder}' now makes vectors of another size than before. Read the whole folder "
-            f"again with: uv run python -m app.ingest --corpus {folder} --reset", 409, "embedder_changed",
+            f"again with: raven ingest --corpus {folder} --reset", 409, "embedder_changed",
         )
     size = table.schema.field("vector").type.list_size
     count = 0

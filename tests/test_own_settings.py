@@ -34,13 +34,13 @@ def test_the_environment_wins_for_one_run(file):
 
 
 @pytest.mark.parametrize("line, said", [
-    ("TEMPRATURE = 0.5", "there is no setting TEMPRATURE"), ("ANSWER_MODLE = 'x'", "Did you mean ANSWER_"),
     ("TEMPERATURE = 'hot'", "TEMPERATURE is a number"), ("API_PORT = 80.5", "API_PORT is a whole number"),
     ("GUIDED_SEARCH = 1", "GUIDED_SEARCH is true or false"), ("API_PORT = true", "API_PORT is a number"),
     ("CHUNK_SIZE = -1", "can't be less than 0"), ("TEMPERATURE = nan", "TEMPERATURE is a number"),
     ("ANSWER_MODEL = 3", "ANSWER_MODEL is text"), ("RESEARCH_WITHOUT = 'a.com'", "is a list"),
     ("RESEARCH_WITHOUT = [1]", "holds text"), ("RESEARCH_MODEL_PRICE = [1]", "holds 2 numbers"),
-    ("ANSWER_OPTIONS = 'fast'", "holds names with values"), ("DATA_DIR = '/tmp'", "there is no setting DATA_DIR"),
+    ("ANSWER_OPTIONS = 'fast'", "holds names with values"),
+    ("API_PORT = 99999", "a number from 1 to 65535"), ("CHUNK_SIZE = 3", "a number from 50"),
     ("TEMPERATURE 0.5", "can't read"),
 ])
 def test_a_wrong_line_is_named_and_raven_does_not_start(file, line, said):
@@ -48,6 +48,29 @@ def test_a_wrong_line_is_named_and_raven_does_not_start(file, line, said):
     file.write_text(f"EMBED_MODEL = 'fine'\n{line}\n", "utf-8")
     done = start(file.parent)
     assert done.returncode and said in done.stderr and "Traceback" not in done.stderr and "settings.toml" in done.stderr
+
+
+@pytest.mark.parametrize("line, said", [
+    ("TEMPRATURE = 0.5", "there is no setting TEMPRATURE"), ("ANSWER_MODLE = 'x'", "Did you mean ANSWER_"), ("DATA_DIR = '/tmp'", "there is no setting DATA_DIR"),
+])
+def test_an_unknown_line_is_named_and_left_aside(file, line, said):
+    """After going back to an older Raven there can be settings that it doesn't have yet."""
+    file.parent.mkdir()
+    file.write_text(f"ANSWER_MODEL = 'fine'\n{line}\n", "utf-8")
+    done = start(file.parent)
+    assert done.returncode == 0 and done.stdout.startswith("fine") and said in done.stderr
+
+
+def test_a_wrong_line_can_be_put_right_with_the_command(file):
+    file.parent.mkdir()
+    file.write_text("TEMPERATURE = 'hot'\nAPI_PORT = 0\n", "utf-8")
+
+    def raven(*words):
+        return subprocess.run([sys.executable, "-m", "app.cli", *words], capture_output=True, text=True, cwd=ROOT, timeout=60, env=os.environ | {"RAVEN_HOME": str(file.parent)})
+
+    assert "raven set NAME --default" in raven("collections").stderr
+    assert raven("set", "TEMPERATURE", "0.4").returncode == 0 and raven("set", "API_PORT", "--default").returncode == 0
+    assert own.read(file) == {"TEMPERATURE": 0.4} and raven("collections").returncode == 0
 
 
 def test_a_change_keeps_everything_else_in_the_file(file):

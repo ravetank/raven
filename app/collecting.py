@@ -5,7 +5,6 @@ document with its details, and reading lists that people wrote or exported.
 """
 
 import json
-import os
 import re
 from pathlib import Path
 from urllib.parse import unquote
@@ -99,9 +98,9 @@ def folder_for(given: str | None, otherwise: str) -> Path:
 
 
 def next_step(folder: Path) -> str:
-    """What to do with a folder that was collected."""
-    command = "raven ingest" if os.environ.get("RAVEN_COMMAND") else "uv run python -m app.ingest"
-    return f"\nNext, make it searchable: {command} --corpus {folder.name}" if folder.parent == settings.RAW_DIR else ""
+    """What to do with a folder that was collected, if anything is in it."""
+    there = folder.parent == settings.RAW_DIR and any(folder.rglob("*.md"))
+    return f"\nNext, make it searchable: raven ingest --corpus {folder.name}" if there else ""
 
 
 def write_whole(path: Path, text: str) -> None:

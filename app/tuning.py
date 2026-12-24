@@ -14,6 +14,7 @@ usual one on questions that it wasn't chosen with.
 import argparse
 import json
 import logging
+import os
 import random
 import re
 import sys
@@ -322,7 +323,7 @@ def _in_words(kept: dict) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Find the search settings that suit a collection")
+    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Find the search settings that suit a collection")
     parser.add_argument("collection", nargs="?", help="the collection, as in 'raven collections'")
     parser.add_argument("--questions", type=int, default=120, help="how many to write and try (default: 120)")
     parser.add_argument("--rerankers", nargs="+", metavar="MODEL", help="rerankers to try, by their names on Hugging Face. 'none' tries only the order")

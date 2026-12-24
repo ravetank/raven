@@ -10,6 +10,7 @@ Usage:
 
 import argparse
 import hashlib
+import os
 import re
 import time
 from pathlib import Path
@@ -125,7 +126,7 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0, w
 
             if reason := sites.refusal(client, url):
                 print(f"  ↷ Left out, because {reason}: {url}")
-                refused.append(url)
+                (refused if sites.of(client, url).is_there else failed).append(url)
                 continue
             pause = max(CRAWL_DELAY, sites.of(client, url).delay)
             print(f"  Fetching: {url}")
@@ -195,7 +196,7 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0, w
 
 if __name__ == "__main__":
     offline.needs_the_internet("The website collector")
-    parser = argparse.ArgumentParser(description="Collect a website, or the part of it below an address")
+    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Collect a website, or the part of it below an address")
     parser.add_argument(
         "--url",
         required=True,
@@ -224,7 +225,10 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
+    args.url = args.url if "://" in args.url else f"https://{args.url}"
     place = urlparse(args.url)
+    if place.scheme not in ("http", "https") or not place.hostname or "." not in place.hostname and place.hostname != "localhost":
+        parser.error(f"--url has to be the address of a page, such as https://docs.example.com/guide, and not {args.url.removeprefix('https://')}")
     # e.g. /some/repo -> some__repo, and a whole site gets its own name
     out_dir = folder_for(args.out, slugify(place.path) if place.path.strip("/") else slugify(place.netloc))
     crawl(root=args.url, out_dir=out_dir, dry_run=args.dry_run, max_pages=args.max_pages, with_permission=args.with_permission)

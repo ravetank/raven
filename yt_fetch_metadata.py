@@ -27,7 +27,7 @@ def run_yt_dlp(options: list[str]) -> subprocess.CompletedProcess:
             capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
     except FileNotFoundError:
-        sys.exit("ERROR: yt-dlp isn't installed. Install it with: uv tool install yt-dlp")
+        sys.exit("ERROR: yt-dlp isn't installed, and Raven needs it for YouTube. How to get it: https://github.com/yt-dlp/yt-dlp/wiki/Installation")
 
 
 def fetch_metadata(channel_url: str) -> list[dict]:
@@ -67,7 +67,7 @@ def fetch_metadata(channel_url: str) -> list[dict]:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Fetch YouTube channel/playlist metadata")
+    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="List the videos of a YouTube channel or playlist, to choose from")
     parser.add_argument("--channel", required=True, help="YouTube channel or playlist URL")
     parser.add_argument("--out",     default=None,  help="Output JSON file path")
     parser.add_argument("--print-titles", action="store_true",
@@ -97,7 +97,7 @@ def main():
         encoding="utf-8"
     )
     print(f"Saved {len(videos)} video records → {out_path}", file=sys.stderr)
-    command = "raven videos" if os.environ.get("RAVEN_COMMAND") else "uv run python yt_fetch_transcripts.py"
+    command = "raven videos"
     print(f"\nNext, keep the titles you want in a text file, one on each line, and run:\n"
           f"  {command} --metadata {out_path} --titles your_titles.txt --out NAME", file=sys.stderr)
 

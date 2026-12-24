@@ -26,6 +26,7 @@ class Rules:
     signals: dict[str, bool] = field(default_factory=dict)  # such as ai-input: False
     keep: bool = True                 # whether pages may be kept to look something up in them
     reason: str = ""                  # why nothing may be read at all, where that isn't said by a rule
+    is_there: bool = True             # whether the site answers
 
     def allow(self, url: str) -> bool:
         if self.reason:
@@ -156,7 +157,7 @@ def _ask_for(client: httpx.Client, address: str) -> Rules:
     try:
         reply = client.get(address, headers={"User-Agent": AGENT}, follow_redirects=True)
     except httpx.HTTPError:
-        return Rules(reason="the site's rules for programs couldn't be read")
+        return Rules(reason="the site can't be reached", is_there=False)
     if reply.is_success:
         return read(reply.content[:LONGEST_FILE].decode("utf-8", "replace"), NAME)
     if reply.status_code == 429 or reply.status_code >= 500:

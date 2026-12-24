@@ -249,7 +249,7 @@ def main(arguments: list[str] | None = None) -> int:
         # In your folder, so that a path means what it says, and without taking a program there for a part of Raven
         paths = os.pathsep.join(filter(None, [str(settings.BASE_DIR), os.environ.get("PYTHONPATH")]))
         return subprocess.run([sys.executable, "-P", "-m", ALSO[arguments[0]][0], *arguments[1:]],
-                              env=os.environ | {"PYTHONPATH": paths, "RAVEN_COMMAND": "1"}).returncode
+                              env=os.environ | {"PYTHONPATH": paths, "RAVEN_COMMAND": f"raven {arguments[0]}"}).returncode
 
     parser = argparse.ArgumentParser(prog="raven", description="Ask questions of your own documents, answered on your own computer")
     parser.add_argument("--version", action="version", version=f"{NAME} {version()}")

@@ -126,7 +126,7 @@ def test_collecting_a_website(raven, run, monkeypatch, capsys):
     monkeypatch.setattr(scraper.httpx, "Client", lambda **kwargs: client)
     run("scraper.py", "--url", site)
     assert [p.name for p in raven.raw.glob("*/*.md")] == ["kwaroran_RisuAI.md"]
-    assert "app.ingest --corpus kwaroran_RisuAI" in capsys.readouterr().out
+    assert "raven ingest --corpus kwaroran_RisuAI" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("given, folder", [
@@ -162,3 +162,22 @@ def test_a_repository_without_an_owner_is_refused(run, capsys):
     with pytest.raises(SystemExit):
         run("github_scraper.py", "--repo", "RisuAI")
     assert "owner/repo" in capsys.readouterr().err
+
+
+# ── first steps that go wrong ──────────────────────────────────────────────────
+
+@pytest.mark.parametrize("words, said", [
+    (["website", "--url", "notaurl"], "has to be the address of a page"),
+    (["website", "--url", "http://127.0.0.1:1/", "--out", "x"], "the site can't be reached"),
+    (["github", "--repo", "nonsense"], "raven github: error"),
+    (["facts"], "raven add FOLDER"),
+    (["research", "a synthesizer"], "raven set SEARCH_SERVICE"),
+    (["research", "--list"], "Nothing is researched yet"),
+    (["tune", "nothing", "--yes"], "There is no collection 'nothing'"),
+    (["assistant", "--help"], "isn't for typing"),
+])
+def test_whoever_begins_in_the_wrong_place_hears_what_to_do(tmp_path, words, said):
+    done = subprocess.run([sys.executable, "-X", "utf8", "-m", "app.cli", *words], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                          timeout=100, stdin=subprocess.DEVNULL, env=os.environ | {"RAVEN_HOME": str(tmp_path)})
+    everything = done.stdout + done.stderr
+    assert said in everything and "Traceback" not in everything and "make it searchable" not in everything

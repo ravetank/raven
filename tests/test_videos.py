@@ -263,5 +263,5 @@ def test_a_missing_yt_dlp_is_explained(collect):
     def missing(command, **kwargs):
         raise FileNotFoundError(command[0])
 
-    with pytest.raises(SystemExit, match="uv tool install yt-dlp"):
+    with pytest.raises(SystemExit, match="yt-dlp isn't installed"):
         collect(missing)

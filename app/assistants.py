@@ -16,6 +16,7 @@ opening an address use
 which passes everything on to the Raven that is running.
 """
 
+import argparse
 import os
 import sys
 from collections.abc import Callable
@@ -246,6 +247,9 @@ def _ask(path: str, body: dict | None = None) -> dict:
 
 
 def main() -> int:
+    argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description=(
+        "Passes the questions of an AI assistant on to the Raven that is running, over MCP. The assistant starts it, and it isn't for typing. "
+        "RAVEN_ADDRESS and RAVEN_API_KEY say where Raven is, if that isn't this computer.")).parse_args()
     server(
         lambda query, collection, limit: Results(**_ask("/v1/search", {"query": query, "collection": collection, "limit": limit})),
         lambda id, around: Document(**_ask("/v1/fetch", {"id": id, "around": around})),

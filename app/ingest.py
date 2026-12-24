@@ -19,6 +19,7 @@ import contextlib
 import glob
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -351,7 +352,7 @@ def _with_vectors(passages: list[Passage], keys: dict[str, str]) -> Iterator[tup
 # ── entry point ────────────────────────────────────────────────────────────────
 
 def main():
-    parser = argparse.ArgumentParser(description="RAG ingestion pipeline")
+    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Make what was collected searchable")
     parser.add_argument(
         "--corpus",
         default=None,
