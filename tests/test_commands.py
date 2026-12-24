@@ -89,6 +89,7 @@ def test_the_service_starts_and_answers(filled):
         f"settings.OLLAMA_BASE_URL = {filled.ollama.url!r}\n"
         f"settings.ANSWER_SERVER_URL = {filled.model.url + '/v1'!r}\n"
         "settings.API_PORT = 18765\n"
+        "settings.CHECKER_MODEL = ''\n"
         "runpy.run_path('main.py', run_name='__main__')\n"
     )
     service = subprocess.Popen(
