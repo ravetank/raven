@@ -22,16 +22,18 @@
       : n > 60 ? 'This model can read 60 at most. Raven still uses 10.' : '';
     const all = [
       { name: 'Model that writes answers', says: 'It reads the passages Raven found and writes the reply. A bigger one writes better and slower.', normal: 'Normally the first one Raven finds on this PC.', choices: ['Mistral Small, TabbyAPI on this PC', 'A model from llama.cpp', 'A paid service, with my key'] },
+      { name: 'Model that finds the passages', says: 'It turns text into something Raven can search by meaning. Changing it means every collection is read again, about 12 minutes for yours. The old one keeps answering until then.', normal: 'Normally the winner of Raven’s own comparison for your size of PC.', choices: ['Raven’s pick for this PC', 'Another one on this PC', 'A paid service, with my key'] },
       { name: 'Passages sent with a question', says: 'More of them catch more detail and make the answer slower.', normal: 'Normally 10.', number: true },
       { name: 'When the documents don’t say', says: 'Raven can stop there, or offer to look on the web. It never fills the hole by guessing.', normal: 'Normally it offers.', choices: ['Say so, and offer to look', 'Say so, and stop'] },
       { name: 'Stay offline', says: 'Nothing goes out at all: no web research, no paid models, no update checks.', normal: 'Normally off. Your documents stay on this PC either way.', choices: ['Off', 'On'] },
       { name: 'Search service for research', says: 'It finds web pages. Your search words go to the one you pick, never your documents.', normal: 'Normally none, until you add a key.', choices: ['Tavily, 1,000 free a month', 'Brave', 'My own SearXNG', 'None, I give the links'] },
       { name: 'Instructions for the model', says: 'What Raven tells the model before each answer, such as the tone or the language.', normal: 'Normally short, with links to the sources.', choices: ['Raven’s own', 'Mine'] },
+      { name: 'Updates', says: 'A new version keeps your collections, and you can go back to the one before.', normal: 'Normally Raven tells you and waits for your yes.', choices: ['Tell me and wait', 'Install at night', 'Never look'] },
       { name: 'Colours', says: 'Light, dark, or the same as Windows.', normal: 'Normally the same as Windows.', choices: ['Same as Windows', 'Light', 'Dark'] },
     ];
     const shown = all.filter((one) => `${one.name} ${one.says}`.toLowerCase().includes(find.trim().toLowerCase()));
     return {
-      told: find.trim() ? `${shown.length} of the 7 on this drawing match` : 'Changes work at once. Nothing here needs a file edited.',
+      told: find.trim() ? `${shown.length} of the ${all.length} on this drawing match` : 'Changes work at once. Nothing here needs a file edited.',
       search: (event) => this.setState({ find: event.target.value }),
       settings: shown.map((one) => {
         const id = one.name.toLowerCase().replace(/[^a-z]+/g, '-');

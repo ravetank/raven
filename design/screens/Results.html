@@ -14,7 +14,7 @@
 <div class="row" style="gap: 4px"><button class="btn bare" type="button">More like this</button><button class="btn" type="button" onClick="{{ one.drop }}">Remove</button></div></li></sc-for>
 </ul>
 <sc-if value="{{ gone }}" hint-placeholder-val="{{ false }}"><div class="row"><p>{{ gone }} removed. Later searches skip it too.</p><button class="btn bare" type="button" onClick="{{ undo }}">Undo</button></div></sc-if>
-<p class="soft">3 pages refused Raven. <a href="#refused">See them</a>, and open one yourself if you want it.</p>
+<details class="card"><summary style="min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700">2 pages refused Raven</summary><p class="soft">Raven never tries to get round a refusal. You can open these yourself and save what you want.</p><ul class="rule" style="list-style: none; padding: 0"><li class="row between" style="padding: 12px 0"><span class="grow">A forum thread that needs an account</span><button class="btn" type="button">Open it</button></li><li class="row between" style="padding: 12px 0"><span class="grow">A review site that lets no programs in</span><button class="btn" type="button">Open it</button></li></ul></details>
 </main>
 <aside class="stack" aria-label="Side topics" style="flex: 1 1 360px; min-width: 0; background: var(--tint); padding: 32px clamp(16px, 2vw, 28px); gap: 16px">
 <h2>You didn’t ask, but</h2>
