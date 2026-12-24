@@ -28,8 +28,11 @@ dependencies = [
 ]
 
 [dependency-groups]
-# For preparing the benchmark's documents, which come in packages packed with zstd
-benchmark = ["zstandard>=0.25.0"]
+# For preparing the benchmark: test pages are drawn with reportlab, and some documents are packed with zstd
+benchmark = [
+    "reportlab>=5.2.0",
+    "zstandard>=0.25.0",
+]
 dev = [
     { include-group = "benchmark" },
     "pip-audit>=2.9.0",
