@@ -77,11 +77,11 @@ def ask(args) -> int:
         print("\n".join(found[:20]))
         print("The questions and documents don't fit together. Run `python -m benchmark prepare` first.")
         return 1
-    made = run.run(questions, args.set, args.rehearse, not args.no_rerank, args.answers)
+    made = run.run(questions, args.set, args.rehearse, not args.no_rerank, args.answers, args.embedder)
     _show_scores(made)
     _missed(made, questions)
     # A part of the questions, or other settings, isn't Raven's score
-    whole = not args.only and not args.set
+    whole = not args.only and not args.set and not args.embedder
     path = Path(args.save) if args.save else LATEST if whole else materials.HOME / "runs" / "last.json"
     if questions_of_yours := [q.id for q in questions if q.use == "your own collections"]:
         # Replies may quote private documents, and scores go to GitHub
@@ -169,6 +169,7 @@ def main(arguments: list[str] | None = None) -> int:
     p.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="try another setting for this run")
     p.add_argument("--save", metavar="FILE", help="where to save the score")
     p.add_argument("--rehearse", action="store_true", help="use a small embedder, for a PC without Ollama")
+    p.add_argument("--embedder", default="", metavar="NAME", help="try an embedder from Hugging Face, inside this program")
     p.add_argument("--no-rerank", action="store_true", help="leave out the reranker")
     p = command("compare", compare, "two saved scores side by side")
     p.add_argument("before")

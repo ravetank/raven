@@ -1,0 +1,51 @@
+name: Compare embedders
+
+# The benchmark's questions, searched with one embedder after another. The
+# reranker comes second, so that both the search itself and the result show.
+on:
+  push:
+    paths: [benchmark/run.py, .github/workflows/compare-embedders.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-embedders-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  search:
+    name: ${{ matrix.model }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - Qwen/Qwen3-Embedding-0.6B
+          - microsoft/harrier-oss-v1-0.6b
+          - microsoft/harrier-oss-v1-270m
+          - google/embeddinggemma-2
+          - BAAI/bge-m3
+          - ibm-granite/granite-embedding-311m-multilingual-r2
+          - ibm-granite/granite-embedding-97m-multilingual-r2
+          - lightonai/DenseOn
+    env:
+      MODEL: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Prepare the documents
+        run: uv run --no-sync python -m benchmark prepare
+      - name: Search
+        run: |
+          uv run --no-sync python -m benchmark run --embedder "$MODEL" --no-rerank --save search.json
+          uv run --no-sync python -m benchmark run --embedder "$MODEL" --save reranked.json
+      - name: Every result, to compare later
+        run: for f in search reranked; do echo "$f $(gzip -9c $f.json | base64 -w0)"; done

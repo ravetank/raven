@@ -111,9 +111,9 @@ def _sidecar(path: Path) -> Path:
     return path.parent / f"{path.stem}.meta.json"
 
 
-def version_of(path: Path, embedder: str) -> str:
+def version_of(path: Path, embedder: Embedder) -> str:
     """A mark that changes when the file, its title file or the settings do."""
-    settings = json.dumps([PIPELINE_VERSION, embedder, CHUNK_SIZE, CHUNK_OVERLAP, PASSAGE_NOTES])
+    settings = json.dumps([PIPELINE_VERSION, embedder.name, embedder.text_format, CHUNK_SIZE, CHUNK_OVERLAP, PASSAGE_NOTES])
     digest = hashlib.sha256(settings.encode())
     for part in (path, _sidecar(path)):
         content = part.read_bytes() if part.exists() else b""
@@ -163,7 +163,7 @@ def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str
     """
     texts = {passage.id: passage.about_and_text for passage in passages}
     # A rebuild makes every vector again, so it doesn't use those of a stopped update.
-    keys = {i: hashlib.sha256(json.dumps([embedder.name, again, text]).encode()).hexdigest() for i, text in texts.items()}
+    keys = {i: hashlib.sha256(json.dumps([embedder.name, embedder.text_format, again, text]).encode()).hexdigest() for i, text in texts.items()}
     wanted = {key: texts[i] for i, key in keys.items()}
     for key in store.kept(list(wanted)):
         del wanted[key]
@@ -172,7 +172,7 @@ def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str
     left = list(wanted)
     for start in range(0, len(left), EMBED_AT_ONCE):
         some = left[start:start + EMBED_AT_ONCE]
-        vectors = embedder.embed([wanted[key] for key in some])
+        vectors = embedder.passages([wanted[key] for key in some])
         store.keep({key: np.asarray(v, np.float32).tobytes() for key, v in zip(some, vectors, strict=True)})
         done = start + len(some)
         if done % (EMBED_AT_ONCE * 10) == 0 or done == len(left):
@@ -221,7 +221,7 @@ def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
 
     source, embedder = corpus_dir.name, get_embedder()
     stored = store.stored(source, embedder.name)
-    wanted = {file: version_of(path, embedder.name) for file, path in files.items()}
+    wanted = {file: version_of(path, embedder) for file, path in files.items()}
     unchanged = {} if reset else {file for file, version in wanted.items() if version in stored.get(file, {})}
     gone = set(stored) - set(files)
 

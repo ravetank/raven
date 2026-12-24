@@ -586,8 +586,11 @@ For programs, the reply also has a `sources` field: `number`, `title`, `url`, `s
 
 ```python
 # Embedding
-EMBED_MODEL         = "qwen3-embedding:0.6b"   # 1024 dims
-EMBED_DIM           = 1024
+EMBED_MODEL           = "qwen3-embedding:0.6b"
+OLLAMA_BASE_URL       = "http://localhost:11434"
+EMBED_SERVER_URL      = ""  # another server than Ollama, such as "http://localhost:8080/v1"
+EMBED_QUESTION_FORMAT = ""  # known by the model's name when empty
+EMBED_TEXT_FORMAT     = ""
 
 # Reranker
 RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"
@@ -798,6 +801,10 @@ And update settings.py TABBY_BASE_URL if the Windows host IP also changed.
 ### "These folders were read with the embedder ..."
 Vectors of two embedders can't be compared, so Raven doesn't search a mix. After
 changing `EMBED_MODEL`, ingest every folder again with `uv run python -m app.ingest`.
+Any embedder works, in Ollama or on a server that speaks the OpenAI language
+(`EMBED_SERVER_URL`). Raven knows the words that the usual models want in front of a
+question or a passage. For a model it doesn't know, set `EMBED_QUESTION_FORMAT` and
+`EMBED_TEXT_FORMAT` from the model's own page.
 The old vectors keep working until then if you set the old model back.
 
 ---

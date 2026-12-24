@@ -30,7 +30,7 @@ NOT_SCORED = {
     "BASE_DIR", "DATA_DIR", "RAW_DIR", "API_HOST", "API_PORT", "API_KEY",
     "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "TABBY_BASE_URL", "TABBY_API_KEY",
     "GENERATION_MODEL", "MODEL_TIMEOUT", "RERANKER_DEVICE", "LIST_SOURCES",
-    "SCAN_SERVER_URL", "SCAN_API_KEY", "READING_DEVICE",
+    "SCAN_SERVER_URL", "SCAN_API_KEY", "READING_DEVICE", "EMBED_SERVER_URL", "EMBED_API_KEY",
 }
 
 JUDGE = """You compare a reply with the known right answer to a question. Reply with one word.
@@ -118,6 +118,7 @@ def use_small_embedder() -> None:
 
     import app.ingest
     import app.retriever
+    from app.embedder import Embedder
 
     name = "sentence-transformers/all-MiniLM-L6-v2"
     tokenizer = Tokenizer.from_file(hf_hub_download(name, "tokenizer.json"))
@@ -125,18 +126,41 @@ def use_small_embedder() -> None:
     tokenizer.enable_padding()
     model = onnxruntime.InferenceSession(hf_hub_download(name, "onnx/model.onnx"), providers=["CPUExecutionProvider"])
 
-    class Small:
-        def __init__(self) -> None:
-            self.name = name
-
-        def embed(self, texts: list[str]) -> list[list[float]]:
+    class Small(Embedder):
+        def _embed(self, texts: list[str]) -> list[list[float]]:
             read = tokenizer.encode_batch(texts)
             ids, mask = (np.array([getattr(r, part) for r in read], np.int64) for part in ("ids", "attention_mask"))
             words = model.run(None, {"input_ids": ids, "attention_mask": mask, "token_type_ids": np.zeros_like(ids)})[0]
             sums = (words * mask[..., None]).sum(1)
             return (sums / np.linalg.norm(sums, axis=1, keepdims=True)).tolist()
 
-    app.ingest.get_embedder = app.retriever.get_embedder = Small
+    app.ingest.get_embedder = app.retriever.get_embedder = lambda: Small(name)
+
+
+def use_embedder_here(name: str) -> None:
+    """
+    Run an embedder from Hugging Face inside this program, to compare it with
+    others without setting up a server for each.
+    """
+    from sentence_transformers import SentenceTransformer
+
+    import app.ingest
+    import app.retriever
+    from app.embedder import Embedder
+
+    model = SentenceTransformer(name, model_kwargs={"dtype": "float32"})
+    model.max_seq_length = min(model.max_seq_length or 1024, 1024)
+    known: dict[str, list[float]] = {}  # "everything" holds each passage once more
+
+    class Here(Embedder):
+        def _embed(self, texts: list[str]) -> list[list[float]]:
+            new = [text for text in dict.fromkeys(texts) if text not in known]
+            if new:
+                vectors = model.encode(new, batch_size=8, normalize_embeddings=True, show_progress_bar=False)
+                known.update(zip(new, vectors.tolist(), strict=True))
+            return [known[text] for text in texts]
+
+    app.ingest.get_embedder = app.retriever.get_embedder = lambda: Here(name)
 
 
 def build(collections: list[str]) -> dict[str, int]:
@@ -224,7 +248,9 @@ def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dic
     return results, times
 
 
-def run(questions: list[Question], changes: list[str], rehearse: bool, rerank: bool, answers: bool) -> dict:
+def run(
+    questions: list[Question], changes: list[str], rehearse: bool, rerank: bool, answers: bool, embedder: str = "",
+) -> dict:
     """Prepare the collections, ask everything and score it."""
     applied = set_up(changes)
     rehearsal = ["a small embedder stood in for Raven's own"] if rehearse else []
@@ -234,6 +260,9 @@ def run(questions: list[Question], changes: list[str], rehearse: bool, rerank: b
         rehearsal.append("PDFs were read without the models that find headings, tables and scans")
     if rehearse:
         use_small_embedder()
+    if embedder:
+        rehearsal.append(f"{embedder} ran inside the benchmark in place of Raven's own embedder")
+        use_embedder_here(embedder)
     sizes = build(list(dict.fromkeys(q.collection for q in questions)))
     results, times = ask_all(questions, rerank, answers)
     times.sort()

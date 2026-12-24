@@ -2,7 +2,6 @@
 
 import pytest
 
-from tests.faults import fault
 
 
 def search(raven, collection, question, **options):
@@ -67,9 +66,9 @@ def test_punctuation_does_not_hide_a_keyword(raven, question):
     assert [passage.file for passage in found] == ["a.md"]
 
 
-@fault(13, "feat/embedder-choice")
 def test_questions_are_embedded_as_questions(filled):
     """Qwen3 embedders expect an instruction in front of a question, not a document."""
     filled.ollama.requests.clear()
     search(filled, "risuai_docs", "how do lorebooks work")
-    assert filled.ollama.embedded[-1] != "how do lorebooks work"
+    asked = filled.ollama.embedded[-1]
+    assert asked.startswith("Instruct: ") and asked.endswith("Query:how do lorebooks work")

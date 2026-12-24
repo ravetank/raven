@@ -135,7 +135,7 @@ class HybridRetriever:
         # ── 1. Search by meaning and by keyword ───────────────────────────────
         found: dict[str, Passage] = {}
         rankings: list[list[str]] = []
-        for question, vector in zip(questions, self.embedder.embed(questions), strict=True):
+        for question, vector in zip(questions, self.embedder.questions(questions), strict=True):
             for passages in (collection.by_meaning(vector, top_k_dense), collection.by_words(question, top_k_sparse)):
                 found.update({passage.id: passage for passage in passages})
                 rankings.append([passage.id for passage in passages])

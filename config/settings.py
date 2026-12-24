@@ -6,10 +6,18 @@ BASE_DIR        = Path(__file__).resolve().parent.parent
 DATA_DIR        = BASE_DIR / "data"
 RAW_DIR         = DATA_DIR / "raw"
 
-# ── Ollama ─────────────────────────────────────────────────────────────────────
-OLLAMA_BASE_URL     = "http://localhost:11434"
-EMBED_MODEL         = "qwen3-embedding:0.6b"
-EMBED_DIM           = 1024
+# ── Embedder: turns text into numbers that say what it means ───────────────────
+# After another EMBED_MODEL or EMBED_TEXT_FORMAT, ingest every folder again.
+EMBED_MODEL           = "qwen3-embedding:0.6b"
+OLLAMA_BASE_URL       = "http://localhost:11434"
+# Any server that speaks the OpenAI language instead of Ollama, such as
+# "http://localhost:8080/v1" for llama.cpp, vLLM, LM Studio or TabbyAPI.
+EMBED_SERVER_URL      = ""
+EMBED_API_KEY         = os.environ.get("RAVEN_EMBED_KEY", "")
+# What the model wants around a question and a passage, such as "query: {text}".
+# Empty means that Raven goes by the model's name, see app/embedder.py.
+EMBED_QUESTION_FORMAT = ""
+EMBED_TEXT_FORMAT     = ""
 
 # ── Reranker ───────────────────────────────────────────────────────────────────
 RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"
