@@ -167,6 +167,7 @@ class Quote:
     start: int  # its place in the passage's text
     text: str   # as it stands there
     fit: float  # how much of the sentence it covers, from 0 to 1, whatever the question says
+    news: float = 0.0  # the same for what the question didn't say yet. 0 when a number is another one
 
 
 def best_quote(sentence: str, passages: list[Passage], nearest: str = "", question: str = "") -> Quote:
@@ -201,7 +202,14 @@ def best_quote(sentence: str, passages: list[Passage], nearest: str = "", questi
     if not most or (fit < UNSURE and not question):
         return Quote(passages[0], 0, "", 0.0)
     passage, start, text = parts[best]
-    return Quote(passage, start + len(text) - len(text.lstrip()), text.strip(), fit)
+    return Quote(passage, start + len(text) - len(text.lstrip()), text.strip(), fit, _news(said - _telling(question), words, best, seen))
+
+
+def _news(told: set[str], words: list[set[str]], best: int, seen: Counter) -> float:
+    if any(word[0].isdigit() and word not in words[best] for word in told):
+        return 0.0
+    worth = {word: math.log(1 + len(words) / (seen[word] or 1)) * (2 if word[0].isdigit() else 1) for word in told}
+    return sum(worth[word] for word in told & words[best]) / sum(worth.values()) if told else 0.0
 
 
 def _parts(passage: Passage) -> Iterator[tuple[int, str]]:

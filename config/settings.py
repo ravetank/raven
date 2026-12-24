@@ -75,10 +75,10 @@ HISTORY_MAX_TOKENS  = 4000
 # Seconds to wait for the model server to say something. Loading a large model takes a while.
 MODEL_TIMEOUT       = 300
 # What the model is told before every question. A chat app's own system prompt is added after it.
-SYSTEM_PROMPT       = """You are an expert technical assistant with deep knowledge \
-of the ingested documentation corpus.
+SYSTEM_PROMPT       = """You answer questions from someone's own collection of documents, \
+of which you get the excerpts that fit.
 
-Answer questions based on the provided context excerpts. When answering:
+When answering:
 - Be thorough and complete. Never truncate a response mid-sentence or mid-block.
 - If producing code, modules, or structured output, output them in full.
 - If the context does not contain enough information to answer fully, say so \
@@ -89,6 +89,9 @@ explicitly and indicate what additional documentation would be needed.
 
 # Make the numbers in an answer links to the places they stand for, and list its sources under it.
 LIST_SOURCES        = True
+# Small models often forget to say where something stands. Then Raven adds the number itself, behind each sentence that one
+# place in your documents surely says too. Turn it off to see only what the model named.
+ADD_CITATIONS       = True
 # Let answers link to addresses that stand neither in your documents nor in the conversation. That is off, so that a
 # document that talks the model into something can't send anything away. Turn it on only for documents in which you trust
 # every word. Pictures never load, either way.

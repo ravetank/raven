@@ -8,6 +8,23 @@ import logging
 log = logging.getLogger("raven")
 
 
+def hush() -> None:
+    """
+    Loading a model prints a bar for its weights, and that nobody is signed in
+    to Hugging Face, in the middle of someone's first answer. A download still
+    shows how far it is.
+    """
+    from huggingface_hub.utils import are_progress_bars_disabled, enable_progress_bars
+    from huggingface_hub.utils import logging as hub
+    from transformers.utils import logging as transformers
+
+    off = are_progress_bars_disabled()
+    transformers.disable_progress_bar()  # this turns off both
+    if not off:
+        enable_progress_bars()
+    hub.set_verbosity_error()
+
+
 def pick(wanted: str, what: str, setting: str) -> str:
     """
     The wanted device when this PC has it. Otherwise the graphics card with the

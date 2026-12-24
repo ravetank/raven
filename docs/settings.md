@@ -63,6 +63,8 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **`LIST_SOURCES`**, usually `true`. Make the numbers in an answer links to the places they stand for, and list its sources under it.
 
+**`ADD_CITATIONS`**, usually `true`. Small models often forget to say where something stands. Then Raven adds the number itself, behind each sentence that one place in your documents surely says too. Turn it off to see only what the model named.
+
 **`UNKNOWN_LINKS`**, usually `false`. Let answers link to addresses that stand neither in your documents nor in the conversation. That is off, so that a document that talks the model into something can't send anything away. Turn it on only for documents in which you trust every word. Pictures never load, either way.
 
 **`CHECK_ANSWERS`**, usually `true`. Read every answer again, and name the sentences that the documents don't clearly support.

@@ -13,6 +13,8 @@ Raven uses the whole conversation. A follow-up question such as "and how many ca
 
 The model puts a number behind each sentence, and Raven makes that number a link to the place it stands for: the page of a PDF, the moment of a video, or the sentence on a web page, which the browser scrolls to and marks. The list under the answer holds what the answer cites. If an answer has no numbers, the list holds what the model read, and says so. A number that stands for nothing is taken out.
 
+Small models often forget the numbers. Then Raven adds them itself, behind each sentence that one place in your documents surely says too. In a trial with 122 true sentences it did so for 68, and 67 of those numbers led to the right place. `ADD_CITATIONS = false` leaves only what the model named.
+
 Raven finds the sentence by the words and numbers that it shares with the answer. That says where a sentence comes from, and not that the model understood it, so the link is there for you to check.
 
 Your own files open from Raven itself, and only files that are in a collection.

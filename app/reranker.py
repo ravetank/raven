@@ -85,6 +85,7 @@ def load(name: str):
     """The model itself, on the graphics card that the settings name."""
     from sentence_transformers import CrossEncoder
 
+    cards.hush()
     device = cards.pick(RERANKER_DEVICE, "The reranker", "RERANKER_DEVICE")
     try:
         # Many are stored in half precision, which a processor calculates slowly

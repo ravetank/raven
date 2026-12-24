@@ -58,7 +58,8 @@ jobs:
           raven status
           raven ask "What does the Tern 3 need to do a factory reset?" | tee answer.txt
           echo "From the installer to the answer: $(( ($(date +%s) - $(cat began)) / 60 )) minutes, downloads and a slow processor included"
-          grep -E '\]\(' answer.txt
+          grep -E '\[[0-9]+\]' answer.txt | grep -v '^[0-9]' > /dev/null  # a sentence with its source
+          grep -q 'tern-3-manual.md' answer.txt && ! grep -q 'Sources read for' answer.txt
       - name: Run it for chat apps, and stop it
         run: |
           raven start > raven.log 2>&1 &
@@ -137,7 +138,8 @@ jobs:
           raven status
           raven ask "What does the Tern 3 need to do a factory reset?" | Tee-Object answer.txt
           "From the installer to the answer: $([int]((Get-Date) - [datetime](Get-Content began)).TotalMinutes) minutes, downloads and a slow processor included"
-          if (-not (Select-String -Path answer.txt -Pattern '\]\(' -Quiet)) { exit 1 }
+          if (-not (Select-String -Path answer.txt -Pattern 'tern-3-manual.md' -Quiet)) { exit 1 }
+          if (Select-String -Path answer.txt -Pattern 'Sources read for' -Quiet) { exit 1 }  # no sentence had its source
       - name: Run it for chat apps, and stop it
         run: |
           Start-Process cmd "/c raven start > raven.log 2>&1" -WindowStyle Hidden

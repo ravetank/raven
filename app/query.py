@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
+    ADD_CITATIONS,
     CONNECT_FACTS,
     CONTEXT_MAX_TOKENS,
     DEFAULT_COLLECTION,
@@ -346,7 +347,7 @@ class QueryEngine:
             return ready, answer
 
         ready, answer = _fitting(ask)
-        citer = Citer(ready.read, linked, question, ready.guard)
+        citer = Citer(ready.read, linked, question, ready.guard, ADD_CITATIONS and not (options or {}).get("response_format"))
         if stream:
             return CitedStream(answer, citer, ready.steps, lambda cited, reason: self._remember(question, cited, reason),
                                _said_by_them(question, history))
@@ -383,7 +384,7 @@ class QueryEngine:
             return {"answer": NOTHING_FOUND, "sources": [], "citations": [], "steps": [], "finish_reason": "stop",
                     "usage": {}, "check": checker.Check()}
 
-        citer = Citer(ready.read, linked, question, ready.guard)
+        citer = Citer(ready.read, linked, question, ready.guard, ADD_CITATIONS and not (options or {}).get("response_format"))
         text = citer.add(answer.text) + citer.rest()
         self._remember(question, bool(citer.citations), answer.finish_reason)
         return {

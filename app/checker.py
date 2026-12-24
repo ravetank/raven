@@ -212,6 +212,7 @@ class Checker:
             import torch
             from transformers import AutoConfig, AutoModelForSequenceClassification, AutoModelForTokenClassification, AutoTokenizer
 
+            cards.hush()
             self.device = device or cards.pick(settings.CHECKER_DEVICE, "The checker", "CHECKER_DEVICE")
             config = AutoConfig.from_pretrained(name)
             self.marks_words = any("TokenClassification" in kind for kind in config.architectures or [])

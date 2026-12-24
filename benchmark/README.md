@@ -240,6 +240,18 @@ This follows a citation for every part of every answer, and looks in the origina
 
 Two numbers in `app/places.py` were chosen with these same questions: how much the words of a question count, and how much a long sentence is held back. So this score is a little kinder than one on new documents would be.
 
+## Numbers that the model forgot
+
+When a model names no source for a sentence, Raven looks for a place that says the same. `FIT` and `NEWS` in `app/citations.py` say how much of the sentence that place has to cover: all of it, and what the question didn't say yet. They were chosen on December 24, 2026 with the 122 true sentences of `planted.toml` whose proof was among what Raven had read, beside the same ones with an error in them and 165 ways to say that the documents don't tell:
+
+| `NEWS` | True sentences with a number | of which right | With a planted error | Refusals |
+|---|---|---|---|---|
+| 0.4 | 80 | 78 | 44 | 0 |
+| **0.6** | **68** | **67** | **30** | **0** |
+| 0.8 | 40 | 39 | 16 | 0 |
+
+Words can't tell a sentence from the same one with a small error in it. The number then leads to the place that shows the error, and the check of the answer looks for it too.
+
 ## The check before a release
 
 `gate` says whether a version may be released, and GitHub runs it on every branch named `release/...` and on every tag. It says no when:

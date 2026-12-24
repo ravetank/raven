@@ -50,7 +50,7 @@ def test_a_citation_opens_the_page_it_is_on(raven):
     raven.model.answer = "It has a fuse of 6.3 A [1]."
     reply = raven.ask("which fuse", model="notes").json()
     assert reply["citations"] == [{
-        "number": 1, "sentence": "It has a fuse of 6.3 A", "quote": "The main fuse is 6.3 A.", "place": "page 12",
+        "number": 1, "sentence": "It has a fuse of 6.3 A", "quote": "The main fuse is 6.3 A.", "place": "page 12", "added": False,
         "url": "http://localhost:8765/documents/notes/amp.txt#page=12",
     }]
     said = reply["choices"][0]["message"]["content"]
@@ -150,6 +150,31 @@ def test_citations_are_the_same_however_the_answer_arrives(size):
         (1, "Replace the main fuse with a 6.3 A slow one."), (2, "| Power lamp | green |"),
         (1, ""), (2, "| Warning lamp | red |"), (1, "The amplifier runs on 12 V."),
     ]
+
+
+FORGETFUL = ("Replace the main fuse with a 6.3 A one. The amplifier runs on 12 V. [1] Its colour is e.g. unknown.\n\n"
+             "## The power lamp is green\n\n- The power lamp is green\n- The main fuse costs 3 dollars\n\nWhat does the amplifier run on? "
+             "The amplifier, the documents say, runs on:\n\n```\nThe amplifier runs on 12 V.\n```\n\nThe amplifier runs on 12 V [1]. The amplifier runs on 12 V")
+
+
+@pytest.mark.parametrize("size", [1, 2, 5, 9, 1000])
+def test_a_sentence_that_the_model_gave_no_number_gets_one(size):
+    """Only where one place surely says the same: not on a heading, a question, code or anything with another number."""
+    citer = Citer(read(passage(FUSE), passage(LAMP, "b.md")), linked=False, question="How do I repair it?", fill=True)
+    shown = "".join(citer.add(FORGETFUL[at:at + size]) for at in range(0, len(FORGETFUL), size)) + citer.rest()
+    assert shown == ("Replace the main fuse with a 6.3 A one [1]. The amplifier runs on 12 V. [1] Its colour is e.g. unknown.\n\n"
+                     "## The power lamp is green\n\n- The power lamp is green [2]\n- The main fuse costs 3 dollars\n\nWhat does the amplifier run on? "
+                     "The amplifier, the documents say, runs on:\n\n```\nThe amplifier runs on 12 V.\n```\n\nThe amplifier runs on 12 V [1]. The amplifier runs on 12 V [1]")
+    assert [(c.number, c.added) for c in citer.citations] == [(1, True), (1, False), (2, True), (1, False), (1, True)]
+    assert citer.citations[0].quote == "Replace the main fuse with a 6.3 A slow one."
+
+
+@pytest.mark.parametrize("said", [
+    "The documents don't say what the main fuse is.", "Replace the main fuse with a 10 A one.", "I couldn't find the power lamp of the amplifier.",
+])
+def test_what_no_place_says_gets_no_number(said):
+    citer = Citer(read(passage(FUSE), passage(LAMP, "b.md")), linked=False, question="What is the main fuse, and the power lamp of the amplifier?", fill=True)
+    assert citer.add(said) + citer.rest() == said and not citer.citations
 
 
 def test_links_go_back_to_plain_numbers_for_the_model():

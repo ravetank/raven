@@ -192,7 +192,7 @@ def test_claude_writes_an_answer(filled, claude, stream):
     sent = claude.requests[-1]["body"]
     assert (sent["model"], sent["max_tokens"], sent["stop_sequences"]) == ("some-claude", 500, ["END"])
     assert sent["output_config"] == {"effort": "low"} and "temperature" not in sent
-    assert "expert technical assistant" in sent["system"]
+    assert "own collection of documents" in sent["system"]
     assert [turn["role"] for turn in sent["messages"]] == ["user"]
 
 

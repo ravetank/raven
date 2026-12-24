@@ -137,7 +137,7 @@ def test_a_model_that_fails_halfway_costs_nobody_the_answer(tern, monkeypatch):
 
 
 @pytest.mark.parametrize("kind", ["pairs", "words"])
-def test_both_kinds_of_model_are_read_rightly(tern, tmp_path, kind):
+def test_both_kinds_of_model_are_read_rightly(tern, tmp_path, kind, capfd):
     """A tiny model with made-up weights, so only the reading is tested and not the judgement."""
     torch = pytest.importorskip("torch", reason="PyTorch isn't here. The workflow with the real servers runs this too")
     from tokenizers import Tokenizer, models, pre_tokenizers, processors
@@ -155,7 +155,9 @@ def test_both_kinds_of_model_are_read_rightly(tern, tmp_path, kind):
     model = (BertForTokenClassification if kind == "words" else BertForSequenceClassification)(config).eval()
     model.save_pretrained(tmp_path)
 
+    capfd.readouterr()
     checker = tern.checker.Checker(str(tmp_path), "cpu")
+    assert "Loading" not in capfd.readouterr().err, "it would stand in the middle of the answer"
     [score] = checker.score(["good good bad"], "good bad")
     read = checker.tokenizer("good good bad", "good bad", return_tensors="pt")
     with torch.no_grad():
