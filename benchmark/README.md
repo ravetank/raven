@@ -102,13 +102,15 @@ uv run python -m benchmark.stores lancedb
 | Reranker | First | Of 3 | Of 10 | Time | Licence |
 |---|---|---|---|---|---|
 | hs-rerank-1, Raven's own | 61.9 | 87.6 | 97.0 | 0.7 s | MIT |
+| Granite reranker r2, English only | 64.4 | 85.1 | 97.0 | 10.0 s | Apache 2.0 |
+| bge-reranker-v2-m3 | 65.8 | 84.7 | 96.5 | 13.0 s | Apache 2.0 |
 | Horizon multilingual base | 66.8 | 88.1 | 96.5 | 5.7 s | Apache 2.0 |
 | Horizon multilingual small | 64.9 | 85.1 | 96.0 | 3.4 s | Apache 2.0 |
 | LateOn, English only | 60.4 | 84.2 | 96.0 | 3.9 s | Apache 2.0 |
 | MiniLM, used before | 59.4 | 86.1 | 95.0 | 0.5 s | Apache 2.0 |
 | None | 54.0 | 76.7 | 93.1 | | |
 
-The model reads the best ten, so that column counts most, and there the first three are equal within what 202 questions can tell. hs-rerank-1 is quick even without a graphics card and reads eight languages. On a graphics card, Horizon's base model is worth a try: set `RERANKER_MODEL = "Horizon-Labs/multilingual-reranker-base"`.
+The model reads the best ten, so that column counts most, and there the first five are equal within what 202 questions can tell. hs-rerank-1 is quick even without a graphics card and reads eight languages. On a graphics card, Horizon's base model is worth a try: set `RERANKER_MODEL = "Horizon-Labs/multilingual-reranker-base"`.
 
 ## Comparing embedders
 
