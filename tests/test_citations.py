@@ -269,6 +269,8 @@ def test_a_long_sentence_is_quoted_in_part():
 def test_the_question_helps_where_the_answer_is_short():
     lines = "Pin one is the shield. Pin two is hot. Pin one to pin one beeps."
     assert places.best_quote("Pin one.", [passage(lines)], question="Which pin is the shield?").text == "Pin one is the shield."
+    lost = places.best_quote("Altogether 72.", [passage(lines)], question="Which pin is hot?")
+    assert (lost.text, lost.fit) == ("Pin two is hot.", 0)
 
 
 # ── the benchmark's own check ──────────────────────────────────────────────────
