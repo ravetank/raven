@@ -124,7 +124,8 @@ jobs:
         run: |
           Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile OllamaSetup.exe
           if ((Get-AuthenticodeSignature OllamaSetup.exe).Status -ne "Valid") { throw "Not Ollama's own" }
-          Start-Process .\OllamaSetup.exe "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          # Not -Wait, which would also wait for Ollama itself, and that stays open
+          (Start-Process .\OllamaSetup.exe "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -PassThru).WaitForExit(600000) | Out-Null
           Add-Content $env:GITHUB_PATH "$env:LOCALAPPDATA\Programs\Ollama"
           if (-not (Test-NetConnection 127.0.0.1 -Port 11434 -WarningAction SilentlyContinue).TcpTestSucceeded) {
             Start-Process "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" serve -WindowStyle Hidden; Start-Sleep 10 }
