@@ -332,6 +332,25 @@ def below(table: dict, floors: dict) -> list[str]:
     return failures
 
 
+def read_one_line() -> bool:
+    """
+    Read one line with PaddleOCR-VL inside Raven. That is all a computer without
+    a graphics card does in reasonable time, and it shows that the model loads.
+    """
+    from PIL import Image, ImageDraw, ImageFont
+
+    from app import reading
+
+    text = "Replace the hose after 7004 hours."
+    picture = Image.new("RGB", (620, 60), "white")
+    ImageDraw.Draw(picture).text((12, 12), text, "black", ImageFont.load_default(30))
+    reader = reading.PaddleHere()
+    print(f"{reader.name}, version {reader.version}")
+    read = reader.read([(picture, reading.TEXT, 40)])[0].strip()
+    print(f"drawn: {text}\nread:  {read}")
+    return read == text
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare ways of reading PDFs and scans")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -349,8 +368,11 @@ def main() -> None:
     command = commands.add_parser("score")
     command.add_argument("folder", type=Path)
     command.add_argument("--floors", type=Path, help="a file with the lowest scores that are good enough")
+    commands.add_parser("one-line")
     args = parser.parse_args()
-    if args.command == "make":
+    if args.command == "one-line":
+        sys.exit(not read_one_line())
+    elif args.command == "make":
         make(args.folder, args.count)
     elif args.command == "read":
         read_all(args.folder, args.reader, args.label or args.reader, args.looks, args.model, args.server, args.only)

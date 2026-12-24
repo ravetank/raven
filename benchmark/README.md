@@ -76,6 +76,27 @@ uv run python -m benchmark compare benchmark/scores/latest.json data/benchmark/s
 
 `--set` changes any setting that affects the search, for this run only.
 
+## Comparing page readers
+
+`pages.py` makes manuals whose every word is known, prints them to pictures that look like a clean scan, a poor scan and a photo from a phone, and counts what comes back. This was measured on December 24, 2026 on GitHub's computers with 4 processor cores and no graphics card. Each cell holds the sentences, the numbers and the table rows that came through whole, in percent:
+
+| Reader | Documents | Clean scan | Phone photo | Time for a document |
+|---|---|---|---|---|
+| Docling with its small reader, Raven's first reading | 6 | 100 / 99.9 / 95 | 91 / 100 / 89 | 20 s |
+| PaddleOCR-VL 1.8, Raven's second reading | 2 | 100 / 100 / 100 | 100 / 100 / 100 | 305 s |
+| PaddleOCR-VL 1.6 | 2 | 100 / 100 / 100 | 96 / 99 / 96 | 540 s |
+| Granite Docling 2 | 6 | not measured | 94 / 97 / 99 | 70 s |
+| Surya 0.14.1, used before | 2 | not measured | 99 / 100 / 0 | 370 s |
+| PyMuPDF, used before | 6 | 0 | 0 | not measured |
+
+Raven reads every scan with the first and, where there is a graphics card or a server, again with the second. Version 1.8 of PaddleOCR-VL won over 1.6 because it lost nothing: 1.6 turned "so wait 14 minutes" into "so waiting". Two documents are few, so the figures for PaddleOCR-VL are less certain than the others. Text that is in a PDF as text needs none of this, and comes through at 100%.
+
+```
+uv run python -m benchmark.pages make pages
+uv run python -m benchmark.pages read pages --reader raven-built-in
+uv run python -m benchmark.pages score pages
+```
+
 ## The check before a release
 
 `gate` says whether a version may be released, and GitHub runs it on every branch named `release/...` and on every tag. It says no when:
