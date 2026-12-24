@@ -4,7 +4,7 @@ name: Read real pages
 # made-up manuals whose every word is known, and the benchmark's own PDF.
 on:
   push:
-    paths: [app/reading.py, preprocess.py, benchmark/pages.py, benchmark/materials.*, uv.lock, .github/workflows/readers.yml]
+    paths: [app/reading.py, config/settings.py, preprocess.py, benchmark/pages.py, benchmark/materials.*, uv.lock, .github/workflows/readers.yml]
 
 permissions:
   contents: read
@@ -51,3 +51,19 @@ jobs:
         run: time uv run --no-sync python -m benchmark prepare
       - name: Check the questions against it
         run: uv run --no-sync python -m benchmark check
+
+  second-reader:
+    name: PaddleOCR-VL inside Raven, on one line
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Read a line
+        run: time uv run --no-sync python -m benchmark.pages one-line
