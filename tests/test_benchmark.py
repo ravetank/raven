@@ -495,7 +495,7 @@ def test_a_setting_under_test_has_to_exist_and_fit(monkeypatch):
     import sys
     for name in ("app.store", "app.ingest", "app.retriever"):
         monkeypatch.delitem(sys.modules, name, raising=False)
-    for wrong in ("NO_SUCH=1", "TABBY_API_KEY=x", "CHUNK_SIZE=many", "PASSAGE_NOTES=1"):
+    for wrong in ("NO_SUCH=1", "ANSWER_API_KEY=x", "CHUNK_SIZE=many", "PASSAGE_NOTES=1"):
         with pytest.raises(SystemExit):
             run.set_up([wrong])
 

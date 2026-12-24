@@ -87,7 +87,7 @@ def test_the_service_starts_and_answers(filled):
         f"settings.DATA_DIR = Path({str(filled.data)!r})\n"
         "settings.RAW_DIR = settings.DATA_DIR / 'raw'\n"
         f"settings.OLLAMA_BASE_URL = {filled.ollama.url!r}\n"
-        f"settings.TABBY_BASE_URL = {filled.model.url + '/v1'!r}\n"
+        f"settings.ANSWER_SERVER_URL = {filled.model.url + '/v1'!r}\n"
         "settings.API_PORT = 18765\n"
         "runpy.run_path('main.py', run_name='__main__')\n"
     )

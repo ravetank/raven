@@ -55,7 +55,7 @@ def test_an_answer_with_no_words_is_reported(filled, stream, reason, advice):
 
 def test_a_rejected_key_is_explained(filled):
     filled.model.mode = "key"
-    assert "TABBY_API_KEY" in message(filled.ask("lorebook"))
+    assert "RAVEN_ANSWER_KEY" in message(filled.ask("lorebook"))
 
 
 def test_a_reply_that_makes_no_sense_is_not_an_answer(filled):

@@ -1,0 +1,124 @@
+name: Real model servers
+
+# The tests use stand-ins for the servers. This runs Raven with the real ones,
+# each with small models on the processor.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - app/model_server.py
+      - app/embedder.py
+      - app/reranker.py
+      - app/thinking.py
+      - tests/real_servers.py
+      - .github/workflows/real-servers.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-servers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HF: https://huggingface.co
+
+jobs:
+  llama-cpp:
+    name: llama.cpp for answers, search and reranking
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Start three servers
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet llama.cpp
+          curl -sSfL --retry 3 -o answer.gguf "$HF/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf"
+          curl -sSfL --retry 3 -o embed.gguf "$HF/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/main/Qwen3-Embedding-0.6B-Q8_0.gguf"
+          curl -sSfL --retry 3 -o rerank.gguf "$HF/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/resolve/main/qwen3-reranker-0.6b-q8_0.gguf"
+          llama-server --version
+          nohup llama-server -m answer.gguf --port 8080 -np 1 -c 12288 --jinja > answer.log 2>&1 &
+          nohup llama-server -m embed.gguf --port 8081 --embedding --pooling last -c 8192 -ub 8192 > embed.log 2>&1 &
+          nohup llama-server -m rerank.gguf --port 8082 --rerank -c 8192 -ub 2048 > rerank.log 2>&1 &
+          for port in 8080 8081 8082; do curl -sSf --retry 60 --retry-delay 2 --retry-all-errors "http://127.0.0.1:$port/health"; done
+      - name: From documents to answers
+        run: >
+          uv run --no-sync python -m tests.real_servers
+          ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 ANSWER_MODEL=qwen3 MODEL_TIMEOUT=900 CONTEXT_MAX_TOKENS=3000
+          'ANSWER_OPTIONS={"chat_template_kwargs": {"enable_thinking": false}}'
+          EMBED_SERVER_URL=http://127.0.0.1:8081/v1 EMBED_MODEL=qwen3-embedding
+          RERANKER_SERVER_URL=http://127.0.0.1:8082/v1 RERANKER_MODEL=qwen3-reranker
+      - name: What the servers say
+        if: failure()
+        run: tail -40 answer.log embed.log rerank.log
+
+  ollama:
+    name: Ollama for answers and search
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Start Ollama
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet ollama
+          OLLAMA_CONTEXT_LENGTH=12288 nohup ollama serve > ollama.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:11434/api/version
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          ollama pull qwen3-embedding:0.6b > /dev/null 2>&1
+          ollama pull qwen3:1.7b > /dev/null 2>&1
+          ollama list
+      - name: From documents to answers
+        run: >
+          uv run --no-sync python -m tests.real_servers
+          ANSWER_SERVER_URL=http://127.0.0.1:11434/v1 ANSWER_MODEL=qwen3:1.7b MODEL_TIMEOUT=900 CONTEXT_MAX_TOKENS=3000
+          'ANSWER_OPTIONS={"reasoning_effort": "none"}'
+      - name: What Ollama says
+        if: failure()
+        run: tail -60 ollama.log
+
+  vllm:
+    name: vLLM for answers, with the thinking left in
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Start vLLM, and llama.cpp for the embedder
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet llama.cpp
+          curl -sSfL --retry 3 -o embed.gguf "$HF/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/main/Qwen3-Embedding-0.6B-Q8_0.gguf"
+          nohup llama-server -m embed.gguf --port 8081 --embedding --pooling last -c 8192 -ub 8192 > embed.log 2>&1 &
+          docker run -d --name vllm -p 8000:8000 --shm-size=4g --security-opt seccomp=unconfined --cap-add SYS_NICE \
+            vllm/vllm-openai-cpu:latest-x86_64 Qwen/Qwen3-0.6B --max-model-len 10240 --max-num-seqs 1 --dtype bfloat16
+          curl -sSf --retry 120 --retry-delay 5 --retry-all-errors http://127.0.0.1:8000/health
+      - name: From documents to answers
+        run: >
+          uv run --no-sync python -m tests.real_servers
+          ANSWER_SERVER_URL=http://127.0.0.1:8000/v1 ANSWER_MODEL=Qwen/Qwen3-0.6B MODEL_TIMEOUT=1200 CONTEXT_MAX_TOKENS=2500
+          EMBED_SERVER_URL=http://127.0.0.1:8081/v1 EMBED_MODEL=qwen3-embedding
+      - name: What vLLM says
+        if: failure()
+        run: docker logs --tail 80 vllm

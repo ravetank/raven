@@ -609,8 +609,10 @@ PASSAGE_NOTES       = False # let the model describe every passage. One request 
 NOTES_READ_TOKENS   = 6000 # how much of a document it reads for that
 NOTES_AT_ONCE       = 4    # requests at the same time
 
-# Generation (TabbyAPI)
-TABBY_BASE_URL      = "http://172.23.64.1:5000/v1"
+# Generation
+ANSWER_SERVER_URL   = "http://172.23.64.1:5000/v1"
+ANSWER_MODEL        = "mistral-small"
+ANSWER_OPTIONS      = {}   # anything else the server takes
 MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2
 LIST_SOURCES        = True # end every answer with a list of its sources
@@ -675,6 +677,35 @@ unless the place is listed in `ALLOWED_FOLDERS`.
 >
 > If that file has `Network=host`, the container shares this computer's network. Then
 > steps 1 and 2 aren't needed, and `http://localhost:8765/v1` works without the key.
+
+---
+
+## Which model writes the answers
+
+Any server that speaks the OpenAI language can write the answers, and so can Claude.
+Change `ANSWER_SERVER_URL` and `ANSWER_MODEL` in `config/settings.py`, and restart Raven:
+
+| Server | `ANSWER_SERVER_URL` | `ANSWER_MODEL` |
+|---|---|---|
+| TabbyAPI | `http://localhost:5000/v1` | anything, it uses the loaded model |
+| llama.cpp | `http://localhost:8080/v1` | anything, it uses the loaded model |
+| vLLM | `http://localhost:8000/v1` | the name it was started with |
+| Ollama | `http://localhost:11434/v1` | a name from `ollama list` |
+| LM Studio | `http://localhost:1234/v1` | a name from its model list |
+| OpenAI | `https://api.openai.com/v1` | a model of your account |
+| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | a model of your account |
+| OpenRouter | `https://openrouter.ai/api/v1` | a name from its model list |
+| Claude | `https://api.anthropic.com` | a model of your account |
+
+Put your key in the environment as `RAVEN_ANSWER_KEY`, not in the settings file, because
+that file goes to GitHub. A service on the internet gets your questions and the passages
+that fit them. Raven says so in its log when it starts, and under `leaves_this_network` at
+`/health?deep=true`. The embedder, the reranker and the page reader each have their own address and
+key in the same way.
+
+When a model turns down an option, such as a temperature, Raven sends the question again
+without it and says so in the log. Thinking that a model puts in front of its answer is
+left out.
 
 ---
 
@@ -797,7 +828,7 @@ Or manually get the new IP from WSL2:
 ```bash
 ip addr show eth0 | grep 'inet ' | awk '{print $2}' | cut -d/ -f1
 ```
-And update settings.py TABBY_BASE_URL if the Windows host IP also changed.
+And update `ANSWER_SERVER_URL` in `config/settings.py` if the Windows host IP also changed.
 
 ### "These folders were read with the embedder ..."
 Vectors of two embedders can't be compared, so Raven doesn't search a mix. After

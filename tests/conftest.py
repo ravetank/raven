@@ -125,7 +125,7 @@ def raven(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", data)
     monkeypatch.setattr(settings, "RAW_DIR", data / "raw")
     monkeypatch.setattr(settings, "OLLAMA_BASE_URL", ollama.url)
-    monkeypatch.setattr(settings, "TABBY_BASE_URL", model.url + "/v1")
+    monkeypatch.setattr(settings, "ANSWER_SERVER_URL", model.url + "/v1")
     yield Raven(data, ollama, model, monkeypatch)
     ollama.stop()
     model.stop()

@@ -5,6 +5,7 @@ description = "Raven: ask questions of your own documents, answered on your own 
 readme = "README.md"
 requires-python = ">=3.11.5"
 dependencies = [
+    "anthropic>=2.25.0",
     "beautifulsoup4>=4.14.3",
     # Docling without the parts Raven doesn't use, such as speech
     "docling-slim[convert-core,feat-ocr-rapidocr-onnx,format-pdf,models-local]>=2.159.2",

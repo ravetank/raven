@@ -154,6 +154,8 @@ class FakeModelServer(_Server):
         self.delay = 0.0
         self.piece_delay = 0.0
         self.finish_reason = "stop"
+        self.turns_down: dict[str, str] = {}  # options it answers with an error, and what it says
+        self.status = 500  # of its errors
         self.abandoned = threading.Event()  # set when the reader hangs up early
 
     @property
@@ -169,7 +171,10 @@ class FakeModelServer(_Server):
         if self.delay:
             time.sleep(self.delay)
         if self.mode == "error":
-            self.send_json(request, {"detail": "model failed to load"}, status=500)
+            self.send_json(request, {"detail": "model failed to load"}, status=self.status)
+            return
+        if refused := next((name for name in self.turns_down if name in body), None):
+            self.send_json(request, {"error": {"message": self.turns_down[refused]}}, status=400)
             return
         if self.mode == "key":
             self.send_json(request, {"detail": "Invalid API key"}, status=401)

@@ -28,10 +28,18 @@ RERANKER_DEVICE     = "cuda:1"  # empty means the graphics card with the most ro
 RERANKER_SERVER_URL = ""
 RERANKER_API_KEY    = os.environ.get("RAVEN_RERANKER_KEY", "")
 
-# ── TabbyAPI (generation) ──────────────────────────────────────────────────────
-TABBY_BASE_URL = "http://172.23.64.1:5000/v1"
-TABBY_API_KEY       = "TabbyAdminKey"           # TabbyAPI default key
-GENERATION_MODEL    = "mistral-small"           # display name only, TabbyAPI serves whatever is loaded
+# ── The model that writes the answers ──────────────────────────────────────────
+# Any server that speaks the OpenAI language. For example:
+#   TabbyAPI "http://localhost:5000/v1"      llama.cpp "http://localhost:8080/v1"
+#   vLLM     "http://localhost:8000/v1"      Ollama    "http://localhost:11434/v1"
+#   OpenAI   "https://api.openai.com/v1"     Gemini    "https://generativelanguage.googleapis.com/v1beta/openai"
+#   Claude   "https://api.anthropic.com"     OpenRouter "https://openrouter.ai/api/v1"
+# A service on the internet gets your questions and the passages that fit them.
+ANSWER_SERVER_URL   = "http://172.23.64.1:5000/v1"
+# Keep a real key in the environment as RAVEN_ANSWER_KEY. This is the one TabbyAPI starts with.
+ANSWER_API_KEY      = os.environ.get("RAVEN_ANSWER_KEY", "TabbyAdminKey")
+ANSWER_MODEL        = "mistral-small"   # TabbyAPI and llama.cpp serve what is loaded, whatever stands here
+ANSWER_OPTIONS      = {}                # anything else the server takes, such as {"reasoning_effort": "low"}
 
 # ── Reading PDFs and pictures ──────────────────────────────────────────────────
 # Who reads scanned pages. "auto" uses PaddleOCR-VL where there is a graphics card or

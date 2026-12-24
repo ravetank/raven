@@ -28,8 +28,8 @@ CODE = [
 # Settings that are about one computer, or have no effect on what Raven finds and says
 NOT_SCORED = {
     "BASE_DIR", "DATA_DIR", "RAW_DIR", "API_HOST", "API_PORT", "API_KEY",
-    "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "TABBY_BASE_URL", "TABBY_API_KEY",
-    "GENERATION_MODEL", "MODEL_TIMEOUT", "RERANKER_DEVICE", "LIST_SOURCES",
+    "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "ANSWER_SERVER_URL", "ANSWER_API_KEY",
+    "ANSWER_MODEL", "MODEL_TIMEOUT", "RERANKER_DEVICE", "LIST_SOURCES",
     "SCAN_SERVER_URL", "SCAN_API_KEY", "READING_DEVICE", "EMBED_SERVER_URL", "EMBED_API_KEY",
     "RERANKER_SERVER_URL", "RERANKER_API_KEY",
 }
@@ -58,13 +58,18 @@ def scored_settings() -> dict[str, object]:
 
 
 def loaded_model() -> str:
-    """The model that writes the answers, as TabbyAPI names it."""
+    """
+    The model that writes the answers. TabbyAPI names the one it has loaded, and
+    llama.cpp lists just that one. Elsewhere the name in the settings counts.
+    """
+    server, headers = settings.ANSWER_SERVER_URL.rstrip("/"), {"Authorization": f"Bearer {settings.ANSWER_API_KEY}"}
     try:
-        reply = httpx.get(f"{settings.TABBY_BASE_URL}/model", timeout=10,
-                          headers={"Authorization": f"Bearer {settings.TABBY_API_KEY}"})
-        return str(reply.raise_for_status().json()["id"])
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
-        return "unknown"
+        if (reply := httpx.get(f"{server}/model", timeout=10, headers=headers)).is_success:
+            return str(reply.json()["id"])
+        listed = httpx.get(f"{server}/models", timeout=10, headers=headers).raise_for_status().json()["data"]
+        return str(listed[0]["id"]) if len(listed) == 1 else settings.ANSWER_MODEL
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
+        return settings.ANSWER_MODEL
 
 
 def _commit() -> str:

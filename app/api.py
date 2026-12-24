@@ -26,12 +26,12 @@ from pydantic import BaseModel, ConfigDict, Field
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
     ALLOWED_ORIGINS,
+    ANSWER_MODEL,
     DEFAULT_COLLECTION,
-    GENERATION_MODEL,
     LIST_SOURCES,
     RERANK_TOP_N,
 )
-from app import access, embedder, model_server, sources, store
+from app import access, embedder, model_server, outside, sources, store
 from app.errors import RavenError
 from app.query import QueryEngine
 
@@ -65,6 +65,8 @@ def _warm_up() -> None:
     try:
         for problem in _problems():
             log.warning(problem)
+        for leaving in outside.what_leaves():
+            log.info("%s, on the internet.", leaving)
     except Exception:
         log.exception("Raven started, but couldn't look at its collections")
 
@@ -157,7 +159,7 @@ def _pick_collection(request: "ChatCompletionRequest") -> str:
     """
     if request.collection is not None:
         wanted = request.collection
-    elif request.model in ("", GENERATION_MODEL):
+    elif request.model in ("", ANSWER_MODEL):
         wanted = DEFAULT_COLLECTION
     else:
         wanted = request.model
@@ -201,7 +203,7 @@ PASSED_ON = (
 class ChatCompletionRequest(BaseModel):
     model_config = ConfigDict(extra="allow")
 
-    model: str = GENERATION_MODEL
+    model: str = ANSWER_MODEL
     messages: list[ChatMessage]
     stream: bool = False
     temperature: float | None = None
@@ -412,9 +414,12 @@ def ingest_corpus(request: IngestRequest):
 def health(deep: bool = False):
     """
     Say that Raven is up. With ?deep=true, also check everything an answer
-    needs and list what is wrong.
+    needs, list what is wrong, and say what goes to servers on the internet.
     """
     if not deep:
         return {"status": "ok", "service": "local-rag"}
     problems = _problems()
-    return {"status": "degraded" if problems else "ok", "service": "local-rag", "problems": problems}
+    return {
+        "status": "degraded" if problems else "ok", "service": "local-rag", "problems": problems,
+        "leaves_this_network": outside.what_leaves(),
+    }
