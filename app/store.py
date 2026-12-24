@@ -31,6 +31,7 @@ import lancedb  # noqa: E402
 import numpy as np  # noqa: E402
 import pyarrow as pa  # noqa: E402
 from lancedb.index import FTS, IvfRq  # noqa: E402
+from lancedb.query import MatchQuery  # noqa: E402
 
 from app.errors import RavenError  # noqa: E402
 from config.settings import DATA_DIR  # noqa: E402
@@ -232,7 +233,7 @@ class Collection:
         return self._read(found.nprobes(40).refine_factor(5), limit, "_distance")
 
     def by_words(self, words: str, limit: int) -> list[Passage]:
-        return self._read(self._table.search(words, query_type="fts", fts_columns="words"), limit, "_score")
+        return self._read(self._table.search(MatchQuery(words, "words"), query_type="fts"), limit, "_score")
 
     def around(self, passages: list[Passage], distance: int) -> list[Passage]:
         """These passages, with the ones up to this far before and after them in the same document."""
