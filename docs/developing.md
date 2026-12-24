@@ -6,6 +6,7 @@ uv run pytest                            # the tests. They need no graphics card
 uv run ruff check .                      # look for mistakes in the code
 uv run python -m tools.scan_packages     # look for known vulnerabilities in the packages
 uv run python -m tools.check_licences    # look for licences that wouldn't allow passing Raven on
+uv run python -m tools.notices           # write NOTICES.md again after the lock file changed
 uv run python -m tools.settings_page     # write docs/settings.md again after changing a setting
 ```
 
@@ -53,7 +54,7 @@ Faults that were found are fixed with a test that failed before. This is what is
 - **The scores.** Nobody but a model has checked the benchmark's questions yet.
 - **Many files that say almost the same,** such as logs of tuning runs, are hard to tell apart when everything is searched at once. Asking inside their own collection helps.
 - **The Windows installer isn't signed,** so Windows warns about it.
-- **A licence for Raven itself** and a list of the notices of its parts are missing.
+- **A licence for Raven itself** isn't chosen yet. [NOTICES.md](../NOTICES.md) names all its parts and their licences, and all of them allow a closed or an open Raven.
 
 ## The downloads
 

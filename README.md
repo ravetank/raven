@@ -47,3 +47,7 @@ raven start                          run it for chat apps and assistants
 ## How good is it?
 
 Raven is measured with 292 fixed questions over ten collections, and a change that makes the answers worse can't be released without a reason. [benchmark/README.md](benchmark/README.md) has the figures and how to measure your own setup.
+
+## What it is made of
+
+[NOTICES.md](NOTICES.md) names every package and model that Raven uses, with its makers and its licence.

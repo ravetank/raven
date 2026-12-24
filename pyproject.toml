@@ -23,7 +23,7 @@ dependencies = [
     "uvicorn>=0.48.0",
 ]
 
-# PyTorch for the graphics card in this PC. app/install.py picks one: uv sync --extra cpu
+# PyTorch for the graphics card in this PC. app/installed.py picks one: uv sync --extra cpu
 [project.optional-dependencies]
 cpu = ["torch>=2.10.0", "torchvision>=0.25.0"]
 # The last builds for cards before the RTX 20 series, such as the GTX 10 series. They stop at PyTorch 2.14
