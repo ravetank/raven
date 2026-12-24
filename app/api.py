@@ -34,7 +34,7 @@ from config.settings import (
     OFFLINE,
     RERANK_TOP_N,
 )
-from app import access, embedder, model_server, outside, sources, store
+from app import access, embedder, model_server, outside, sources, store, unanswered
 from app.errors import RavenError
 from app.query import QueryEngine
 from app.research import api as research
@@ -151,6 +151,13 @@ async def _on_surprise(request: Request, error: Exception) -> JSONResponse:
 
 
 # ── Collections ────────────────────────────────────────────────────────────────
+
+def _known(name: str) -> str:
+    """The name of a collection that is there."""
+    if name not in store.sizes():
+        raise RavenError(f"There is no collection named '{name}'.", status=404, code="collection_not_found")
+    return name
+
 
 def _collection_names() -> list[str]:
     """What can be searched: every collection, and all of them together."""
@@ -429,6 +436,27 @@ def open_document(folder: str, file: str):
         shown, media_type=kind, content_disposition_type="inline", filename=f"{path.stem}{shown.suffix}",
         headers={"X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN"},
     )
+
+
+@app.post("/v1/collections/{name}/gaps")
+def find_gaps(name: str):
+    """What a collection speaks of and doesn't explain, and the questions it had no answer to. The model takes a while."""
+    from app.research import explore
+
+    return explore.gaps(_known(name)).as_dict()
+
+
+@app.get("/v1/collections/{name}/unanswered")
+def list_unanswered(name: str):
+    """The questions that a collection had no answer to. They never leave this computer."""
+    return {"questions": unanswered.questions(_known(name))}
+
+
+@app.delete("/v1/collections/{name}/unanswered")
+def forget_unanswered(name: str, question: str = ""):
+    """Forget one of them, or all."""
+    unanswered.forget(_known(name), question)
+    return {"questions": unanswered.questions(name)}
 
 
 @app.post("/v1/ingest")

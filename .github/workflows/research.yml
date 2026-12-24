@@ -5,7 +5,7 @@ name: Research
 on:
   workflow_dispatch:
   push:
-    paths: [app/research/**, benchmark/requests.toml, benchmark/sorting.toml, benchmark/claims.toml, benchmark/research.py, .github/workflows/research.yml]
+    paths: [app/research/**, benchmark/requests.toml, benchmark/sorting.toml, benchmark/claims.toml, benchmark/gaps.toml, benchmark/research.py, .github/workflows/research.yml]
 
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [requests, sorting, claims]
+        what: [requests, sorting, claims, gaps]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,6 +44,9 @@ jobs:
           curl -sSfL --retry 3 -o model.gguf "$HF/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
           nohup llama-server -m model.gguf --port 8080 -c 24576 -np 2 --reasoning-budget 0 > model.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
+      - name: Read the collections that have holes
+        if: matrix.what == 'gaps'
+        run: uv run --no-sync python -m benchmark prepare --without-models
       - name: Try them all
         run: >
           uv run --no-sync python -m benchmark ${{ matrix.what }} --rehearse --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1

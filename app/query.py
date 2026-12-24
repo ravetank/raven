@@ -5,7 +5,7 @@ a complete answer through the model server.
 """
 
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -22,6 +22,7 @@ from config.settings import (
     UNKNOWN_LINKS,
 )
 from app import guided as guide
+from app import unanswered
 from app.citations import Citation, Citer
 from app.context import REACH, Excerpt, excerpts
 from app.errors import RavenError
@@ -155,19 +156,22 @@ class CitedStream:
     the first search. Call close() to stop the model early.
     """
 
-    def __init__(self, answer: AnswerStream | None, citer: Citer, steps: list[guide.Step] | None = None) -> None:
-        self._answer, self._citer, self.steps = answer, citer, steps or []
+    def __init__(self, answer: AnswerStream | None, citer: Citer, steps: list[guide.Step] | None = None,
+                 finished: Callable[[bool, str | None], None] = lambda cited, reason: None) -> None:
+        self._answer, self._citer, self.steps, self._finished = answer, citer, steps or [], finished
         self._pieces = self._follow()
 
     def _follow(self) -> Iterator[str]:
         if self._answer is None:
             yield NOTHING_FOUND
+            self._finished(False, "stop")
             return
         for piece in self._answer:
             if shown := self._citer.add(piece):
                 yield shown
         if shown := self._citer.rest():
             yield shown
+        self._finished(bool(self.citations), self.finish_reason)
 
     def __iter__(self) -> Iterator[str]:
         return self._pieces
@@ -293,10 +297,16 @@ class QueryEngine:
         ready = self.prepare(question, rerank, top_n, history, system, guided)
         citer = Citer(ready.read, linked, question, ready.guard)
         if stream:
-            return CitedStream(AnswerStream(ready.messages, options) if ready.messages else None, citer, ready.steps)
+            return CitedStream(AnswerStream(ready.messages, options) if ready.messages else None, citer, ready.steps,
+                               lambda cited, reason: self._remember(question, cited, reason))
         if not ready.messages:
             return NOTHING_FOUND
         return citer.add(complete(ready.messages, options).text) + citer.rest()
+
+    def _remember(self, question: str, cited: bool, reason: str | None) -> None:
+        """Whether the documents had an answer. One that was cut short tells nothing."""
+        if reason == "stop":
+            unanswered.note(self.collection_name, question, cited)
 
     def query_with_sources(
         self,
@@ -315,12 +325,15 @@ class QueryEngine:
         """
         ready = self.prepare(question, rerank, top_n, history, system, guided)
         if not ready.messages:
+            self._remember(question, False, "stop")
             return {"answer": NOTHING_FOUND, "sources": [], "citations": [], "steps": [], "finish_reason": "stop",
                     "usage": {}}
 
         answer, citer = complete(ready.messages, options), Citer(ready.read, linked, question, ready.guard)
+        text = citer.add(answer.text) + citer.rest()
+        self._remember(question, bool(citer.citations), answer.finish_reason)
         return {
-            "answer": citer.add(answer.text) + citer.rest(),
+            "answer": text,
             "sources": with_citations(as_data(ready.read), citer.citations),
             "citations": [citation.as_data() for citation in citer.citations],
             "steps": [asdict(step) for step in ready.steps],

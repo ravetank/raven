@@ -171,6 +171,8 @@ class Research:
         self.around: dict[str, str] = {}      # the family of the thing, and the subjects beside it
         self.stop = "exact"                   # how strict to be: exact, close, related or wide
         self.findings: list[Finding] | None = None  # what the pages agree on and what they don't
+        self.topics: list[dict] | None = None  # what lies beside it, as explore.Topic
+        self.parent = ""                       # the research that this one grew out of
         self._candidates: dict[str, Candidate] = {}
         self._halt = threading.Event()        # the owner wants it to stop
         self._reader: Reader | None = None
@@ -181,7 +183,8 @@ class Research:
         self._tell: Callable[[str], None] = lambda said: None
 
     @classmethod
-    def begin(cls, request: str, starts: Iterable[str] = (), without: Iterable[str] = (), limit: float | None = None) -> "Research":
+    def begin(cls, request: str, starts: Iterable[str] = (), without: Iterable[str] = (), limit: float | None = None,
+              parent: str = "") -> "Research":
         """Work out what is asked for. Look at `subject.question` before you go on."""
         offline.refuse("Research")
         if not request.strip():
@@ -191,6 +194,7 @@ class Research:
         run.starts = [there for url in starts if (there := tidy_address(url if "://" in url else f"https://{url}"))]
         run.without = [site_of(url if "://" in url else f"https://{url}") for url in without]
         run.purse.limit = settings.RESEARCH_LIMIT if limit is None else limit
+        run.parent = parent
         if not run.starts and not service():
             raise RavenError("Raven has no way to search the web yet. Choose a search service with SEARCH_SERVICE in "
                              "config/settings.py, or give it pages to start from.", 400, "no_search")
@@ -445,6 +449,7 @@ class Research:
             "starts": self.starts, "without": self.without, "limit": self.purse.limit, "spent": round(self.purse.spent, 6),
             "searches": self.searches, "sources": [asdict(each) for each in self.sources],
             "refused": [asdict(each) for each in self.refused], "waiting": self.waiting,
+            "topics": self.topics, "parent": self.parent,
             "rules": [asdict(each) for each in self.rules], "around": self.around, "stop": self.stop,
             "findings": None if self.findings is None else [each.as_dict() for each in self.findings],
         }, indent=2, ensure_ascii=False))
@@ -454,7 +459,7 @@ class Research:
         """A piece of research from its folder. One that was stopped goes on with run()."""
         data = json.loads((folder / "run.json").read_text("utf-8"))
         run = cls(folder)
-        for name in ("state", "note", "started", "starts", "without", "searches", "waiting", "around", "stop"):
+        for name in ("state", "note", "started", "starts", "without", "searches", "waiting", "around", "stop", "topics", "parent"):
             setattr(run, name, data[name])
         known = {each.name for each in fields(Subject)}
         run.subject = Subject(**{name: value for name, value in data["subject"].items() if name in known})

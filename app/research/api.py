@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from app import offline
 from app.errors import RavenError
-from app.research import review, sort
+from app.research import explore, review, sort
 from app.research.find import Research, estimate, every, folder_of
 from app.research.search import service
 
@@ -30,6 +30,7 @@ class Begin(BaseModel):
     starts: list[str] = []
     without: list[str] = []
     limit: float | None = Field(None, ge=0, allow_inf_nan=False)
+    parent: str = ""  # the research that it grew out of, for a side topic
 
 
 class Said(BaseModel):
@@ -125,6 +126,7 @@ def _told(name: str) -> dict:
         "piles": {pile: [_source(source, placing) for source, placing in pages] for pile, pages in review.piles(run).items()},
         "removed": [_source(source) for source in run.sources if source.removed],
         "refused": [asdict(each) for each in run.refused],
+        "topics": run.topics, "parent": run.parent,
         "findings": None if run.findings is None else [each.as_dict() for each in run.findings],
     }
 
@@ -150,7 +152,8 @@ def cost(limit: float | None = None) -> dict:
 @router.post("", status_code=201)
 def begin(asked: Begin) -> dict:
     """Work out what is asked for. When `subject.question` isn't empty, answer it before you start."""
-    run = Research.begin(asked.request, asked.starts, asked.without, asked.limit)
+    run = Research.begin(asked.request, asked.starts, asked.without, asked.limit,
+                         folder_of(asked.parent).name if asked.parent else "")
     with _opening:
         _open[run.folder.name] = _Desk(run)
     return _told(run.folder.name)
@@ -263,6 +266,16 @@ def more_like(name: str, page: Page) -> dict:
 def check_claims(name: str) -> dict:
     """See what the pages agree on and what they don't."""
     return _in_background(name, "comparing what the pages claim", lambda desk: review.check_claims(desk.run, desk.said.append))
+
+
+@router.post("/{name}/topics")
+def side_topics(name: str) -> dict:
+    """Suggest what lies beside this research, each with its reason. To follow one, begin a new research with this one as parent."""
+    def work(desk: _Desk) -> None:
+        desk.run.topics = [topic.as_dict() for topic in explore.side_topics(desk.run)]
+        desk.run.save()
+
+    return _in_background(name, "looking for side topics", work)
 
 
 @router.post("/{name}/collect")

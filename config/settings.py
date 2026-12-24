@@ -134,6 +134,9 @@ ALLOWED_ORIGINS     = []
 # Folders outside data/raw that links inside it may lead to.
 ALLOWED_FOLDERS     = []
 
+# Questions that a collection had no answer to are kept on this computer, to show what is missing in it
+REMEMBER_UNANSWERED = True
+
 # ── Offline mode ───────────────────────────────────────────────────────────────
 # Raven then opens no connection to the internet at all. Your own network still works. The models have to be
 # on this computer already. RAVEN_OFFLINE=1 turns it on for one run.

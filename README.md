@@ -680,6 +680,7 @@ ANSWER_OPTIONS      = {}   # anything else the server takes
 MAX_NEW_TOKENS      = 4096
 TEMPERATURE         = 0.2
 LIST_SOURCES        = True # link the numbers in an answer, and list its sources under it
+REMEMBER_UNANSWERED = True # keep questions without an answer, for the gap finder
 MODEL_TIMEOUT       = 300  # seconds to wait for the model server
 HISTORY_MAX_TOKENS  = 4000 # earlier turns sent with a question
 
@@ -783,6 +784,26 @@ uv run python -m app.research --collect NAME --into fantom --pages 1 3 5-9
 
 A page that you take off the list with `--remove` stays out of later research too. All of
 this also works over HTTP, under `/v1/research`.
+
+**What didn't you know to ask for?** `--topics NAME` suggests side topics: subjects beside
+yours that would help you. Raven first counts what your pages speak of and never explain,
+then the model says why it matters to you. Each topic shows the pages behind it. One that
+only comes from what the model knows is marked as a hunch, and there are three of those at
+most.
+
+**What is missing in a collection?** The gap finder looks for links to pages that aren't
+there, chapters that the text points to, parts missing in a row, and names that many
+documents use and none is about. It also lists documents that are very short, documents
+older than three years, and questions that the collection had no answer to.
+
+```bash
+uv run python -m app.research --gaps fantom
+curl -X POST http://localhost:8765/v1/collections/fantom/gaps
+```
+
+Those questions are kept on this computer only. See them with
+`GET /v1/collections/fantom/unanswered`, forget them with `DELETE`, or turn it off with
+`REMEMBER_UNANSWERED = False`.
 
 **Choose who searches** with `SEARCH_SERVICE`, and put your key in the environment as
 `RAVEN_SEARCH_KEY`:

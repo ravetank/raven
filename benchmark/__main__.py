@@ -10,6 +10,7 @@ Raven's benchmark.
     uv run python -m benchmark requests           see what the research collector takes from a plain request
     uv run python -m benchmark sorting            see whether it puts pages in the right pile
     uv run python -m benchmark claims             see whether it notices copies and contradictions
+    uv run python -m benchmark gaps               see whether it finds the holes in a collection
     uv run python -m benchmark links              see whether citations open the right place
     uv run python -m benchmark compare A B        two saved scores side by side
     uv run python -m benchmark baseline           make the last score the one to beat
@@ -256,7 +257,8 @@ def main(arguments: list[str] | None = None) -> int:
     p.add_argument("--save", type=Path, metavar="FILE", help="where to put every answer")
     for name, said in (("requests", "see whether the research collector takes the right thing from a plain request"),
                        ("sorting", "see whether each page lands in the pile it belongs in"),
-                       ("claims", "see whether copies and contradictions between pages are noticed")):
+                       ("claims", "see whether copies and contradictions between pages are noticed"),
+                       ("gaps", "see whether the holes in ten collections are found")):
         p = command(name, understand, said)
         p.set_defaults(what=name)
         p.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="another setting, such as ANSWER_SERVER_URL")

@@ -9,6 +9,8 @@ Finds sources on the web for what you want to know.
     uv run python -m app.research --show NAME --stop related      be less strict
     uv run python -m app.research --show NAME --never Haswell     add a rule that always holds
     uv run python -m app.research --show NAME --claims            see what the pages agree on
+    uv run python -m app.research --topics NAME     what lies beside it that you didn't ask for
+    uv run python -m app.research --gaps fantom     what is missing in a collection
     uv run python -m app.research --collect NAME --into fantom --pages 1 3 5-9
 
 It asks one question if a name could mean several things, says what it will
@@ -21,7 +23,7 @@ import sys
 
 from app import offline
 from app.errors import RavenError
-from app.research import claims, review
+from app.research import claims, explore, review
 from app.research.find import Research, Source, estimate, every, folder_of
 from app.research.request import KINDS
 from app.research.search import service
@@ -43,6 +45,8 @@ def main() -> int:
     parser.add_argument("--only", action="append", default=[], metavar="WHAT", help="a rule: pages always have to fit this")
     parser.add_argument("--claims", action="store_true", help="compare what the pages claim")
     parser.add_argument("--remove", nargs="+", default=[], metavar="NUMBER", help="pages to take off the list, also in later research")
+    parser.add_argument("--topics", metavar="NAME", help="suggest side topics for a piece of research")
+    parser.add_argument("--gaps", metavar="COLLECTION", help="say what is missing in a collection")
     parser.add_argument("--collect", metavar="NAME", help="put pages of this research into a collection")
     parser.add_argument("--into", metavar="COLLECTION", help="the collection for --collect")
     parser.add_argument("--pages", nargs="+", default=[], metavar="NUMBER", help="the pages for --collect, such as 1 3 5-9")
@@ -59,6 +63,23 @@ def main() -> int:
         result = review.collect(run, given.into, [each.url for each in _numbered(run, given.pages)], print)
         print(f"\n{len(result.saved)} pages are in the collection {result.collection}, which has {result.passages} passages now.")
         return 0 if result.saved else 1
+    if given.topics:
+        run = Research.load(folder_of(given.topics))
+        found = explore.side_topics(run)
+        run.topics = [topic.as_dict() for topic in found]
+        run.save()
+        _suggest(found)
+        return 0
+    if given.gaps:
+        overview = explore.gaps(given.gaps)
+        print(f"{overview.collection} has {overview.documents} documents. This seems to be missing:\n")
+        _suggest(overview.gaps)
+        for said, listed in (("Only touched", [f"{each['document']} ({each['words']} words)" for each in overview.thin]),
+                             ("Old", [f"{each['document']} ({each['date']})" for each in overview.old]),
+                             ("Asked without an answer", [each["question"] for each in overview.unanswered[:20]])):
+            if listed:
+                print(f"{said}:\n" + "\n".join(f"- {each}" for each in listed) + "\n")
+        return 0
     if given.show:
         run = Research.load(folder_of(given.show))
         for page in _numbered(run, given.remove):
@@ -111,6 +132,14 @@ def judge(run: Research, given: argparse.Namespace) -> None:
     review.look_closely(run, lambda said: print(f"  {said}", flush=True))
     if given.claims:
         review.check_claims(run, lambda said: print(f"  {said}", flush=True))
+
+
+def _suggest(topics: list[explore.Topic]) -> None:
+    for topic in topics:
+        print(f"- {topic.topic}{' (a hunch: nothing in the documents shows it)' if topic.hunch else ''}\n  {topic.why}")
+        for each in topic.evidence:
+            print(f"  {each['reason']}: " + "; ".join(f"“{place['words']}” ({place['document']})" for place in each["where"][:2]))
+        print(f"  Search: {topic.search}\n")
 
 
 def _numbered(run: Research, wanted: list[str]) -> list[Source]:

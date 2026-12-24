@@ -1,0 +1,79 @@
+# Collections with known holes for the gap finder (test 47).
+#
+#   without   documents that are taken out of one of the benchmark's collections
+#   docs      or a small collection written for this file, in which the holes were left on purpose
+#   holes     the missing topics. A topic is found when a gap names one of its words, "a|b" being either
+
+[[collection]]
+name = "backups"
+without = ["deployment.html.md", "internals.html.md", "changes.html.md", "faq.html.md"]
+holes = ["deploy|ansible|hosting", "internal|data structure", "change log|changelog|change|upgrade note", "faq|frequently"]
+
+[[collection]]
+name = "radio"
+without = ["updating_firmware.html.md", "opera_cake.html.md", "opera_cake_board_addressing.html.md", "opera_cake_faq.html.md", "opera_cake_hardware.html.md", "opera_cake_modes_of_operation.html.md", "opera_cake_port_configuration.html.md", "leds.html.md"]
+holes = ["updating.*firmware|firmware update|firmware", "opera cake", "\\bled"]
+
+[[collection]]
+name = "music-library"
+without = []
+holes = ["plugin", "guide|auto-?tagger", "changelog|change log", "\\bcli\\b|command.?line", "config"]
+
+[[collection]]
+name = "synths"
+without = ["tern-2-manual.md", "dunlin-4-manual.md"]
+holes = ["tern 2", "dunlin"]
+
+[[collection]]
+name = "overclocking"
+without = ["kestrel-manual.md", "kestrel-bios-notes.md", "orrin-processors.md", "cooling.md"]
+holes = ["kestrel", "orrin", "cool|cairn|fjord"]
+
+[[collection]]
+name = "videos"
+without = ["marl-2-tonearm.vtt.md", "bread-in-winter.vtt.md", "bread-without-kneading.vtt.md"]
+holes = ["marl 2", "bread"]
+
+[[collection]]
+name = "bees"
+holes = ["varroa", "queen", "oxalic"]
+docs = [
+  { title = "Starting with two hives", text = "Begin with two hives and not with one, so that you can compare them. Put them where the morning sun reaches them. Open them every ten days from April on. Count the varroa mites that fall on the board: more than ten a day in July means trouble. How to treat for varroa is another matter. If you can't find the queen, look for eggs instead." },
+  { title = "A year at the hive", text = "In April the colony grows. In May it wants to swarm, so give it room and look for queen cells. A new queen starts to lay after about ten days. In July you take the honey, and right after that comes the varroa treatment. In December, when there is no brood, many keepers trickle oxalic acid. Wear gloves and glasses with oxalic acid." },
+  { title = "Taking the honey", text = "Take a frame when four fifths of it are capped. Brush the bees off, close the box, and work indoors. Never take honey after a varroa treatment has begun. Strain it twice and let it stand for a week. A strong colony with a young queen gives thirty kilos." },
+  { title = "Why colonies die in winter", text = "Most dead colonies we looked at had starved or had too many varroa mites in August. The mites shorten the life of the winter bees. An old queen is the third cause. Two keepers had used oxalic acid too early, while there was still brood." },
+  { title = "Boxes, frames and wax", text = "A wooden box lasts twenty years when you oil it. Ten frames fit in one. Change three combs a year, because old wax holds germs. Melt it in the sun. The queen excluder goes between the brood and the honey." },
+]
+
+[[collection]]
+name = "sailing"
+holes = ["man overboard|overboard", "vhf|radio", "tide|tidal"]
+docs = [
+  { title = "Before you leave the harbour", text = "Check the fuel, the bilge and the weather. Test the VHF radio with the harbour master. Everyone wears a life jacket and knows what to do for a man overboard. Work out the tide, because the bar at the entrance has only a metre of water at low tide." },
+  { title = "Reefing in time", text = "Reef when you first think of it. At five Beaufort the second reef goes in. Turn into the wind, let the halyard down to the mark, hook the tack and pull the clew. With a reef in, the boat heels less, and a man overboard is less likely." },
+  { title = "Anchoring overnight", text = "Let out five times the depth, and count the tidal range in. Take two bearings and check them after ten minutes. Leave the VHF on. Show a white light. When the tide turns, the boat swings round, so keep your distance from others." },
+  { title = "Crossing the shipping lane", text = "Cross at a right angle and as fast as you can. Large ships need a mile to turn and don't see you. Call them on the VHF if in doubt. The tide pushes you sideways, so steer a little against it. Never cross in fog." },
+  { title = "First aid on board", text = "Cold is the greatest danger. After a man overboard, keep the person lying down and warm them slowly. For seasickness, ginger and a look at the horizon help. For anything serious, call for help on the VHF, channel 16." },
+]
+
+[[collection]]
+name = "pottery"
+holes = ["glaz", "kiln|firing", "wedging"]
+docs = [
+  { title = "Your first bowl on the wheel", text = "Wedge the clay well, or air bubbles will ruin the bowl. Wedging takes five minutes. Centre it with wet hands, open it with your thumbs, and pull the wall up three times. Let it dry for a day before you trim the foot. After the first firing it is ready for its glaze." },
+  { title = "Which clay for what", text = "Stoneware is strong and needs a hot kiln. Earthenware is easier but stays porous without a glaze. Porcelain is for people with patience. Clay with grog is good for large things. Whatever you use, wedging comes first." },
+  { title = "Drying without cracks", text = "Dry slowly, under a cloth, away from the sun. Handles crack first, so wrap them. Turn plates over after a day. A pot has to be bone dry before it goes in the kiln, or it will burst. Thick bottoms need a week." },
+  { title = "Handles and spouts", text = "Pull a handle from a carrot of clay with a wet hand. Score both sides, add slip and press. A spout pours well when its lip is sharp. Glaze runs down spouts, so keep the glaze thin there. Let everything stiffen before you move it." },
+  { title = "Selling at the market", text = "Bring forty pieces of three prices. Mugs sell best. Say whether the glaze is safe for food, because everyone asks. Pack in newspaper. A photo of your kiln on the table starts talks. Take a second person, so that you can have lunch." },
+]
+
+[[collection]]
+name = "museum"
+holes = ["night|torch|lantern", "loan", "school|class"]
+docs = [
+  { title = "Opening and closing", text = "The museum opens at ten. The first person checks the alarm, the lights and the gauges in the glass cases. On the evening of a torchlight tour, the doors stay open until eleven. The torchlight tour has rules of its own. School classes come in by the side door, before ten." },
+  { title = "The ticket desk", text = "A ticket costs nine euros, and seven for students. School classes pay nothing when they have booked. Torchlight tours are sold at the desk only, and never more than twenty places. Count the money twice at the end of the day." },
+  { title = "Looking after the cases", text = "Every case has a gauge for damp. Write its number down each Monday. Nobody but the curator opens a case. An object that comes on loan has a red mark. For loans, the lender decides on the light, so ask before you change a lamp." },
+  { title = "When something breaks", text = "Close the room, touch nothing, and call the curator. Take photos. If the object is on loan, the lender has to hear of it within a day. Write down who was in the room. With school classes, talk to the teacher and not to the child." },
+  { title = "The shop", text = "Postcards sell best, then the small lantern from the torchlight tour. Order again when there are twenty left. Books about objects on loan may only be sold while they are here. School classes like the stamps." },
+]

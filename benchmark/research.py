@@ -5,6 +5,7 @@ Tests of the research collector that need a model and no internet.
     python -m benchmark requests   does it take the right thing from a plain request (test 39)
     python -m benchmark sorting    does each page land in its pile (test 40)
     python -m benchmark claims     are copies and contradictions seen (test 43)
+    python -m benchmark gaps       are the holes in ten collections found (test 47)
 """
 
 import json
@@ -175,6 +176,55 @@ def try_claims(save: Path | None = None) -> bool:
     print(f"Independent confirmations marked as agreed: {agreed} of {total}, and as disputed: {count['confirmed', 'disputed']}")
     _save(save, results)
     return not copies and not count["contradicted", "agreed"] and disputes >= 0.8 * total
+
+
+# ── gaps ───────────────────────────────────────────────────────────────────────
+
+def documents(collection: dict) -> list:
+    """The documents of a collection with holes, as the gap finder takes them."""
+    from app.research.evidence import Doc
+    from benchmark.materials import READ
+
+    if "docs" in collection:
+        return [Doc(each["title"], each["title"], each["text"]) for each in collection["docs"]]
+    found, left = [], set(collection["without"])
+    for path in sorted((READ / collection["name"]).rglob("*")):
+        name = path.relative_to(READ / collection["name"]).as_posix()
+        if path.suffix not in (".md", ".txt") or name in left:
+            left.discard(name)
+            continue
+        notes = path.with_name(f"{path.stem}.meta.json")
+        details = json.loads(notes.read_text("utf-8")) if notes.exists() else {}
+        text, short = path.read_text("utf-8"), re.sub(r"\.(html\.)?\w+$", "", name)
+        headings = [" ".join(each.split()) for each in re.findall(r"^#{1,6}\s+(.+?)\s*#*$", text, re.M)]
+        found.append(Doc(short, details.get("title") or short, text, details.get("url") or "", details.get("date") or "", headings))
+    if left or not found:
+        raise SystemExit(f"These documents of {collection['name']} aren't there: {sorted(left) or 'all'}. "
+                         "Fetch them first, with: uv run python -m benchmark fetch")
+    return found
+
+
+def try_gaps(save: Path | None = None) -> bool:
+    from app.research import explore
+    from app.research.search import Purse
+
+    results, purse = [], Purse(float("inf"))
+    for collection in read("gaps"):
+        gaps = explore.gaps_in(collection["name"], documents(collection), [], purse).gaps
+        missed = [hole for hole in collection["holes"] if not any(re.search(hole, gap.topic, re.I) for gap in gaps)]
+        results.append({"collection": collection["name"], "holes": len(collection["holes"]), "missed": missed,
+                        "gaps": [gap.as_dict() for gap in gaps]})
+        print(f"{collection['name']}: found {len(collection['holes']) - len(missed)} of {len(collection['holes'])}"
+              f"{', and not ' + ', '.join(missed) if missed else ''}")
+        print(f"    named: {', '.join(gap.topic + (' (hunch)' if gap.hunch else '') for gap in gaps)}")
+    holes = sum(each["holes"] for each in results)
+    found = holes - sum(len(each["missed"]) for each in results)
+    named = [gap for each in results for gap in each["gaps"]]
+    shown = sum(bool(gap["why"] and (gap["evidence"] or gap["hunch"])) for gap in named)
+    print(f"\n{len(results)} collections with {holes} holes, {found} of them found")
+    print(f"Says why, with the words that show it or as a hunch: {shown} of {len(named)}")
+    _save(save, results)
+    return found >= 0.7 * holes and shown == len(named)
 
 
 def _save(path: Path | None, results: list[dict]) -> None:

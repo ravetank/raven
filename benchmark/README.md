@@ -188,9 +188,12 @@ uv run python -m benchmark requests
 ```
 uv run python -m benchmark sorting
 uv run python -m benchmark claims
+uv run python -m benchmark gaps
 ```
 
 `sorting.toml` holds 48 short invented pages for 6 requests, each with the pile it belongs in at the stop Exact. It counts how many pages under "fits" really fit, and how many of those that fit are found there. The real test wants 300 real pages, labelled by a person. `claims.toml` holds 50 invented claims. Each one is once copied by a second page, once contradicted, and once confirmed by someone else. A copy must never count as a second source, and at least 40 of the contradictions have to come out as disputed.
+
+`gaps.toml` names ten collections with known holes. Six are collections of this benchmark with some documents taken out, and four are small ones written for it. Raven has to name at least 70% of the 31 missing topics, and say for each one what shows it, or that it is a hunch. The words that count as naming a topic are in the file.
 
 ## Checking the citations
 
