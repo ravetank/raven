@@ -56,7 +56,7 @@ class Passage:
     text: str
     about: str = ""  # its document's title, its headings and a note, which say what the text is about
     details: dict = field(default_factory=dict)  # title, link and whatever else a collector noted
-    score: float = 0.0
+    score: float = 0.0  # how well it fits, as whatever judged it last says
 
     @property
     def about_and_text(self) -> str:
@@ -283,7 +283,8 @@ class Collection:
     def _read(self, search, limit: int | None, *order: str, where: str = "") -> list[Passage]:
         columns = ["id", "source", "file", "version", "number", "text", "about", "details"]
         rows = search.where(f"{self._here} AND ({where})" if where else self._here, prefilter=True).select([*columns, *order]).limit(limit).to_list()
-        return [Passage(**{c: row[c] for c in columns[:-1]}, details=json.loads(row["details"])) for row in rows]
+        how_good = (lambda row: 1.0 - row["_distance"]) if "_distance" in order else (lambda row: row.get("_score", 0.0))
+        return [Passage(**{c: row[c] for c in columns[:-1]}, details=json.loads(row["details"]), score=how_good(row)) for row in rows]
 
 
 # ── changing what is stored ────────────────────────────────────────────────────

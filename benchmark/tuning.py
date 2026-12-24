@@ -13,7 +13,7 @@ from pathlib import Path
 
 from benchmark.question_set import proves, read_all
 
-DEPTH = 60
+DEPTH = 50
 
 
 def gather(part: str) -> list[dict]:
@@ -30,18 +30,24 @@ def gather(part: str) -> list[dict]:
 
     embedder, reranker, made = get_embedder(), get_reranker(), []
     for q in questions[number - 1::parts]:
-        collection = Collection(f"benchmark_{q.collection}", embedder.name)
-        meaning = collection.by_meaning(embedder.questions([q.ask])[0], DEPTH)
-        words = collection.by_words(q.ask, DEPTH)
-        found = {p.id: p for p in [*meaning, *words]}
-        ids = list(found)
-        scores = reranker.score([q.ask], [p.about_and_text for p in found.values()])[0]
-        made.append({
-            "id": q.id, "collection": q.collection, "kind": q.kind, "parts": len(q.proof),
-            "meaning": [ids.index(p.id) for p in meaning], "words": [ids.index(p.id) for p in words],
-            "rerank": [round(score, 5) for score in scores], "tokens": [count_tokens(p.about_and_text) for p in found.values()],
-            "proves": [sorted(proves(p.source, p.file, p.text, q)) for p in found.values()],
-        })
+        vector, scores = embedder.questions([q.ask])[0], {}
+        for where in (f"benchmark_{q.collection}", run.TOGETHER):
+            collection = Collection(where, embedder.name)
+            meaning, words = collection.by_meaning(vector, DEPTH), collection.by_words(q.ask, DEPTH)
+            found = {p.id: p for p in [*meaning, *words]}
+            place = {key: at for at, key in enumerate(found)}
+            new = [p for p in found.values() if (p.source, p.file, p.number) not in scores]
+            scores |= {(p.source, p.file, p.number): score for p, score in
+                       zip(new, reranker.score([q.ask], [p.about_and_text for p in new])[0] if new else [], strict=True)}
+            files = {file: at for at, file in enumerate(dict.fromkeys((p.source, p.file) for p in found.values()))}
+            made.append({
+                "id": q.id, "collection": q.collection, "kind": q.kind, "parts": len(q.proof), "where": "own" if where != run.TOGETHER else "everything",
+                "meaning": [[place[p.id], round(p.score, 4)] for p in meaning], "words": [[place[p.id], round(p.score, 3)] for p in words],
+                "rerank": [round(float(scores[p.source, p.file, p.number]), 5) for p in found.values()],
+                "tokens": [count_tokens(p.about_and_text) for p in found.values()],
+                "file": [files[p.source, p.file] for p in found.values()], "number": [p.number for p in found.values()],
+                "proves": [sorted(proves(p.source, p.file, p.text, q)) for p in found.values()],
+            })
     return made
 
 
