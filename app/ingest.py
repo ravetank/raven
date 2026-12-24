@@ -31,9 +31,10 @@ from config.settings import (
     CHUNK_SIZE,
     DATA_DIR,
     DEFAULT_COLLECTION,
+    PASSAGE_NOTES,
     RAW_DIR,
 )
-from app import splitting, store
+from app import notes, splitting, store
 from app.embedder import Embedder, get_embedder
 from app.errors import RavenError
 from app.store import Passage
@@ -112,7 +113,7 @@ def _sidecar(path: Path) -> Path:
 
 def version_of(path: Path, embedder: str) -> str:
     """A mark that changes when the file, its title file or the settings do."""
-    settings = json.dumps([PIPELINE_VERSION, embedder, CHUNK_SIZE, CHUNK_OVERLAP])
+    settings = json.dumps([PIPELINE_VERSION, embedder, CHUNK_SIZE, CHUNK_OVERLAP, PASSAGE_NOTES])
     digest = hashlib.sha256(settings.encode())
     for part in (path, _sidecar(path)):
         content = part.read_bytes() if part.exists() else b""
@@ -164,7 +165,7 @@ def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str
     # A rebuild makes every vector again, so it doesn't use those of a stopped update.
     keys = {i: hashlib.sha256(json.dumps([embedder.name, again, text]).encode()).hexdigest() for i, text in texts.items()}
     wanted = {key: texts[i] for i, key in keys.items()}
-    for key in store.kept_vectors(list(wanted)):
+    for key in store.kept(list(wanted)):
         del wanted[key]
     if keys and len(wanted) < len(set(keys.values())):
         print(f"  Going on where the last run stopped: {len(wanted)} passages left to embed")
@@ -172,7 +173,7 @@ def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str
     for start in range(0, len(left), EMBED_AT_ONCE):
         some = left[start:start + EMBED_AT_ONCE]
         vectors = embedder.embed([wanted[key] for key in some])
-        store.keep_vectors({key: np.asarray(v, np.float32).tobytes() for key, v in zip(some, vectors, strict=True)})
+        store.keep({key: np.asarray(v, np.float32).tobytes() for key, v in zip(some, vectors, strict=True)})
         done = start + len(some)
         if done % (EMBED_AT_ONCE * 10) == 0 or done == len(left):
             print(f"  {done} of {len(left)} passages embedded")
@@ -238,9 +239,11 @@ def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
             print("  ✗ These files are empty, so nothing was changed")
             return store.sizes().get(collection_name, 0)
 
+        if PASSAGE_NOTES:
+            notes.write_notes(passages)
         keys = _embed(passages, embedder, reset)
         store.replace_folder(source, embedder.name, kept, _with_vectors(passages, keys))
-        store.forget_vectors()
+        store.forget_unfinished()
         new = len(wanted.keys() - stored.keys())
         print(f"  {new} new, {len(files) - len(unchanged) - new} changed, {len(unchanged)} unchanged, {len(gone)} removed")
 
@@ -257,7 +260,7 @@ def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
 def _with_vectors(passages: list[Passage], keys: dict[str, str]) -> Iterator[tuple[Passage, bytes]]:
     for start in range(0, len(passages), store.WRITE_AT_ONCE):
         some = passages[start:start + store.WRITE_AT_ONCE]
-        vectors = store.kept_vectors([keys[passage.id] for passage in some])
+        vectors = store.kept([keys[passage.id] for passage in some])
         for passage in some:
             yield passage, vectors[keys[passage.id]]
 

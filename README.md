@@ -37,7 +37,7 @@ You ask a question. The pipeline:
 2. Searches the collection you picked, or `all` of them, by meaning (cosine similarity) and by keyword (BM25), both in LanceDB
 3. Fuses results via Reciprocal Rank Fusion
 4. Re-ranks top candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` on GPU
-5. Sends the top 10 chunks, the conversation so far and your question to Mistral Small 24B via TabbyAPI
+5. Sends the best passages with the text around them, up to `CONTEXT_MAX_TOKENS`, the conversation so far and your question to Mistral Small 24B via TabbyAPI
 6. Streams the answer back via OpenAI-compatible SSE
 
 Answers are complete — no output truncation. The model sees the actual
@@ -354,8 +354,10 @@ uv run python -m app.ingest --corpus kwaroran_RisuAI --reset
 **What it does:**
 1. Loads markdown files from `data/raw/<corpus>/`
 2. Cuts them at their headings, and a section of more than `CHUNK_SIZE` tokens between paragraphs or sentences
-3. Embeds the new and changed passages through Ollama, each with its document's title and headings
-4. Stores them and removes what they replace, all in one step at the end
+3. Gives every passage its document's title, the headings it is under and, for a PDF, its page. With
+   `PASSAGE_NOTES = True`, the model on the model server also writes a line about each one
+4. Embeds the new and changed passages through Ollama
+5. Stores them and removes what they replace, all in one step at the end
 
 A folder can be in several collections and is only stored once. The name `all`
 is taken: it searches everything.
@@ -599,6 +601,9 @@ RERANK_TOP_N        = 10   # final chunks after reranking
 CHUNK_SIZE          = 400  # tokens in a passage
 CHUNK_OVERLAP       = 60   # tokens it has in common with the one before
 CONTEXT_MAX_TOKENS  = 8000 # what the model gets to read
+PASSAGE_NOTES       = False # let the model describe every passage. One request each, so hours for a big folder
+NOTES_READ_TOKENS   = 6000 # how much of a document it reads for that
+NOTES_AT_ONCE       = 4    # requests at the same time
 
 # Generation (TabbyAPI)
 TABBY_BASE_URL      = "http://172.23.64.1:5000/v1"

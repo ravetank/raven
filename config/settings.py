@@ -44,6 +44,11 @@ SPARSE_TOP_K        = 20    # candidates from BM25
 RERANK_TOP_N        = 10    # final chunks after cross-encoder rerank
 CHUNK_SIZE          = 400   # tokens in a passage. With its title and headings it has to fit RERANKER_MAX_LENGTH
 CHUNK_OVERLAP       = 60    # tokens a passage has in common with the one before
+# Lets the answering model describe every passage, so that it is found by what it is about.
+# It takes one request per passage during an ingest, which can be hours.
+PASSAGE_NOTES       = False
+NOTES_READ_TOKENS   = 6000  # how much of the document it reads for that
+NOTES_AT_ONCE       = 4     # requests at the same time
 CONTEXT_MAX_TOKENS  = 8000  # what the model gets to read: the best passages first, then what stands around them
 
 # ── Cross-encoder re-ranker ────────────────────────────────────────────────────

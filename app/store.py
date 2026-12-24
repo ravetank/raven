@@ -5,11 +5,11 @@ Keeps the passages, and knows which folders make up a collection.
 In the data folder there are:
   passages/       a LanceDB table for each embedder, with every passage and its vector
   library.db      SQLite: which folders a collection has, and which table each folder is in
-  unfinished.db   vectors made by an ingest that isn't done yet
+  unfinished.db   what an ingest that isn't done yet has made so far
 
 A folder changes in a single commit. Until then questions are answered from
 what was there before, so an ingest that is stopped changes nothing, and the
-next one goes on with the vectors that were made already. Raven sees a commit
+next one goes on with what was made already. Raven sees a commit
 straight away, also when another program made it.
 """
 
@@ -239,9 +239,9 @@ def stored(folder: str, embedder: str) -> dict[str, dict[str, list[str]]]:
     return found
 
 
-def replace_folder(folder: str, embedder: str, kept: list[str], new: Iterator[tuple[Passage, bytes]]) -> None:
+def replace_folder(folder: str, embedder: str, staying: list[str], new: Iterator[tuple[Passage, bytes]]) -> None:
     """
-    Make a folder hold the passages named in `kept` and the new ones, and
+    Make a folder hold the passages named in `staying` and the new ones, and
     nothing else, in one commit. Each new passage comes with its vector.
     """
     first = next(new, None)
@@ -250,7 +250,7 @@ def replace_folder(folder: str, embedder: str, kept: list[str], new: Iterator[tu
         new = itertools.chain([first], new)
     else:
         table = _database().open_table(_place_of(folder, embedder))
-    if kept and table.name != _place_of(folder, embedder):
+    if staying and table.name != _place_of(folder, embedder):
         raise RavenError(
             f"The embedder '{embedder}' now makes vectors of another size than before. Read the whole folder "
             f"again with: uv run python -m app.ingest --corpus {folder} --reset", 409, "embedder_changed",
@@ -260,8 +260,8 @@ def replace_folder(folder: str, embedder: str, kept: list[str], new: Iterator[tu
 
     def batches() -> Iterator[pa.RecordBatch]:
         nonlocal count
-        for start in range(0, len(kept), WRITE_AT_ONCE):
-            some = kept[start:start + WRITE_AT_ONCE]
+        for start in range(0, len(staying), WRITE_AT_ONCE):
+            some = staying[start:start + WRITE_AT_ONCE]
             count += len(some)
             row = {name: pa.nulls(len(some), table.schema.field(name).type) for name in table.schema.names}
             row |= {"id": pa.array(some), "vector": _vectors(bytes(4 * size * len(some)), size)}
@@ -278,7 +278,7 @@ def replace_folder(folder: str, embedder: str, kept: list[str], new: Iterator[tu
                 _vectors(b"".join(vector for _, vector in some), size),
             ], schema=table.schema)
 
-    # A kept passage only has its id here, so it is matched and left as it is.
+    # A staying passage only has its id here, so it is matched and left as it is.
     table.merge_insert("id").when_matched_update_all(where="source.version IS NOT NULL").when_not_matched_insert_all() \
         .when_not_matched_by_source_delete(_from([folder])) \
         .execute(pa.RecordBatchReader.from_batches(table.schema, batches()))
@@ -328,28 +328,30 @@ def tidy() -> None:
         table.optimize(cleanup_older_than=KEEP_OLD)
 
 
-# ── vectors of an ingest that isn't done ───────────────────────────────────────
+# ── work of an ingest that isn't done ──────────────────────────────────────────
 
 def _unfinished():
-    return _sqlite("unfinished.db", "CREATE TABLE IF NOT EXISTS vectors (key TEXT PRIMARY KEY, vector BLOB, made TEXT);")
+    return _sqlite("unfinished.db", "CREATE TABLE IF NOT EXISTS work (key TEXT PRIMARY KEY, result BLOB, made TEXT);")
 
 
-def keep_vectors(vectors: dict[str, bytes]) -> None:
+def keep(work: dict[str, bytes]) -> None:
+    """Keep what took long to make, such as vectors, in case the ingest is stopped."""
     now = datetime.now(timezone.utc)
     with _unfinished() as opened:
-        opened.execute("DELETE FROM vectors WHERE made < ?", ((now - KEEP_UNFINISHED).isoformat(),))
-        opened.executemany("INSERT OR REPLACE INTO vectors VALUES (?, ?, ?)",
-                           [(key, vector, now.isoformat()) for key, vector in vectors.items()])
+        opened.execute("DELETE FROM work WHERE made < ?", ((now - KEEP_UNFINISHED).isoformat(),))
+        opened.executemany("INSERT OR REPLACE INTO work VALUES (?, ?, ?)",
+                           [(key, result, now.isoformat()) for key, result in work.items()])
 
 
-def kept_vectors(keys: list[str]) -> dict[str, bytes]:
+def kept(keys: list[str]) -> dict[str, bytes]:
+    """What is there already of this work."""
     found = {}
     with _unfinished() as opened:
         for some in _by(500, keys):
             marks = ", ".join("?" * len(some))
-            found.update(opened.execute(f"SELECT key, vector FROM vectors WHERE key IN ({marks})", some).fetchall())
+            found.update(opened.execute(f"SELECT key, result FROM work WHERE key IN ({marks})", some).fetchall())
     return found
 
 
-def forget_vectors() -> None:
+def forget_unfinished() -> None:
     (DATA_DIR / "unfinished.db").unlink(missing_ok=True)

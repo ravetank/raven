@@ -58,6 +58,7 @@ uv run python -m benchmark run --answers
 
 ## Reading the scores
 
+- **what the model reads**: how often every passage that is needed was in the text the model gets, which is what was found and what stands around it. This decides whether an answer can be right.
 - **top 10, in the right collection**: how often every passage that is needed was among the first 10, when the right collection was picked.
 - **top 10, in everything at once**: the same with all nine collections in one. This is harder and says more, because the small collections hold only 14 to 160 passages.
 - **top 3** and **top 1** show whether the right passage comes early.
