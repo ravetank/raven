@@ -216,6 +216,12 @@ def test_a_fact_from_a_document_that_changed_is_not_used(small_reader):
     assert "3 years" not in raven.model.last_text
 
 
+def test_a_question_in_quotation_marks_finds_facts_as_well(small_reader):
+    raven, engine = small_reader
+    engine.query('"What is the warranty of the synth that Priya bought?"')
+    assert "Facts from this document" in raven.model.last_text
+
+
 def test_without_facts_nothing_changes(filled):
     filled.model.answer = "Yes [1]."
     assert filled.ask("lorebook").status_code == 200
