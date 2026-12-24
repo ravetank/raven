@@ -1,0 +1,50 @@
+name: Gather for tuning
+
+# What the search finds for every question, before it is put in order.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/self-tuning]
+    paths: [benchmark/tuning.py, .github/workflows/tuning.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tuning-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  search:
+    name: Part ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Start Ollama
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet ollama
+          nohup ollama serve > ollama.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:11434/api/version
+          ollama pull "$(grep -oP '^EMBED_MODEL\s*=\s*"\K[^"]+' config/settings.py)" > /dev/null 2>&1
+      - name: Prepare the documents
+        run: uv run --no-sync python -m benchmark prepare
+      - name: Gather
+        run: uv run --no-sync python -m benchmark.tuning gather shipped.json --part ${{ matrix.part }}
+      - name: Every result, to compare later
+        if: always()
+        run: |
+          tail -n 5 ollama.log
+          echo "gathered $(gzip -9c shipped.json | base64 -w0)"
