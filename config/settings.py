@@ -83,7 +83,13 @@ FACTS_API_KEY       = os.environ.get("RAVEN_FACTS_KEY", "")
 FACTS_MODEL         = ""
 FACTS_OPTIONS       = {}
 
-# ── Cross-encoder re-ranker ────────────────────────────────────────────────────
+# ── Guided search ──────────────────────────────────────────────────────────────
+# Before it answers, the model says what is missing in the passages that were found, and
+# Raven searches for that. It takes one short request more, and helps where an answer
+# is spread over several documents.
+GUIDED_SEARCH       = True
+GUIDED_ROUNDS       = 3      # times it may look again
+GUIDED_SEARCHES     = 3      # searches each time
 
 # ── FastAPI service ────────────────────────────────────────────────────────────
 # Only programs on this computer can reach Raven. "0.0.0.0" opens it to the network,

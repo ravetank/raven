@@ -105,6 +105,13 @@ class HybridRetriever:
         score = (lambda texts: get_reranker().score([question], texts)[0]) if RERANKER_MODEL else None
         return facts.connect(question, self.embedder.questions([question])[0], collection, score, known, room)
 
+    def titles(self, query: str, leave_out: set[tuple[str, str]], reach: int = 60) -> list[str]:
+        """The documents that come closest to a question, by title, without the ones given as (folder, file)."""
+        collection = Collection(self.collection_name, self.embedder.name)
+        near = [*collection.by_words(query, reach), *collection.by_meaning(self.embedder.questions([query])[0], reach)]
+        places = {(p.source, p.file): str(p.details.get("title") or p.file) for p in near}
+        return [title for place, title in places.items() if place not in leave_out]
+
     def around(self, passages: list[Passage], distance: int) -> list[Passage]:
         """These passages and their neighbours, for as far as they are still there."""
         return Collection(self.collection_name, self.embedder.name).around(passages, distance)

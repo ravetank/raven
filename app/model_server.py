@@ -240,6 +240,18 @@ def complete(messages: list[dict], options: dict | None = None, server: Server =
     return answer
 
 
+def objects_in(said: str) -> list[dict]:
+    """The JSON objects in a reply, also when there are words around them or the end is missing."""
+    found, place, decoder = [], 0, json.JSONDecoder()
+    while (place := said.find("{", place)) >= 0:
+        try:
+            item, place = decoder.raw_decode(said, place)
+            found.append(item)
+        except ValueError:
+            place += 1
+    return found
+
+
 class AnswerStream:
     """
     An answer that arrives piece by piece. Loop over it to get the text.

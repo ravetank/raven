@@ -75,15 +75,20 @@ def ask(args) -> int:
     questions = read_all(OWN_QUESTIONS)
     if args.only:
         questions = [q for q in questions if q.collection in args.only]
+    if args.kind:
+        questions = [q for q in questions if q.kind in args.kind]
+    if args.part:
+        part, parts = map(int, args.part.split("/"))
+        questions = questions[part - 1::parts]
     if found := problems(questions, materials.documents()):
         print("\n".join(found[:20]))
         print("The questions and documents don't fit together. Run `python -m benchmark prepare` first.")
         return 1
-    made = run.run(questions, args.set, args.rehearse, not args.no_rerank, args.answers, args.embedder, args.facts)
+    made = run.run(questions, args.set, args.rehearse, not args.no_rerank, args.answers, args.embedder, args.facts, args.guided)
     _show_scores(made)
     _missed(made, questions)
     # A part of the questions, or other settings, isn't Raven's score
-    whole = not args.only and not args.set and not args.embedder and args.facts is None
+    whole = not (args.only or args.kind or args.part) and not args.set and not args.embedder and args.facts is None
     path = Path(args.save) if args.save else LATEST if whole else materials.HOME / "runs" / "last.json"
     if questions_of_yours := [q.id for q in questions if q.use == "your own collections"]:
         # Replies may quote private documents, and scores go to GitHub
@@ -194,12 +199,16 @@ def main(arguments: list[str] | None = None) -> int:
     p = command("run", ask, "ask every question and score what Raven finds")
     p.add_argument("--answers", action="store_true", help="also score the answers, which needs the model server")
     p.add_argument("--only", nargs="+", metavar="COLLECTION", help="only the questions about these collections")
+    p.add_argument("--kind", nargs="+", choices=KINDS, metavar="KIND", help="only questions of these kinds, such as several")
+    p.add_argument("--part", metavar="1/4", help="only the first of four parts, so that four computers can share the work")
     p.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="try another setting for this run")
     p.add_argument("--save", metavar="FILE", help="where to save the score")
     p.add_argument("--rehearse", action="store_true", help="use a small embedder, for a PC without Ollama")
     p.add_argument("--embedder", default="", metavar="NAME", help="try an embedder from Hugging Face, inside this program")
     p.add_argument("--facts", nargs="*", type=Path, metavar="FILE",
                    help="connect facts too. The model reads the documents first, or give files that `facts` saved")
+    p.add_argument("--guided", action="store_true",
+                   help="let the model search on for what is missing. With --answers it does so anyway")
     p.add_argument("--no-rerank", action="store_true", help="leave out the reranker")
     p = command("facts", collect, "let the model read the documents for facts, and save what it finds")
     p.add_argument("--only", nargs="+", metavar="COLLECTION", help="only these collections")

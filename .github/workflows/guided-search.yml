@@ -1,0 +1,60 @@
+name: Guided search
+
+# Questions that need several documents, asked with one search and with a guided
+# one. A small model on the processor says what is missing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/guided-search]
+    paths: [app/guided.py, .github/workflows/guided-search.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guided-search-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HF: https://huggingface.co
+
+jobs:
+  ask:
+    name: Part ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Start the model
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet llama.cpp
+          curl -sSfL --retry 3 -o model.gguf "$HF/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
+          nohup llama-server -m model.gguf --port 8080 -c 24576 -np 1 --reasoning-budget 0 > model.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
+      - name: Ask
+        run: |
+          names="overclocking household workshop synths videos"
+          same="--only $names --kind several --part $PART/6 --rehearse --set CONNECT_FACTS=False --set CONTEXT_MAX_TOKENS=5000"
+          uv run --no-sync python -m benchmark prepare --only $names --without-models
+          uv run --no-sync python -m benchmark run $same --save once.json
+          uv run --no-sync python -m benchmark run $same --guided --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 --set MODEL_TIMEOUT=1800 --save guided.json
+          uv run --no-sync python -m benchmark compare once.json guided.json --questions
+      - name: Every result, to compare later
+        if: always()
+        run: |
+          tail -n 5 model.log
+          for f in once guided; do echo "$f $(gzip -9c $f.json | base64 -w0)"; done

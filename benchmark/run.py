@@ -234,7 +234,7 @@ def judge(question: Question, reply: str) -> str:
     return "unclear"
 
 
-def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dict[str, dict], list[float]]:
+def ask_all(questions: list[Question], rerank: bool, answers: bool, guided: bool = False) -> tuple[dict[str, dict], list[float]]:
     """Ask every question. Returns what each one earned, and how long every search took in ms."""
     from app.query import QueryEngine
 
@@ -243,15 +243,18 @@ def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dic
     together = QueryEngine(TOGETHER)
     engines = {name: QueryEngine(f"benchmark_{name}") for name in dict.fromkeys(q.collection for q in questions)}
 
-    def search(engine, question: Question) -> tuple[list[int | None], list[bool]]:
-        """The places of the proof among the passages found, and whether each part is in what the model reads."""
+    def search(engine, question: Question, guided: bool = False) -> tuple[list[int | None], list[bool], list]:
+        """
+        The places of the proof among the passages found first, whether each part is in what the model reads,
+        and what else was searched for. A guided search waits for the model, so it isn't timed.
+        """
         began = time.perf_counter()
-        passages = engine.retriever.retrieve(question.ask, rerank=rerank)
-        excerpts = engine.read(passages, question.ask)
-        times.append((time.perf_counter() - began) * 1000)
-        held = {item for e in excerpts for item in (facts_prove if e.facts else proves)(
+        ready = engine.prepare(question.ask, rerank=rerank, guided=guided)
+        if not guided:
+            times.append((time.perf_counter() - began) * 1000)
+        held = {item for e in ready.read for item in (facts_prove if e.facts else proves)(
             e.best.source, e.best.file, e.text, question)}
-        return ranks(question, passages), [item in held for item in range(len(question.proof))]
+        return ranks(question, ready.passages), [item in held for item in range(len(question.proof))], ready.steps
 
     def doubts(question: Question, retriever) -> list[str]:
         """
@@ -269,12 +272,15 @@ def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dic
     times.clear()
     for count, q in enumerate(questions, 1):
         engine = engines[q.collection]
-        (picked, read_picked), (all_, read_all) = search(engine, q), search(together, q)
+        picked, read_picked, steps = search(engine, q, guided)
+        all_, read_all, _ = search(together, q)
         result = {"mark": q.mark, "picked": picked, "together": all_, "read": {"picked": read_picked, "together": read_all}}
         if q.answerable and not in_top(result["picked"], 10) and (seen := doubts(q, engine.retriever)):
             result["doubts"] = seen
+        if steps:
+            result["looked_for"] = [step.searches for step in steps]
         if answers:
-            reply = engine.query_with_sources(q.ask, rerank=rerank, options={"temperature": 0})["answer"]
+            reply = engine.query_with_sources(q.ask, rerank=rerank, options={"temperature": 0}, guided=guided)["answer"]
             result |= {"verdict": judge(q, reply), "missing": missing_facts(reply, q), "reply": reply}
         results[q.id] = result
         if count % 25 == 0 or count == len(questions):
@@ -284,10 +290,10 @@ def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dic
 
 def run(
     questions: list[Question], changes: list[str], rehearse: bool, rerank: bool, answers: bool, embedder: str = "",
-    facts: list[Path] | None = None,
+    facts: list[Path] | None = None, guided: bool = False,
 ) -> dict:
     """Prepare the collections, ask everything and score it."""
-    applied = set_up(changes)
+    applied = set_up(changes, also=("ANSWER_SERVER_URL", "ANSWER_MODEL", "MODEL_TIMEOUT"))
     rehearsal = ["a small embedder stood in for Raven's own"] if rehearse else []
     if not rerank:
         rehearsal.append("the reranker was off")
@@ -301,7 +307,8 @@ def run(
     collections = list(dict.fromkeys(q.collection for q in questions))
     sizes = build(collections)
     known = {} if facts is None else collect_facts(collections, facts)
-    results, times = ask_all(questions, rerank, answers)
+    guided = guided or (answers and settings.GUIDED_SEARCH)
+    results, times = ask_all(questions, rerank, answers, guided)
     times.sort()
     made = {
         "made": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -310,9 +317,10 @@ def run(
         "documents": materials.mark_of_documents(),
         "rehearsal": rehearsal,
         "answers": answers,
+        "guided": guided,
         "changed_settings": applied,
         "settings": scored_settings(),
-        "model": loaded_model() if answers else "",
+        "model": loaded_model() if answers or guided else "",
         "passages": sizes,
         "facts": known,
         "search_ms": {"middle": round(times[len(times) // 2]), "slowest_5_percent": round(times[int(len(times) * 0.95)])},

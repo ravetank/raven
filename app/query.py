@@ -6,6 +6,7 @@ a complete answer through the model server.
 
 import sys
 from collections.abc import Iterator
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -14,10 +15,12 @@ from config.settings import (
     CONTEXT_MAX_TOKENS,
     DEFAULT_COLLECTION,
     FACTS_MAX_TOKENS,
+    GUIDED_SEARCH,
     HISTORY_MAX_TOKENS,
     RERANK_TOP_N,
     SYSTEM_PROMPT,
 )
+from app import guided as guide
 from app.citations import Citation, Citer
 from app.context import REACH, Excerpt, excerpts
 from app.errors import RavenError
@@ -58,12 +61,13 @@ def _format_context(read: list[Excerpt], sources: list[dict]) -> str:
     return "\n\n---\n\n".join(parts)
 
 
-def _build_user_message(question: str, context: str) -> str:
+def _build_user_message(question: str, context: str, then: str = f"{KEEP_APART}\n\n{HOW_TO_CITE}") -> str:
+    """The request to the model. `then` says what to do with the excerpts, when that isn't answering."""
     return (
         f"Using the following documentation excerpts, answer this question completely.\n\n"
         f"DOCUMENTATION:\n{context}\n\n"
         f"QUESTION: {question}\n\n"
-        f"{KEEP_APART}\n\n{HOW_TO_CITE}"
+        f"{then}"
     )
 
 
@@ -116,15 +120,25 @@ def _earlier_questions(history: list[dict], count: int = 2, longest: int = 200) 
 
 # ── Main query function ────────────────────────────────────────────────────────
 
+@dataclass
+class Prepared:
+    """Everything that is ready before the model answers."""
+    passages: list[Passage] = field(default_factory=list)  # what the first search found, best first
+    read: list[Excerpt] = field(default_factory=list)
+    messages: list[dict] = field(default_factory=list)
+    steps: list[guide.Step] = field(default_factory=list)  # what was searched for after that
+
+
 class CitedStream:
     """
     An answer that arrives piece by piece, with its citations followed as they
     come. Loop over it to get the text. At the end it has `.sources`,
-    `.citations` and `.finish_reason`. Call close() to stop the model early.
+    `.citations` and `.finish_reason`. `.steps` says what was searched for after
+    the first search. Call close() to stop the model early.
     """
 
-    def __init__(self, answer: AnswerStream | None, citer: Citer) -> None:
-        self._answer, self._citer = answer, citer
+    def __init__(self, answer: AnswerStream | None, citer: Citer, steps: list[guide.Step] | None = None) -> None:
+        self._answer, self._citer, self.steps = answer, citer, steps or []
         self._pieces = self._follow()
 
     def _follow(self) -> Iterator[str]:
@@ -192,29 +206,42 @@ class QueryEngine:
         return [*excerpts(passages, around, room),
                 *(Excerpt(sheet.as_text, sheet.passages[0], sheet.passages, facts=True) for sheet in sheets)]
 
-    def _prepare(
+    def prepare(
         self,
         question: str,
-        rerank: bool,
-        top_n: int,
-        history: list[dict] | None,
-        system: str,
-    ) -> tuple[list[Excerpt], list[dict]]:
-        """Find the passages. Returns what the model gets to read, and the messages for it."""
+        rerank: bool = True,
+        top_n: int = RERANK_TOP_N,
+        history: list[dict] | None = None,
+        system: str = "",
+        guided: bool = GUIDED_SEARCH,
+    ) -> Prepared:
+        """
+        Find what the model gets to read. In a guided search it first says what
+        is missing, and Raven looks for that.
+        """
         history = history or []
-        passages = self.retriever.retrieve(
-            query=question,
-            top_n_rerank=top_n,
-            rerank=rerank,
-            earlier=_earlier_questions(history),
-        )
+        earlier = _earlier_questions(history)
+        passages = self.retriever.retrieve(query=question, top_n_rerank=top_n, rerank=rerank, earlier=earlier)
         if not passages:
-            return [], []
-
+            return Prepared()
         full_system = f"{SYSTEM_PROMPT}\n\n{system}" if system else SYSTEM_PROMPT
-        read = self.read(passages, question, _earlier_questions(history))
-        user_msg = _build_user_message(question, _format_context(read, as_data(read)))
-        return read, _build_messages(full_system, history, user_msg)
+
+        def read(found: list[Passage]) -> list[Excerpt]:
+            return self.read(found, question, earlier)
+
+        def messages(read: list[Excerpt], *then: str) -> list[dict]:
+            user = _build_user_message(question, _format_context(read, as_data(read)), *then)
+            return _build_messages(full_system, history, user)
+
+        if guided:
+            chosen, steps = guide.search(
+                passages, read, messages,
+                find=lambda words: self.retriever.retrieve(words, rerank=rerank),
+                titles=lambda shown: self.retriever.titles(f"{earlier}\n{question}".strip(), shown),
+            )
+        else:
+            chosen, steps = read(passages), []
+        return Prepared(passages, chosen, messages(chosen), steps)
 
     def query(
         self,
@@ -226,6 +253,7 @@ class QueryEngine:
         system: str = "",
         options: dict | None = None,
         linked: bool = False,
+        guided: bool = GUIDED_SEARCH,
     ):
         """
         Find what fits the question and let the model answer from it. Returns
@@ -236,14 +264,15 @@ class QueryEngine:
         system:  the chat app's own system prompt, added after Raven's
         options: the chat app's settings, such as temperature and max_tokens
         linked:  make the numbers in the answer links to the places they stand for
+        guided:  let the model say what is missing, and look for that before it answers
         """
-        read, messages = self._prepare(question, rerank, top_n, history, system)
-        citer = Citer(read, linked, question)
+        ready = self.prepare(question, rerank, top_n, history, system, guided)
+        citer = Citer(ready.read, linked, question)
         if stream:
-            return CitedStream(AnswerStream(messages, options) if messages else None, citer)
-        if not messages:
+            return CitedStream(AnswerStream(ready.messages, options) if ready.messages else None, citer, ready.steps)
+        if not ready.messages:
             return NOTHING_FOUND
-        return citer.add(complete(messages, options).text) + citer.rest()
+        return citer.add(complete(ready.messages, options).text) + citer.rest()
 
     def query_with_sources(
         self,
@@ -254,20 +283,23 @@ class QueryEngine:
         system: str = "",
         options: dict | None = None,
         linked: bool = False,
+        guided: bool = GUIDED_SEARCH,
     ) -> dict:
         """
         Like query() but returns both the answer and its sources.
         Always non-streaming. Used by the API layer.
         """
-        read, messages = self._prepare(question, rerank, top_n, history, system)
-        if not messages:
-            return {"answer": NOTHING_FOUND, "sources": [], "citations": [], "finish_reason": "stop", "usage": {}}
+        ready = self.prepare(question, rerank, top_n, history, system, guided)
+        if not ready.messages:
+            return {"answer": NOTHING_FOUND, "sources": [], "citations": [], "steps": [], "finish_reason": "stop",
+                    "usage": {}}
 
-        answer, citer = complete(messages, options), Citer(read, linked, question)
+        answer, citer = complete(ready.messages, options), Citer(ready.read, linked, question)
         return {
             "answer": citer.add(answer.text) + citer.rest(),
-            "sources": with_citations(as_data(read), citer.citations),
+            "sources": with_citations(as_data(ready.read), citer.citations),
             "citations": [citation.as_data() for citation in citer.citations],
+            "steps": [asdict(step) for step in ready.steps],
             "finish_reason": answer.finish_reason,
             "usage": answer.usage,
         }

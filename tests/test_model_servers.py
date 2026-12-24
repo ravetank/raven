@@ -22,19 +22,19 @@ TURNED_DOWN = {
 @pytest.mark.parametrize("stream", [False, True])
 def test_options_that_a_model_turns_down_are_left_out(filled, stream, caplog):
     filled.model.turns_down = TURNED_DOWN
-    reply = filled.ask("lorebook", stream=stream, max_tokens=77)
+    reply = filled.ask("lorebook", stream=stream, max_tokens=77, guided=False)
     assert filled.model.answer in (stream_text(reply) if stream else reply.json()["choices"][0]["message"]["content"])
     assert filled.model.last["max_completion_tokens"] == 77
     assert "temperature" not in filled.model.last
     assert "doesn't take 'temperature'" in caplog.text
     asked = len(filled.model.requests)
-    filled.ask("lorebook")
+    filled.ask("lorebook", guided=False)
     assert len(filled.model.requests) == asked + 1, "what a server doesn't take is only tried once"
 
 
 def test_another_error_is_passed_on_and_not_tried_again(filled):
     filled.model.turns_down = {"max_tokens": "max_tokens is too large: 9000. This model has 8192."}
-    reply = filled.ask("lorebook", max_tokens=9000)
+    reply = filled.ask("lorebook", max_tokens=9000, guided=False)
     assert reply.status_code == 502 and "too large: 9000" in reply.json()["error"]["message"]
     assert len(filled.model.requests) == 1
 

@@ -14,6 +14,7 @@ import time
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -28,6 +29,7 @@ from config.settings import (
     ALLOWED_ORIGINS,
     ANSWER_MODEL,
     DEFAULT_COLLECTION,
+    GUIDED_SEARCH,
     LIST_SOURCES,
     RERANK_TOP_N,
 )
@@ -218,6 +220,7 @@ class ChatCompletionRequest(BaseModel):
     collection: str | None = None  # overrides the collection picked as the model
     list_sources: bool = LIST_SOURCES  # an app that shows `sources` and `citations` itself can turn the list and links off
     rerank: bool = True
+    guided: bool = GUIDED_SEARCH  # let the model say what is missing and look for that, before it answers
     top_n: int = Field(default=RERANK_TOP_N, ge=1, le=100)
 
     def options(self) -> dict:
@@ -305,7 +308,7 @@ async def _stream_response(answer, pieces, first: str, model: str, list_sources:
             yield _sse_chunk(sources.as_text(answer.sources), model)
         yield _sse_chunk(
             "", model, finish_reason=answer.finish_reason, sources=answer.sources,
-            citations=[citation.as_data() for citation in answer.citations],
+            citations=[citation.as_data() for citation in answer.citations], steps=[asdict(step) for step in answer.steps],
         )
     except RavenError as error:
         log.warning("An answer was cut short: %s", error.message)
@@ -352,6 +355,7 @@ def chat_completions(request: ChatCompletionRequest):
         "rerank": request.rerank,
         "top_n": request.top_n,
         "linked": list_sources,
+        "guided": request.guided and not _is_chore(question),
     }
 
     if request.stream:
@@ -392,6 +396,7 @@ def chat_completions(request: ChatCompletionRequest):
         },
         "sources": result["sources"],
         "citations": result["citations"],
+        "steps": result["steps"],
     }
 
 

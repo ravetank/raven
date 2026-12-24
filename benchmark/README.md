@@ -156,6 +156,16 @@ uv run python -m benchmark run --facts
 
 Before it asks, this lets the model on the model server read every document for facts, as `python -m app.facts` does. Compare it with a run without `--facts`. The questions of the kind `several` are the ones it is meant for, and the others show whether it does harm. `python -m benchmark facts` only reads, and saves what the model listed, so that another computer can use it: `run --facts FILE`.
 
+## Guided search
+
+```
+uv run python -m benchmark run --guided --kind several
+```
+
+In a guided search the model that writes the answers says what is missing, and Raven looks for that. `--guided` scores what the model gets to read in the end, in the right collection. The places of passages, and everything about "everything at once", still tell about the first search. With `--answers` the search is guided whenever `GUIDED_SEARCH` is on. The time of a search never includes the model.
+
+`--kind` and `--part 1/4` ask fewer questions, and such a run is never saved as Raven's score.
+
 ## Checking the citations
 
 ```

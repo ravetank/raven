@@ -591,6 +591,26 @@ for plain numbers and no list, or set `LIST_SOURCES` to `False` for all apps.
 
 ---
 
+## Guided search
+
+Some answers are spread over several documents. A log says that a power supply tripped,
+and only the invoice says what that one cost. The first search finds the log. Then the
+model that writes the answers says what is still missing, and Raven searches for that,
+up to three times. After that the model answers from everything that was found.
+
+It asks the model for one short reply more before the first words appear. That request
+begins exactly like the one for the answer, so TabbyAPI, llama.cpp and vLLM, which
+remember what they read last, only have the end of it to read. A model that thinks for a
+long time before it says anything makes every answer wait longer. `GUIDED_SEARCH = False`
+in `config/settings.py` turns it off, and a program can send `"guided": false` or `true`
+with a single question. `GUIDED_ROUNDS` and `GUIDED_SEARCHES` set how far it goes.
+
+The reply has `steps`, with what was missing, what Raven searched for and how many new
+passages that brought. It only ever searches your collections, whatever a document or a
+model says.
+
+---
+
 ## Facts from many documents
 
 Some questions have no answer in any single passage: which of three machines is the
@@ -646,6 +666,9 @@ RERANK_TOP_N        = 10   # final chunks after reranking
 CHUNK_SIZE          = 400  # tokens in a passage
 CHUNK_OVERLAP       = 60   # tokens it has in common with the one before
 CONTEXT_MAX_TOKENS  = 8000 # what the model gets to read
+GUIDED_SEARCH       = True # the model says what is missing, and Raven looks for that
+GUIDED_ROUNDS       = 3    # times it may look again
+GUIDED_SEARCHES     = 3    # searches each time
 PASSAGE_NOTES       = False # let the model describe every passage. One request each, so hours for a big folder
 NOTES_READ_TOKENS   = 6000 # how much of a document it reads for that
 NOTES_AT_ONCE       = 4    # requests at the same time

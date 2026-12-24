@@ -31,7 +31,7 @@ from filelock import FileLock, Timeout
 from app import places, store
 from app.embedder import Embedder, get_embedder
 from app.errors import RavenError
-from app.model_server import ANSWERS, Server, complete
+from app.model_server import ANSWERS, Server, complete, objects_in
 from app.splitting import count_tokens
 from app.store import Fact, Passage
 from config.settings import (
@@ -120,17 +120,9 @@ def _read(passage: Passage, server: Server) -> list[dict]:
 def listed(said: str) -> list[dict]:
     """The facts in a reply, also when there is something around them or the end is missing."""
     found = []
-    decoder = json.JSONDecoder()
-    place = 0
-    while (place := said.find("{", place)) >= 0:
-        try:
-            item, end = decoder.raw_decode(said, place)
-        except ValueError:
-            place += 1
-            continue
+    for item in objects_in(said):
         items = item.get("facts") if isinstance(item.get("facts"), list) else [item]
         found += [each for each in items if isinstance(each, dict) and each.get("about") and each.get("value")]
-        place = end
     return found[:MOST]
 
 

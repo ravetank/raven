@@ -411,7 +411,7 @@ def bench(raven, prepared, tmp_path, monkeypatch):
     monkeypatch.setattr(materials, "READ", read)
     monkeypatch.setattr(materials, "HOME", tmp_path)
     monkeypatch.setattr(raven.ingest, "RAW_DIR", read)
-    monkeypatch.setattr(run, "set_up", lambda changes: {})
+    monkeypatch.setattr(run, "set_up", lambda changes, also=(): {})
     monkeypatch.setattr(command, "LATEST", tmp_path / "latest.json")
     monkeypatch.setattr(command, "OWN_QUESTIONS", tmp_path / "own")
     return raven
@@ -442,12 +442,31 @@ def test_answers_are_judged(bench, tmp_path, monkeypatch):
     monkeypatch.setattr(sys.modules["app.model_server"], "complete", complete)
     monkeypatch.setattr(sys.modules["app.query"], "complete", complete)
     monkeypatch.setattr(run, "loaded_model", lambda: "test")
+    monkeypatch.setattr(run.settings, "GUIDED_SEARCH", False)
     questions = [q for q in QUESTIONS if q.collection == "videos"]
     made = run.run(questions, [], rehearse=False, rerank=True, answers=True)
     got = [made["results"][q.id]["verdict"] for q in questions]
     assert got[:4] == ["right", "declined", "unclear", "wrong"]
     assert len(asked) == 2 * len(questions)
     assert made["results"][questions[0].id]["reply"] == "A reply"
+
+
+def test_a_guided_run_scores_what_is_read_in_the_end(bench, tmp_path, capsys):
+    """The stand-in model always asks for the same two things. What it looked for is kept for later."""
+    bench.model.answer = lambda body: json.dumps({"missing": "more", "searches": ["rent", "deposit"], "useful": []})
+    saved = tmp_path / "score.json"
+    asked = ["run", "--only", "household", "--kind", "several", "--guided", "--save", str(saved)]
+    assert command.main(asked) == 0
+    made = json.loads(saved.read_text("utf-8"))
+    several = [q.id for q in QUESTIONS if q.collection == "household" and q.kind == "several"]
+    assert made["guided"] and sorted(made["results"]) == sorted(several)
+    assert all(result["looked_for"][0] == ["rent", "deposit"] for result in made["results"].values())
+    assert "what the model reads, in the right collection: needs several passages" in made["scores"]
+    halves = []
+    for part in ("1/2", "2/2"):
+        assert command.main([*asked, "--part", part]) == 0
+        halves += json.loads(saved.read_text("utf-8"))["results"]
+    assert sorted(halves) == sorted(several)
 
 
 def test_agreeing_that_there_is_no_answer_is_declining(monkeypatch, raven):

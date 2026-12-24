@@ -59,8 +59,11 @@ def measures(questions: list[Question]) -> dict[str, tuple[list[Question], Calla
     for use in dict.fromkeys([*USES.values(), *(q.use for q in can)]):
         found[f"top {top}, {SEARCHES['together']}: {use}"] = (
             [q for q in can if q.use == use], lambda q, r: in_top(r["together"], top), True)
+    several = [q for q in can if q.kind == "several"]
     found[f"top {top}, {SEARCHES['together']}: needs several passages"] = (
-        [q for q in can if q.kind == "several"], lambda q, r: in_top(r["together"], top), True)
+        several, lambda q, r: in_top(r["together"], top), True)
+    found["what the model reads, in the right collection: needs several passages"] = (
+        several, lambda q, r: in_reading(r, "picked"), True)
     found["answers: right"] = (can, lambda q, r: r["verdict"] == "right", True)
     found["answers: says so when the documents don't know"] = (cannot, lambda q, r: r["verdict"] == "declined", True)
     found["answers: says it doesn't know when it should"] = (can, lambda q, r: r["verdict"] == "declined", False)
