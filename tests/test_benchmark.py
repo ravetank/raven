@@ -579,3 +579,14 @@ def test_a_comparison_stops_when_the_time_is_up(monkeypatch):
     clock = iter(range(0, 10_000, 40))
     monkeypatch.setattr(rerankers.time, "perf_counter", lambda: next(clock))
     assert len(rerankers.measure("stand-in", FOUND * 5, 512, 1)["scores"]) == 1
+
+
+def test_another_embedder_takes_every_place(raven):
+    import importlib
+
+    from benchmark import run
+
+    other = object()
+    run._embed_with(other)
+    for name in ("embedder", "facts", "ingest", "retriever"):
+        assert importlib.import_module(f"app.{name}").get_embedder() is other

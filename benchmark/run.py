@@ -119,11 +119,12 @@ def set_up(changes: list[str], also: tuple[str, ...] = ()) -> dict[str, object]:
 
 def _embed_with(embedder) -> None:
     """Put another embedder in the place of Raven's own."""
+    import app.embedder
     import app.facts
     import app.ingest
     import app.retriever
 
-    app.facts.get_embedder = app.ingest.get_embedder = app.retriever.get_embedder = lambda: embedder
+    app.embedder.get_embedder = app.facts.get_embedder = app.ingest.get_embedder = app.retriever.get_embedder = lambda: embedder
 
 
 def use_small_embedder() -> None:

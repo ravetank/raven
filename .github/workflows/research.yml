@@ -52,7 +52,7 @@ jobs:
           uv run --no-sync python -m benchmark ${{ matrix.what }} --rehearse --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1
           --set MODEL_TIMEOUT=900 --save results.json
       - name: Every result, to read later
-        if: always()
+        if: always() && hashFiles('results.json') != ''
         run: echo "${{ matrix.what }} $(gzip -9c results.json | base64 -w0)"
 
   web:
