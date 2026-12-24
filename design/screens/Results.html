@@ -1,0 +1,65 @@
+<main class="main">
+<div class="row between"><h1>{{ found }} for the Tern 3 on version 3.4</h1><a class="btn go" href="Library.dc.html">{{ collect }}</a></div>
+<section class="card stack" aria-label="How strict to be" style="gap: 14px">
+<div class="row between"><h2>How strict should Raven be?</h2><p class="soft">Moving this re-sorts what was read. It doesn’t search again.</p></div>
+<div role="group" aria-label="Strictness" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 8px">
+<sc-for list="{{ stops }}" as="stop" hint-placeholder-count="4"><button class="btn" type="button" aria-pressed="{{ stop.on }}" onClick="{{ stop.pick }}" style="{{ stop.look }}">{{ stop.word }}</button></sc-for></div>
+<p style="font-size: 18px">{{ meaning }}</p>
+<p class="soft">Always kept out, whatever you pick: Tern 1, Tern 2.</p>
+</section>
+<div class="row" role="group" aria-label="Piles" style="gap: 8px"><sc-for list="{{ piles }}" as="pile" hint-placeholder-count="3"><button class="btn" type="button" aria-pressed="{{ pile.on }}" onClick="{{ pile.pick }}" style="{{ pile.look }}">{{ pile.word }}</button></sc-for></div>
+<ul class="card rule" style="list-style: none; padding: 4px 22px; margin: 0">
+<sc-for list="{{ sources }}" as="one" hint-placeholder-count="4"><li class="row" style="padding: 16px 0; gap: 16px; align-items: flex-start">
+<div class="stack" style="gap: 6px; flex: 1 1 320px; min-width: 0"><h3 style="font-size: 18px">{{ one.name }}</h3><p class="soft">{{ one.kind }}</p><p>{{ one.why }} <sc-if value="{{ one.words }}" hint-placeholder-val="{{ true }}"><mark>{{ one.words }}</mark></sc-if></p></div>
+<div class="row" style="gap: 4px"><button class="btn bare" type="button">More like this</button><button class="btn" type="button" onClick="{{ one.drop }}">Remove</button></div></li></sc-for>
+</ul>
+<sc-if value="{{ gone }}" hint-placeholder-val="{{ false }}"><div class="row"><p>{{ gone }} removed. Later searches skip it too.</p><button class="btn bare" type="button" onClick="{{ undo }}">Undo</button></div></sc-if>
+<p class="soft">3 pages refused Raven. <a href="#refused">See them</a>, and open one yourself if you want it.</p>
+</main>
+<aside class="stack" aria-label="Side topics" style="flex: 1 1 360px; min-width: 0; background: var(--tint); padding: 32px clamp(16px, 2vw, 28px); gap: 16px">
+<h2>You didn’t ask, but</h2>
+<div class="card stack"><h3>What the clock setting really does</h3><p>Four of these pages mention patterns drifting apart. None explains the pulse setting behind it.</p><div class="row"><button class="btn" type="button">Look into it</button><button class="btn bare" type="button">Not for me</button></div></div>
+<div class="card stack"><h3>Power supplies that only promise 45 W</h3><p>Two threads about sudden restarts end there.</p><div class="row"><button class="btn" type="button">Look into it</button><button class="btn bare" type="button">Not for me</button></div></div>
+<div class="card stack"><h3>Making your own wavetables</h3><p><span class="tag warn">A hunch</span></p><p>No page led here. It is the model’s own idea.</p><div class="row"><button class="btn" type="button">Look into it</button><button class="btn bare" type="button">Not for me</button></div></div>
+<a class="btn" href="Agree.dc.html">See what the sources agree on</a>
+</aside>
+<script>
+  state = { stop: 0, pile: 'fits', gone: [] };
+  values() {
+    const { stop, pile, gone } = this.state;
+    const meanings = [
+      'This model on version 3.4, and the page says so.',
+      'This model on any version.',
+      'Any Halden synthesizer that shares the feature.',
+      'Neighbouring subjects too, such as filters and syncing in general.',
+    ];
+    // from: the first stop where a page fits. silent: the page doesn't say enough before that stop.
+    const all = [
+      { name: 'Tern system release notes', kind: 'The maker, May 2026', from: 0, words: 'Tern 3, version 3.4 (May 2026)' },
+      { name: 'Ten patterns with tracks of different lengths', kind: 'Video, June 2026', from: 0, words: 'since 3.4 each track has its own length' },
+      { name: 'Shimmer whistle at 96 kHz, and what helps', kind: 'Forum, 41 replies, July 2026', from: 0, words: 'I’m on 3.4 and I hear it too' },
+      { name: 'Tern 3 owner’s manual', kind: 'The maker, 2023', from: 1, words: 'Tern 3 owner’s manual, first edition 2023' },
+      { name: 'The Tern 3 after a year', kind: 'Review, December 2024', from: 1, words: 'tested on version 3.0' },
+      { name: 'My favourite Tern 3 pads', kind: 'Forum, 12 replies, no date', from: 1, silent: 'It never gives a version.' },
+      { name: 'Sampling into a Tern', kind: 'Blog, 2025', from: 2, silent: 'It never says which Tern.' },
+      { name: 'Clocking old gear from a Tern', kind: 'Blog, 2022', from: 2, words: 'every Tern takes 24 pulses' },
+      { name: 'Comb filters, explained by ear', kind: 'Video, 2021', from: 3, words: 'what a comb filter does to noise' },
+      { name: 'Tern 2 tips and tricks', kind: 'Forum, 88 replies, 2021', from: 9, words: 'for the Tern 2 only' },
+    ].filter((one) => !gone.includes(one.name));
+    const where = (one) => (one.from <= stop ? 'fits' : one.silent ? 'silent' : 'not');
+    const count = (name) => all.filter((one) => where(one) === name).length;
+    const look = (on) => (on ? 'background: var(--main); color: var(--onmain)' : '');
+    const why = { fits: 'It fits, because it says', silent: '', not: 'It doesn’t fit, because it says' };
+    const fits = count('fits');
+    return {
+      found: `${fits} sources fit`, collect: `Collect ${fits} into Synths`, meaning: meanings[stop],
+      stops: ['Exact', 'Close', 'Related', 'Wide'].map((word, i) => ({ word, on: i === stop, look: look(i === stop), pick: () => this.setState({ stop: i }) })),
+      piles: [['fits', 'Fits'], ['silent', 'Doesn’t say'], ['not', 'Doesn’t fit']].map(([id, word]) => ({
+        word: `${word}, ${count(id)}`, on: id === pile, look: look(id === pile), pick: () => this.setState({ pile: id }) })),
+      sources: all.filter((one) => where(one) === pile).map((one) => ({
+        ...one, why: one.silent ? (pile === 'fits' ? 'It fits at this setting.' : one.silent) : why[pile],
+        drop: () => this.setState({ gone: [...gone, one.name] }) })),
+      gone: gone[gone.length - 1] || '', undo: () => this.setState({ gone: gone.slice(0, -1) }),
+    };
+  }
+</script>

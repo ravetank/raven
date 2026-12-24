@@ -1,0 +1,17 @@
+<main style="width: 390px; min-height: 844px; display: flex; flex-direction: column; gap: 18px; padding: 20px 18px">
+<div class="row between"><span class="word" style="margin: 0; font-size: 20px">Raven</span><button class="btn" type="button">House papers</button></div>
+<h1 style="font-size: 26px">Boiler says F4, what do I do?</h1>
+<p style="font-size: 18px">It has too little water.<button class="cite" type="button" aria-label="Source 1" aria-pressed="{{ on1 }}" onClick="{{ open1 }}">1</button></p>
+<ol class="stack" style="font-size: 18px; padding-left: 1.3em; gap: 8px"><li>Turn it off and wait half an hour.</li><li>Open the blue lever a quarter turn until the needle reads 1.5 bar.</li><li>Close the lever and turn the boiler on.<button class="cite" type="button" aria-label="Source 2" aria-pressed="{{ on2 }}" onClick="{{ open2 }}">2</button></li></ol>
+<section class="stack" aria-label="Source" style="margin: auto -18px 0; padding: 20px 18px; background: var(--tint); border-radius: 18px 18px 0 0; gap: 10px">
+<sc-if value="{{ on1 }}" hint-placeholder-val="{{ false }}"><h2 style="font-size: 18px">Boiler: Hestra Duo 24, “F4”</h2><p class="card" style="border-radius: 4px"><mark>Too little water. Top up the pressure.</mark></p></sc-if>
+<sc-if value="{{ on2 }}" hint-placeholder-val="{{ true }}"><h2 style="font-size: 18px">Boiler: Hestra Duo 24, “Topping up the pressure”</h2><p class="card" style="border-radius: 4px"><mark>Open the blue lever a quarter turn until the needle reads 1.5 bar. Close the lever and turn the boiler on.</mark> <span class="soft">Above 2.5 bar the safety valve drips.</span></p></sc-if>
+<form class="row" style="flex-wrap: nowrap; margin-top: 8px"><input type="text" id="ph" aria-label="Ask a follow-up" placeholder="Ask a follow-up"><button class="btn go" type="button">Ask</button></form></section>
+</main>
+<script>
+  state = { open: 2 };
+  values() {
+    const open = this.state.open;
+    return { on1: open === 1, on2: open === 2, open1: () => this.setState({ open: 1 }), open2: () => this.setState({ open: 2 }) };
+  }
+</script>

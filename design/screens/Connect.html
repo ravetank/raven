@@ -1,0 +1,22 @@
+<main class="main">
+<div class="stack" style="gap: 8px"><h1>Use Raven from your other apps</h1><p class="soft">Chat apps and AI assistants can ask your documents. The documents stay here, and only the passages they need go to the app.</p></div>
+<section class="card stack" style="gap: 14px"><h2>Chat apps on this PC</h2>
+<p>In Open WebUI, SillyTavern or any app that takes an OpenAI address, paste this:</p>
+<div class="row"><code class="mono" style="background: var(--tint); padding: 11px 14px; border-radius: 8px">http://localhost:8765/v1</code><button class="btn" type="button">Copy</button></div>
+<p class="soft">Each collection shows up there as a model you can pick.</p></section>
+<section class="card stack" style="gap: 14px"><h2>AI assistants</h2>
+<p>An assistant that speaks MCP can search Raven by itself and quote it with sources.</p>
+<div class="row"><code class="mono" style="background: var(--tint); padding: 11px 14px; border-radius: 8px; overflow-wrap: anywhere">raven connect</code><button class="btn" type="button">Copy</button></div>
+<ul class="rule" style="list-style: none; padding: 0"><li class="row between" style="padding: 14px 0"><div class="grow"><b>Desktop assistant</b><p class="soft">Can search Synths and Workshop. Last asked today at 4:12 PM.</p></div><div class="row"><button class="btn" type="button">Change</button><button class="btn bare" type="button">Remove</button></div></li></ul></section>
+<section class="card stack" style="gap: 14px"><div class="row between"><h2>Phones and other computers</h2><button class="btn" type="button" aria-pressed="{{ open }}" onClick="{{ flip }}">{{ word }}</button></div>
+<sc-if value="{{ shut }}" hint-placeholder-val="{{ true }}"><p>Off. Only this PC can reach Raven.</p></sc-if>
+<sc-if value="{{ open }}" hint-placeholder-val="{{ false }}"><div class="stack"><p>On, for your home network. Every device needs the key below. Point a phone’s camera at the code to set it up.</p>
+<div class="row"><code class="mono" style="background: var(--tint); padding: 11px 14px; border-radius: 8px">•••• •••• •••• 7QF2</code><button class="btn" type="button">Show</button><button class="btn" type="button">Copy</button><button class="btn bare" type="button">Make a new key</button></div></div></sc-if></section>
+</main>
+<script>
+  state = { open: false };
+  values() {
+    const open = this.state.open;
+    return { open, shut: !open, word: open ? 'Turn off' : 'Turn on', flip: () => this.setState({ open: !open }) };
+  }
+</script>

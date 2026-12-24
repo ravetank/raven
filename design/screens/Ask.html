@@ -1,0 +1,61 @@
+<main class="main">
+<div class="row between">
+<div class="row"><label for="where">Search in</label>
+<select id="where" style="width: auto"><option>Synths, 9 documents</option><option>House papers, 16 documents</option><option>Everything</option></select></div>
+<a class="btn" href="Main.dc.html">New question</a>
+</div>
+<div class="stack" style="gap: 18px; max-width: 40em">
+<h1>How do I wipe a Tern 3 back to factory, and what do I lose?</h1>
+<p style="font-size: 18px">Turn the Tern 3 off, hold HOME for five seconds while connecting power, and turn it on. Keep holding until the display says RESET.<button class="cite" type="button" aria-label="Source 1, Tern 3 manual" aria-pressed="{{ on1 }}" onClick="{{ open1 }}">1</button></p>
+<p style="font-size: 18px">You lose your own patches and patterns, and there is no way to undo it.<button class="cite" type="button" aria-label="Source 1, Tern 3 manual" aria-pressed="{{ on1 }}" onClick="{{ open1 }}">1</button> Factory patches are locked, so they stay.<button class="cite" type="button" aria-label="Source 2, Tern 3 manual, Patches" aria-pressed="{{ on2 }}" onClick="{{ open2 }}">2</button></p>
+<p style="font-size: 18px"><span class="weak">The patch you would miss most is Glass Oar.</span><button class="cite" type="button" aria-label="Source 3, Studio notes" aria-pressed="{{ on3 }}" onClick="{{ open3 }}">3</button></p>
+<div class="card stack" style="gap: 10px">
+<h2>4 of 5 sentences are backed by your documents</h2>
+<p><span class="weak">The dotted one</span> goes further than its source. Your notes list Glass Oar among the patches you go back to. They don’t rank them.</p>
+<div class="row"><button class="btn" type="button" onClick="{{ open3 }}">See what the notes say</button><button class="btn bare" type="button">Leave it out</button></div>
+</div>
+<details><summary style="min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline">How Raven found this</summary>
+<ol class="stack soft" style="padding-left: 1.3em; gap: 6px"><li>Searched Synths for “Tern 3 factory reset”. Read the manual.</li><li>Asked itself what a reset erases. Searched for “own patches” and “locked”.</li><li>Checked your studio notes for patches worth keeping.</li></ol></details>
+</div>
+<form class="card stack" style="max-width: 44em; margin-top: auto">
+<label for="next">Ask a follow-up</label>
+<div class="row" style="flex-wrap: nowrap"><input type="text" id="next" defaultValue="How do I copy my patches to the computer first?"><button class="btn go" type="button">Ask</button></div>
+</form>
+</main>
+<aside class="stack" aria-label="Source" style="flex: 1 1 520px; min-width: 0; background: var(--tint); padding: 32px clamp(16px, 2.4vw, 32px); gap: 16px">
+<sc-if value="{{ on1 }}" hint-placeholder-val="{{ true }}">
+<div class="row between"><div><h2>Tern 3 owner’s manual</h2><p class="soft">Section “Factory reset”</p></div><button class="btn" type="button">Open the file</button></div>
+<div class="card" style="padding: 36px 40px; border-radius: 4px; font-size: 17px; line-height: 1.65; display: flex; flex-direction: column; gap: 18px">
+<p class="soft">…the SYSTEM page, or from a USB stick formatted as exFAT. The update takes about four minutes. Don’t switch it off during the update.</p>
+<h3 style="font-size: 22px">Factory reset</h3>
+<p>To put everything back to the way it left the factory, <mark>turn the Tern 3 off, hold HOME for five seconds while connecting power, and turn it on. Keep holding until the display says RESET. This erases your own patches and patterns. There is no way to undo it.</mark></p>
+<h3 style="font-size: 22px">Memory battery</h3>
+<p class="soft">The Tern 3 has no memory battery. Sounds are kept without power. A capacitor keeps the clock running for up to 14 days.</p>
+</div>
+</sc-if>
+<sc-if value="{{ on2 }}" hint-placeholder-val="{{ false }}">
+<div class="row between"><div><h2>Tern 3 owner’s manual</h2><p class="soft">Section “Patches”</p></div><button class="btn" type="button">Open the file</button></div>
+<div class="card" style="padding: 36px 40px; border-radius: 4px; font-size: 17px; line-height: 1.65; display: flex; flex-direction: column; gap: 18px">
+<h3 style="font-size: 22px">Patches</h3>
+<p>The Tern 3 holds 2048 patches, and 1536 of those places are for your own sounds. <mark>Factory patches are locked.</mark> Save a copy to change one.</p>
+<p class="soft">To keep a sound, tap the patch name on the screen, choose SAVE AS, then pick a slot.</p>
+</div>
+</sc-if>
+<sc-if value="{{ on3 }}" hint-placeholder-val="{{ false }}">
+<div class="row between"><div><h2>Studio notes</h2><p class="soft">Section “Patches I keep going back to”</p></div><button class="btn" type="button">Open the file</button></div>
+<div class="card" style="padding: 36px 40px; border-radius: 4px; font-size: 17px; line-height: 1.65; display: flex; flex-direction: column; gap: 18px">
+<h3 style="font-size: 22px">Patches I keep going back to</h3>
+<p class="soft">Tern 2, user 114: Wet Slate. The pad from the second track of the winter set.</p>
+<p><mark>Tern 3, user 0402: Glass Oar.</mark> Needs the shimmer reverb, so the project has to stay at 48 kHz.</p>
+<p class="soft">Tern 1, user 31: Brass Teeth.</p>
+</div>
+</sc-if>
+</aside>
+<script>
+  state = { open: 1 };
+  values() {
+    const open = this.state.open;
+    const go = (n) => () => this.setState({ open: n });
+    return { on1: open === 1, on2: open === 2, on3: open === 3, open1: go(1), open2: go(2), open3: go(3) };
+  }
+</script>

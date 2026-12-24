@@ -1,0 +1,35 @@
+<main class="main">
+<h1>What do you want to know more about?</h1>
+<form class="stack" style="max-width: 900px; gap: 14px">
+<label for="ask">Say it in your own words</label>
+<textarea id="ask" rows="2" style="font-size: 20px; line-height: 1.4" defaultValue="Everything about getting the most out of my Tern 3 on version 3.4, not the older Terns"></textarea>
+</form>
+<section class="card stack" style="max-width: 900px; gap: 18px" aria-label="What Raven understood">
+<h2>Here is what I understood</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 16px">
+<div class="stack" style="gap: 6px"><label for="thing">About</label><input type="text" id="thing" defaultValue="Halden Tern 3"></div>
+<div class="stack" style="gap: 6px"><label for="ver">Version</label><input type="text" id="ver" defaultValue="3.4"></div>
+<div class="stack" style="gap: 6px"><label for="never">Never include</label><input type="text" id="never" defaultValue="Tern 1, Tern 2"></div>
+</div>
+<fieldset style="border: 0; padding: 0; margin: 0"><legend style="font-weight: 700; padding: 0 0 8px">Kinds of source</legend><div class="row" style="gap: 8px 22px">
+<label class="row" style="font-weight: 400; gap: 8px; min-height: 44px"><input type="checkbox" defaultChecked="{{ yes }}" style="width: 22px; height: 22px; accent-color: var(--main)">The maker</label>
+<label class="row" style="font-weight: 400; gap: 8px; min-height: 44px"><input type="checkbox" defaultChecked="{{ yes }}" style="width: 22px; height: 22px; accent-color: var(--main)">Forums</label>
+<label class="row" style="font-weight: 400; gap: 8px; min-height: 44px"><input type="checkbox" defaultChecked="{{ yes }}" style="width: 22px; height: 22px; accent-color: var(--main)">Videos</label>
+<label class="row" style="font-weight: 400; gap: 8px; min-height: 44px"><input type="checkbox" defaultChecked="{{ yes }}" style="width: 22px; height: 22px; accent-color: var(--main)">Reviews</label>
+<label class="row" style="font-weight: 400; gap: 8px; min-height: 44px"><input type="checkbox" style="width: 22px; height: 22px; accent-color: var(--main)">Shops</label></div></fieldset>
+</section>
+<section class="stack" style="max-width: 900px"><h2>One question first</h2><p>There are two Tern 3s. Which is yours?</p>
+<div class="row"><button class="btn" type="button" aria-pressed="{{ keys }}" onClick="{{ pickKeys }}" style="{{ keysLook }}">Tern 3, with keys</button><button class="btn" type="button" aria-pressed="{{ desk }}" onClick="{{ pickDesk }}" style="{{ deskLook }}">Tern 3 Desk, without</button></div></section>
+<div class="card row between" style="max-width: 900px; gap: 20px; margin-top: auto"><p class="grow" style="flex-basis: 320px"><b>About 24 searches, inside your free allowance.</b><br><span class="soft">Planned by Mistral Small on this PC, searched with Tavily. Your limit is 100 searches a day.</span></p><a class="btn go" href="Results.dc.html">Find sources</a></div>
+</main>
+<script>
+  state = { model: 'keys' };
+  values() {
+    const keys = this.state.model === 'keys';
+    const look = (on) => (on ? 'background: var(--main); color: var(--onmain)' : '');
+    return {
+      keys, desk: !keys, keysLook: look(keys), deskLook: look(!keys),
+      pickKeys: () => this.setState({ model: 'keys' }), pickDesk: () => this.setState({ model: 'desk' }),
+    };
+  }
+</script>
