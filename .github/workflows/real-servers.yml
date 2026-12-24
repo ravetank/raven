@@ -115,7 +115,7 @@ jobs:
           nohup llama-server -m embed.gguf --port 8081 --embedding --pooling last -c 8192 -ub 8192 > embed.log 2>&1 &
           docker run -d --name vllm -p 8000:8000 --shm-size=4g -e VLLM_CPU_KVCACHE_SPACE=2 --security-opt seccomp=unconfined --cap-add SYS_NICE \
             vllm/vllm-openai-cpu:latest-x86_64 Qwen/Qwen3-0.6B --max-model-len 10240 --max-num-seqs 1 --dtype bfloat16
-          curl -sSf --retry 120 --retry-delay 5 --retry-all-errors http://127.0.0.1:8000/health
+          curl -sSf --retry 300 --retry-delay 5 --retry-all-errors http://127.0.0.1:8000/health
       - name: From documents to answers
         run: >
           uv run --no-sync python -m tests.real_servers
