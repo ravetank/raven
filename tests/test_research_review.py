@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import random
 import re
 import time
 
@@ -515,3 +516,56 @@ def test_offline_it_says_so(desk, monkeypatch):
     monkeypatch.setattr(desk.settings, "OFFLINE", True)
     with desk.raven.client() as client:
         assert client.post("/v1/research", json={"request": "Fantom"}).json()["error"]["code"] == "offline"
+
+
+# ── a model that talks nonsense ────────────────────────────────────────────────
+
+ODD = [None, True, 0, -1, 10**12, 1.5, "", " ", "\0", "\ud83d", "a" * 3000, [], {}, [None], [[]], {"about": 1}, "http://", "yes", "[1]", "2031-99-99", "../../x"]
+
+
+def spoiled(value, chance, share):
+    """The same reply, with some of it swapped for something else."""
+    if chance.random() < share:
+        return chance.choice(ODD)
+    if isinstance(value, dict):
+        return {key: spoiled(each, chance, share) for key, each in value.items() if chance.random() > share / 3}
+    if isinstance(value, list):
+        return [spoiled(each, chance, share) for each in value for _ in range(chance.choice([1, 1, 1, 2]))]
+    return value
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_model_that_talks_nonsense_stops_nothing(desk, raven, seed):
+    """Every step comes to an end, with less in it or with an answer in words."""
+    explore, chance, good = importlib.import_module("app.research.explore"), random.Random(seed), Reviewer()
+    good.claims = {"Fantom 8": [{"about": "Fantom 8", "says": "firmware is 3.10", "words": "It runs firmware 3.10.", "what": "firmware", "value": "3.10"}]}
+
+    def replies(body):
+        name = body["response_format"]["json_schema"]["name"]
+        try:
+            said = good(body)
+        except (KeyError, StopIteration, AttributeError, IndexError):
+            said = json.dumps({part: [] for part in body["response_format"]["json_schema"]["schema"]["required"]})
+        if name in ("first", "second") and chance.random() < 0.5:
+            return said  # or it seldom gets any further
+        return json.dumps(spoiled(json.loads(said), chance, 0.05 + 0.04 * (seed % 10)))
+
+    raven.model.answer = replies
+    try:
+        run = desk.find.Research.begin("Roland Fantom F8 on stage")
+        if run.subject.question:
+            run.answer("the keyboard")
+        run.run()
+        desk.review.look_closely(run)
+        for stop in desk.sort.STOPS:
+            desk.review.piles(run, stop)
+        desk.review.check_claims(run)
+        explore.side_topics(run)
+        again = desk.find.Research.load(run.folder)
+        assert [each.url for each in again.sources] == [each.url for each in run.sources]
+        if run.sources:
+            desk.review.collect(run, "fantom", [each.url for each in run.sources])
+            raven.ingest.ingest_corpus(raven.raw / "fantom", "fantom")
+            explore.gaps("fantom")
+    except desk.find.RavenError as error:
+        assert error.message

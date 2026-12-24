@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app import offline, thinking
+from app.asking import whole
 from app.errors import RavenError
 from config.settings import (
     ANSWER_API_KEY,
@@ -264,7 +265,7 @@ def complete(messages: list[dict], options: dict | None = None, server: Server =
         data = reply.json()
         choice = data["choices"][0]
         answer = Answer(
-            thinking.without(choice["message"]["content"] or ""), choice.get("finish_reason") or "stop", data.get("usage"),
+            thinking.without(whole(choice["message"]["content"] or "")), choice.get("finish_reason") or "stop", data.get("usage"),
         )
     except (ValueError, LookupError, TypeError) as error:
         raise RavenError(
@@ -282,7 +283,7 @@ def objects_in(said: str) -> list[dict]:
     while (place := said.find("{", place)) >= 0:
         try:
             item, place = decoder.raw_decode(said, place)
-            found.append(item)
+            found.append(whole(item))  # "\\ud83d" is half a character, which nothing can store
         except ValueError:
             place += 1
     return found
@@ -328,9 +329,10 @@ class AnswerStream:
             arriving = claude.pieces(self._server, messages, wanted, self._heard)
         else:
             arriving = _pieces(self._server, messages, options, self._heard)
-        said_something, thoughts = False, thinking.Remover()
+        said_something, thoughts, half = False, thinking.Remover(), ""
         try:
             for piece in arriving:
+                piece, half = _with_half(half + piece)
                 if piece := thoughts.add(piece):
                     said_something = said_something or bool(piece.strip())
                     yield piece
@@ -343,6 +345,24 @@ class AnswerStream:
             raise cut_short()
         if not said_something:
             raise _no_words(self.finish_reason)
+
+
+def _with_half(text: str) -> tuple[str, str]:
+    """
+    A text without half a character, and the half at its end, which belongs to
+    what comes next. Some servers cut an emoji in two between two pieces.
+    """
+    end = len(text) - 1 if text and "\ud800" <= text[-1] <= "\udbff" else len(text)
+    return whole(text[:end]), text[end:]
+
+
+def _lines(reply: httpx.Response) -> Iterator[str]:
+    """The lines of a stream. httpx also ends one at a U+2028 or U+0085, which can stand in the middle of an answer."""
+    rest = ""
+    for text in reply.iter_text():
+        *done, rest = (rest + text).split("\n")
+        yield from done
+    yield rest
 
 
 def _without_tuning(options: dict | None) -> dict:
@@ -365,7 +385,7 @@ def _pieces(server: Server, messages: list[dict], options: dict | None, heard: H
                             raise refused(server, reply.status_code, said)
                         again = True
                         continue
-                    for line in reply.iter_lines():
+                    for line in _lines(reply):
                         if not line.startswith("data:"):
                             continue
                         data = line[5:].strip()
@@ -386,10 +406,13 @@ def _piece(data: str, heard: Heard) -> str:
         event = json.loads(data)
     except ValueError as error:
         raise cut_short("it sent something Raven can't read") from error
+    if not isinstance(event, dict):
+        return ""
     if event.get("error"):
         raise cut_short(_what_it_said(data))
     heard.usage = event.get("usage") or heard.usage
     for choice in event.get("choices") or []:
         heard.finish_reason = choice.get("finish_reason") or heard.finish_reason
-        return (choice.get("delta") or {}).get("content") or ""
+        said = (choice.get("delta") or {}).get("content")
+        return said if isinstance(said, str) else ""
     return ""

@@ -1,6 +1,7 @@
 """What people see when a part Raven depends on is missing, slow or wrong."""
 
 import logging
+import random
 import sys
 import threading
 import time
@@ -186,6 +187,46 @@ def test_raven_answers_while_an_ingest_runs(filled, monkeypatch):
         finally:
             finish.set()
             job.join()
+
+
+def test_many_ask_while_documents_come_change_and_go(raven):
+    """Whoever asks gets an answer, or hears that the collection isn't there. Tried for 40 seconds too."""
+    for name in ("notes", "kitchen"):
+        raven.add(name, {f"{n}.md": f"# Pump {n}\n\nPump {n} opens at {n + 20} degrees." for n in range(6)})
+    raven.model.answer = "At 25 degrees [1]."
+    until, bad, answered = time.monotonic() + 3, [], []
+
+    def keep(reply, missing=(200,)):
+        answered.append(reply.status_code)
+        if reply.status_code not in missing or '"error"' in reply.text and reply.status_code == 200:
+            bad.append((reply.request.url.path, reply.status_code, reply.text[:300]))
+
+    with raven.client() as client:
+        def ask(number):
+            chance = random.Random(number)
+            while time.monotonic() < until:
+                name = chance.choice(["notes", "kitchen", "all", "lamps"])
+                fine = (200, 404) if name == "lamps" else (200,)
+                keep(raven.ask(f"pump {chance.randrange(6)}?", model=name, client=client, stream=chance.random() < 0.5), fine)
+                keep(client.post("/v1/search", json={"query": "degrees", "collection": name}), fine)
+
+        def change():
+            for n in range(1000):
+                if time.monotonic() > until:
+                    return
+                raven.write("notes", f"{n % 8}.md", f"# Pump\n\nThe pump now opens at {n} degrees.")
+                keep(client.post("/v1/ingest", json={"corpus": "notes"}))
+                raven.write("lamps", "lamp.md", f"# Lamp\n\nThe lamp is at {n} degrees.")
+                keep(client.post("/v1/ingest", json={"corpus": "lamps"}))
+                keep(client.delete("/v1/collections/lamps"))
+                keep(client.post("/v1/ingest", json={"corpus": "kitchen", "reset": True}))
+
+        jobs = [threading.Thread(target=ask, args=(n,)) for n in range(6)] + [threading.Thread(target=change)]
+        for job in jobs:
+            job.start()
+        for job in jobs:
+            job.join()
+    assert not bad and len(answered) > 10
 
 
 def test_closing_the_chat_stops_the_model(filled):
