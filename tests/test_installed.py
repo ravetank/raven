@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -10,13 +11,19 @@ import pytest
 from app import installed
 from tests.conftest import ROOT
 
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="GitHub installs it for real on Windows")
-
-UV = f"""#!/bin/sh
-[ -f "$(dirname "$0")/fail" ] && exit 1
-while [ $# -gt 0 ]; do [ "$1" = --project ] && project=$2; [ "$1" = --extra ] && extra=$2; shift; done
-mkdir -p "$project/.venv/bin" && printf '#!/bin/sh\\nexec {sys.executable} "$@"\\n' > "$project/.venv/bin/python" && chmod +x "$project/.venv/bin/python"
-echo "$extra" > "$project/extra"
+WINDOWS = sys.platform == "win32"
+# It makes a Python for the project that finds the packages which are here already
+UV = f"""\
+import os, sys, venv
+from pathlib import Path
+if os.environ.get("UV_FAILS"):
+    sys.exit(1)
+given = dict(zip(sys.argv, sys.argv[1:]))
+project = Path(given["--project"])
+venv.create(project / ".venv", symlinks=os.name != "nt")
+[packages] = [path for path in (project / ".venv").rglob("site-packages") if path.is_dir()]
+(packages / "here.pth").write_text({chr(10).join(path for path in sys.path if path.endswith("-packages"))!r}, "utf-8")
+(project / "extra").write_text(given["--extra"])
 """
 
 
@@ -28,8 +35,10 @@ def pc(tmp_path, monkeypatch):
     monkeypatch.delenv("RAVEN_HOME")
     monkeypatch.setattr(installed, "cards", lambda: [])
     monkeypatch.setattr(installed, "TRY", "import app.api")
-    uv = tmp_path / "uv"
-    uv.write_text(UV)
+    (tmp_path / "uv.py").write_text(UV, "utf-8")
+    uv = tmp_path / ("uv.cmd" if WINDOWS else "uv")
+    line = f'"{sys.executable}" "{tmp_path / "uv.py"}"'
+    uv.write_text(f"@{line} %*\n" if WINDOWS else f'#!/bin/sh\nexec {line} "$@"\n')
     uv.chmod(0o755)
 
     def package(version, breaks=False):
@@ -37,9 +46,8 @@ def pc(tmp_path, monkeypatch):
         if folder.exists():
             return folder
         for part in ("app", "config"):
-            (folder / part).parent.mkdir(exist_ok=True)
-            subprocess.run(["cp", "-r", str(ROOT / part), str(folder / part)], check=True)
-        (folder / "preprocess.py").write_text((ROOT / "preprocess.py").read_text())
+            shutil.copytree(ROOT / part, folder / part, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(ROOT / "preprocess.py", folder)
         (folder / "tests").mkdir()
         (folder / "pyproject.toml").write_text(f'[project]\nname = "rag"\nversion = "{version}"\n')
         if breaks:
@@ -52,13 +60,14 @@ def pc(tmp_path, monkeypatch):
 
 def raven(pc, *arguments, **environment):
     kept = {name: value for name, value in os.environ.items() if name not in ("RAVEN_PLACE", "RAVEN_HOME")}
-    return subprocess.run([str(pc.path / "me/.local/bin/raven"), *arguments], capture_output=True, text=True, timeout=60, env=kept | environment)
+    command = pc.home / "bin/raven.cmd" if WINDOWS else pc.path / "me/.local/bin/raven"
+    return subprocess.run([str(command), *arguments], capture_output=True, text=True, encoding="utf-8", timeout=60, env=kept | environment)
 
 
 def test_install_upgrade_go_back_and_remove(pc):
     pc.install("1.0.0")
     assert raven(pc, "--version").stdout == "Raven 1.0.0\n"
-    assert not (pc.home / "versions/1.0.0/tests").exists() and (pc.home / "bin/uv").exists()
+    assert not (pc.home / "versions/1.0.0/tests").exists() and (pc.home / "bin" / pc.uv.name).exists()
     assert raven(pc, "set", "ANSWER_MODEL", "my model").returncode == 0
     (pc.home / "data/raw/mine").mkdir(parents=True)
     (pc.home / "data/raw/mine/a.md").write_text("mine")
@@ -73,8 +82,11 @@ def test_install_upgrade_go_back_and_remove(pc):
     assert raven(pc, "--version").stdout == "Raven 1.1.0\n"
     assert "1.10.0 is in use" in raven(pc, "rollback").stdout, "and forward again"
 
-    done = raven(pc, "uninstall", PATH="/usr/bin:/bin")
-    assert "still in" in done.stdout, done.stderr
+    if WINDOWS:  # there it is under Settings, Apps, which calls this
+        installed.remove(pc.home)
+    else:
+        done = raven(pc, "uninstall", PATH="/usr/bin:/bin")
+        assert "still in" in done.stdout, done.stderr
     assert sorted(each.name for each in pc.home.iterdir()) == ["data"] and not (pc.path / "me/.local/bin/raven").is_symlink()
     assert (pc.home / "data/raw/mine/a.md").read_text() == "mine"
     pc.install("1.10.0")
@@ -82,17 +94,16 @@ def test_install_upgrade_go_back_and_remove(pc):
 
 
 @pytest.mark.parametrize("how", ["packages", "program"])
-def test_an_upgrade_that_fails_leaves_the_old_one_in_use(pc, how):
+def test_an_upgrade_that_fails_leaves_the_old_one_in_use(pc, monkeypatch, how):
     pc.install("1.0.0")
     if how == "packages":
-        (pc.uv.parent / "fail").touch()
-        (pc.home / "bin" / "fail").touch()
+        monkeypatch.setenv("UV_FAILS", "yes")
     with pytest.raises(installed.Problem, match="1.0.0 is still the one in use"):
         pc.install("1.1.0", how == "program")
     assert raven(pc, "--version").stdout == "Raven 1.0.0\n" and installed.versions(pc.home) == ["1.0.0"]
     assert "only version" in raven(pc, "rollback").stderr
-    (pc.home / "bin" / "fail").unlink(missing_ok=True)
-    subprocess.run(["rm", "-rf", str(pc.path / "package-1.1.0")], check=True)
+    monkeypatch.delenv("UV_FAILS", raising=False)
+    shutil.rmtree(pc.path / "package-1.1.0")
     pc.install("1.1.0")
     assert raven(pc, "--version").stdout == "Raven 1.1.0\n"
 
@@ -105,6 +116,7 @@ def test_data_can_be_on_another_disk(pc):
     assert (pc.path / "big disk/settings.toml").exists()
 
 
+@pytest.mark.skipif(WINDOWS, reason="nothing goes into a folder of commands there")
 def test_another_program_called_raven_is_left_alone(pc, capsys):
     other = pc.path / "me/.local/bin/raven"
     other.parent.mkdir(parents=True)

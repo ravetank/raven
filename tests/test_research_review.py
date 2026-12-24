@@ -433,6 +433,16 @@ def test_other_versions_and_other_products_are_never_compared(claims):
     assert alike(("Tern 3", ""), ("Tern 2", "")) == [] and alike(("Tern 3", "firmware 1"), ("Tern 3", "firmware 2")) == []
     assert alike(("Tern 3", "firmware 1"), ("Tern 3", "")) == [(0, 1)]
     assert alike(("Tern 3", "below 5 degrees"), ("Tern 3", "at 10 °C")) == [(0, 1)], "a condition, which the model weighs"
+    assert alike(("Pike 3D printer", ""), ("bed levelling", "")) == [(0, 1)], "a page's own words for a part of it"
+
+
+@pytest.mark.parametrize("words, whole", [
+    ("managed 52 km in its medium setting", "Over hills it managed 52 km in its medium setting before it went dark."),
+    ("Bought in 2.5 days.", "Bought in 2.5 days."), ("a line of its own", "- a line of its own"), ("nowhere", "nowhere"),
+])
+def test_the_model_sees_the_whole_sentence(claims, words, whole):
+    text = "Bought in 2.5 days. Over hills it managed 52 km in its medium setting before it went dark. The end.\n- a line of its own\n- another"
+    assert claims._sentence(words, text) == whole
 
 
 def test_a_number_that_the_page_writes_as_a_word_is_on_the_page(claims):
@@ -485,6 +495,8 @@ def test_claims_of_the_pages_that_fit(desk, sorted_run):
         "Fantom 8": [{"about": "Fantom 8", "version": "", "question": "firmware", "answer": "3.10", "words": "It runs firmware 3.10."},
                      {"about": "Fantom 8", "version": "", "question": "weight", "answer": "27 kg", "words": "It weighs 27 kg."}],
         "Live setups": [{"about": "Fantom 8", "version": "", "question": "who plays it", "answer": "people",
+                         "words": "told by people who play it on stage every week"},
+                        {"about": "Fantom 8", "version": "", "question": "what is it", "answer": "the Fantom 8",
                          "words": "told by people who play it on stage every week"}],
     }
     desk.model.compared = []
