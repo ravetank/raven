@@ -472,6 +472,8 @@ def test_the_planted_copies_and_confirmations_are_told_apart(claims):
         words = [claim["one"], {"copied": claim["one"], "contradicted": claim["against"], "confirmed": claim["same"]}[kind]]
         both = [claims.Claim(url, "x", "", "x", "x", said) for url, said in zip(made, words, strict=True)]
         assert claims.independent(*both, made) is (kind != "copied"), (kind, claim["about"])
+        parts = [claims.Claim(url, "x", "", "x", "x", " ".join(said.split()[-4:])) for url, said in zip(made, words, strict=True)]
+        assert claims.independent(*parts, made) is (kind != "copied"), "the same when the model quotes only a part"
 
 
 @pytest.mark.parametrize("what, counted", [
@@ -510,8 +512,8 @@ def test_claims_of_the_pages_that_fit(desk, sorted_run):
                      {"about": "Fantom 8", "version": "", "question": "weight", "answer": "27 kg", "words": "It weighs 27 kg."}],
         "Live setups": [{"about": "Fantom 8", "version": "", "question": "who plays it", "answer": "people",
                          "words": "told by people who play it on stage every week"},
-                        {"about": "Fantom 8", "version": "", "question": "what is it", "answer": "the Fantom 8",
-                         "words": "told by people who play it on stage every week"}],
+                        {"about": "Fantom 8", "version": "", "question": "what is it", "answer": "a setup",
+                         "words": "Live setups"}],
     }
     desk.model.compared = []
     found = desk.review.check_claims(sorted_run)

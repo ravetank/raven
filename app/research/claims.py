@@ -130,8 +130,8 @@ def claims_of(page: Text, subject: Subject, rules: list[Rule], purse: Purse) -> 
         parts = {name: model.text(item.get(name), 300) for name in ("about", "version", "question", "answer")}
         words = found_words(model.text(item.get("words"), 500), page.text)
         numbers = set(re.findall(r"\d+", parts["answer"]))
-        if key(parts["answer"]) == key(parts["about"]):
-            continue  # that the Corvid 8 is the Corvid 8 is no claim
+        if key(words) in (key(parts["about"]), key(page.title)):
+            continue  # a name alone claims nothing
         if parts["about"] and parts["question"] and parts["answer"] and words and numbers <= _numbers(page.text):
             found.append(Claim(page.url, words=words, date=page.date, **parts))
     return list({(claim.question, claim.answer, claim.words): claim for claim in reversed(found)}.values())[::-1][:MOST]
@@ -311,7 +311,9 @@ def _value(number: str) -> float:
 
 def _origins(claims: list[Claim], pages: dict[str, Text]) -> int:
     """How many independent sources stand behind some claims."""
-    left = {claim.source: claim for claim in claims}
+    left: dict[str, list[Claim]] = defaultdict(list)
+    for claim in claims:
+        left[claim.source].append(claim)
     origin = {url: url for url in left}
 
     def root(url: str) -> str:
@@ -320,7 +322,7 @@ def _origins(claims: list[Claim], pages: dict[str, Text]) -> int:
         return url
 
     for one, other in combinations(left, 2):
-        if root(one) != root(other) and not independent(left[one], left[other], pages):
+        if root(one) != root(other) and not all(independent(a, b, pages) for a in left[one] for b in left[other]):
             origin[root(one)] = root(other)
     return len({root(url) for url in left})
 
@@ -338,10 +340,11 @@ def independent(one: Claim, other: Claim, pages: dict[str, Text]) -> bool:
     fewest = min(map(len, around))
     if fewest and len(around[0] & around[1]) / fewest >= COPIED:
         return False
-    short, long = sorted((" ".join(re.findall(r"\w+", claim.words.casefold())) for claim in (one, other)), key=len)
+    said = [_sentence(claim.words, page.text) for claim, page in ((one, first), (other, second))]  # a model may quote only a part of it
+    short, long = sorted((" ".join(re.findall(r"\w+", sentence.casefold())) for sentence in said), key=len)
     if len(short.split()) > SHINGLE and short in long:
         return False
-    words = [_shingles(claim.words) for claim in (one, other)]
+    words = [_shingles(sentence) for sentence in said]
     fewest = min(map(len, words))
     return not (fewest >= 4 and len(words[0] & words[1]) / fewest >= 0.8)
 
