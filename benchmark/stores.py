@@ -152,7 +152,7 @@ def measure(kind: str, passages: Passages, home: Path) -> dict[str, float]:
 
     def nearest(among: np.ndarray):
         closeness = passages.questions @ passages.vectors[among].T
-        best = np.argpartition(-closeness, WANTED, axis=1)[:, :WANTED]
+        best = np.argpartition(-closeness, WANTED - 1, axis=1)[:, :WANTED]
         return lambda number: {passages.ids[i] for i in among[best[number]]}
 
     everything = np.arange(len(passages.ids))
