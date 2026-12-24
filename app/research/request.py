@@ -8,6 +8,7 @@ A model alone often doesn't know the newest products, or that a name exists
 twice. So the name is looked up first, and what the search brings decides.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date
@@ -134,13 +135,32 @@ def understand(
         request=one_line(request), about=one_line(subject.about), results=_results(found, bool(service()) or look_up is not search),
         answer=f"THEY WERE ASKED: {one_line(asked.question)}\nTHEY ANSWERED: {one_line(subject.answer)}\n" if asked else "",
     ), SECOND_FORM, purse)
+    given = subject.about
     subject.about = model.text(said.get("about")) or subject.about
     subject.other_names = [name for name in model.texts(said.get("other_names"), 4) if name != subject.about]
     things, question = model.texts(said.get("things"), 6), model.text(said.get("question"), 300)
     # The model lists the things and weighs them, and this decides. Small models say "clear" to everything when asked outright
-    if len(things) > 1 and said.get("meant") == 0 and said.get("same_sources") is False and question and not asked:
-        subject.question, subject.choices = question, things
+    if len(alike := _of_one_name(things, given, request)) > 1 and said.get("meant") == 0 and \
+            said.get("same_sources") is False and question and not asked:
+        subject.question, subject.choices = question, alike
     return subject, found
+
+
+def _of_one_name(things: list[str], given: str, request: str) -> list[str]:
+    """
+    The things that the name could stand for. Small models also list what the
+    thing is made of and what is wanted from it, and nobody has to choose
+    between a dishwasher and its manual.
+    """
+    def words(text: str) -> set[str]:
+        return {word[:5] for word in re.findall(r"\w+", text.casefold())}
+
+    name, asked = words(given), words(request)
+    shared = [len(name & words(thing)) for thing in things]
+    return [
+        thing for thing, count in zip(things, shared, strict=True)
+        if count == max(shared) and words(thing) - name - asked and not words(thing) & ({word[:5] for word in _telling(request)} - name)
+    ]
 
 
 def _first(request: str, server, purse: Purse) -> Subject:
