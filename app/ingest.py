@@ -9,7 +9,7 @@ changed, and the next run carries on where it left off.
 
 Usage:
     uv run python -m app.ingest                          # ingest all raw subdirs
-    uv run python -m app.ingest --corpus kwaroran_RisuAI # ingest one corpus
+    uv run python -m app.ingest --corpus my_manuals      # ingest one folder
     uv run python -m app.ingest --collection my_name     # override collection name
     uv run python -m app.ingest --reset                  # embed everything again
 """

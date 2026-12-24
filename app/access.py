@@ -93,7 +93,7 @@ def _needs_key(server: str | None, headers: dict[str, str]) -> bool:
     One case can't be told apart: a port forward or SSH tunnel that ends at
     127.0.0.1, used by someone who sends "localhost" as the host name. The
     same goes for a web server that passes requests on without saying so.
-    Whoever sets one of those up has to set RAVEN_API_KEY, and the README says so.
+    Whoever sets one of those up has to set RAVEN_API_KEY, and the handbook says so.
     """
     name = urlsplit(f"//{headers.get('host', '')}").hostname
     passed_on = any(header in headers for header in PASSED_ON_BY)

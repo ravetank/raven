@@ -25,7 +25,7 @@ from pathlib import Path
 PYTHON = "3.13"
 KEEP = 2                 # versions, so that there is one to go back to
 DONE = ".installed"      # the last file written, so a version without it was broken off
-LEAVE_OUT = {"data", ".git", ".github", ".venv", "tests", "benchmark", "tools", "NEXT_SESSION.md", "__pycache__", ".pytest_cache", ".ruff_cache"}
+LEAVE_OUT = {"data", ".git", ".github", ".venv", "tests", "benchmark", "tools", "__pycache__", ".pytest_cache", ".ruff_cache"}
 WINDOWS = sys.platform == "win32"
 # A card's generation, as CUDA counts it
 TURING, BLACKWELL = 7.5, 10.0

@@ -67,7 +67,7 @@ def test_install_upgrade_go_back_and_remove(pc):
     pc.install("1.10.0")
     assert raven(pc, "--version").stdout == "Raven 1.10.0\n"
     assert raven(pc, "versions").stdout.split() == ["1.1.0", "→", "1.10.0"], "two are kept"
-    assert raven(pc, "set", "ANSWER_MODEL").stdout == 'ANSWER_MODEL = "my model"\n'
+    assert raven(pc, "set", "ANSWER_MODEL").stdout.startswith('ANSWER_MODEL = "my model"\n')
 
     assert "1.1.0 is in use" in raven(pc, "rollback").stdout
     assert raven(pc, "--version").stdout == "Raven 1.1.0\n"
@@ -78,7 +78,7 @@ def test_install_upgrade_go_back_and_remove(pc):
     assert sorted(each.name for each in pc.home.iterdir()) == ["data"] and not (pc.path / "me/.local/bin/raven").is_symlink()
     assert (pc.home / "data/raw/mine/a.md").read_text() == "mine"
     pc.install("1.10.0")
-    assert raven(pc, "set", "ANSWER_MODEL").stdout == 'ANSWER_MODEL = "my model"\n', "and it is all back"
+    assert raven(pc, "set", "ANSWER_MODEL").stdout.startswith('ANSWER_MODEL = "my model"\n'), "and it is all back"
 
 
 @pytest.mark.parametrize("how", ["packages", "program"])

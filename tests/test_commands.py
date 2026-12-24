@@ -1,4 +1,4 @@
-"""The commands in the README, run the way a person would."""
+"""The command-line programs, run the way a person would."""
 
 import importlib
 import os

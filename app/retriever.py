@@ -29,7 +29,7 @@ class HybridRetriever:
     searches every collection.
 
     Usage:
-        retriever = HybridRetriever(collection_name="risuai_docs")
+        retriever = HybridRetriever(collection_name="synths")
         passages = retriever.retrieve("how does the lorebook system work?")
     """
 

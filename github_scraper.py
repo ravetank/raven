@@ -5,10 +5,10 @@ via the GitHub REST and GraphQL APIs. Outputs clean markdown files with
 rich metadata for the ingest pipeline.
 
 Usage:
-    uv run python github_scraper.py --repo kwaroran/RisuAI
-    uv run python github_scraper.py --repo kwaroran/RisuAI --what issues discussions releases
-    uv run python github_scraper.py --repo kwaroran/RisuAI --what issues --max-issues 500
-    uv run python github_scraper.py --repo kwaroran/RisuAI --dry-run
+    uv run python github_scraper.py --repo owner/project
+    uv run python github_scraper.py --repo owner/project --what issues discussions releases
+    uv run python github_scraper.py --repo owner/project --what issues --max-issues 500
+    uv run python github_scraper.py --repo owner/project --dry-run
 """
 
 import argparse
@@ -479,7 +479,7 @@ def scrape_releases(
 
 def main():
     parser = argparse.ArgumentParser(description="GitHub issues/discussions/releases scraper")
-    parser.add_argument("--repo",        required=True, help="owner/repo e.g. kwaroran/RisuAI")
+    parser.add_argument("--repo",        required=True, help="owner/repo e.g. owner/project")
     parser.add_argument("--out",         default=None,  help="Name of the folder in Raven's data")
     parser.add_argument("--what",        nargs="+",     default=["issues", "discussions", "releases"],
                         choices=["issues", "discussions", "releases"],
@@ -491,7 +491,7 @@ def main():
     args = parser.parse_args()
 
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo):
-        parser.error("--repo has to look like owner/repo, for example kwaroran/RisuAI")
+        parser.error("--repo has to look like owner/repo, for example owner/project")
     owner, repo = args.repo.split("/")
     token = os.environ.get("GITHUB_TOKEN")
 
