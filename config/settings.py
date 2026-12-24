@@ -8,7 +8,7 @@ RAW_DIR         = DATA_DIR / "raw"
 
 # ── Embedder: turns text into numbers that say what it means ───────────────────
 # After another EMBED_MODEL or EMBED_TEXT_FORMAT, ingest every folder again.
-EMBED_MODEL           = "qwen3-embedding:0.6b"
+EMBED_MODEL           = "embeddinggemma-2:270m"
 OLLAMA_BASE_URL       = "http://localhost:11434"
 # Any server that speaks the OpenAI language instead of Ollama, such as
 # "http://localhost:8080/v1" for llama.cpp, vLLM, LM Studio or TabbyAPI.
