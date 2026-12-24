@@ -25,7 +25,7 @@ ACCEPTED = {
     # cuDNN and NVSHMEM have terms of their own, to be read before an installer holds them.
     "licenseref-nvidia-proprietary",
     # The list of open source parts inside PDFium: BSD, MIT, Apache, FreeType, IJG, libtiff and ICU.
-    "licenseref-pdfiumthirdparty",
+    "licenseref-pdfiumthirdparty", "dependency licenses",
 }
 
 
@@ -47,7 +47,7 @@ def is_accepted(licence: str) -> bool:
     """
     # "MIT License; Academic Free License (AFL)" and "MPL-2.0 AND (Apache-2.0 OR MIT)" are both in use.
     plain = re.sub(r"(?i) licen[cs]e\b| \([^() ]*( 2\.0)?\)(?=;|$)", "", licence)
-    parts = [part.strip(" ()").lower() for part in re.split(r"\bAND\b|\bOR\b|;", plain)]
+    parts = [part.strip(" ()").lower() for part in re.split(r"\bAND\b|\bOR\b|[;,](?! version)", plain)]
     return all(part in ACCEPTED for part in parts)
 
 
