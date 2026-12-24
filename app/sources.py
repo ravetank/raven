@@ -11,12 +11,14 @@ text.
 import re
 
 from app import places
+from app.checker import Check
 from app.citations import Citation, without_links
 from app.context import Excerpt
 from app.store import Passage
 
 CITED = "**Sources**"
 READ = "**Sources read for this answer**"  # when the model named none
+WEAK = "**Better check this yourself**"
 
 
 def _name(passage: Passage) -> str:
@@ -67,14 +69,23 @@ def as_text(sources: list[dict]) -> str:
     return f"\n\n---\n{CITED if cited else READ}\n\n" + "\n".join(lines)
 
 
+def weak_as_text(check: Check) -> str:
+    """The sentences that the documents don't clearly support, for apps that only show text."""
+    lines = []
+    for each in check.weak:
+        said, why = (re.sub(r"([\\\[\]<>`*_])", r"\\\1", " ".join(part.split())) for part in (each.sentence, each.why))
+        lines.append(f"- “{said}”: {why}.")
+    return f"\n\n---\n{WEAK}\n\n" + "\n".join(lines) if lines else ""
+
+
 def without_list(text: str) -> str:
     """
-    An earlier answer without the list Raven put under it, and with plain
+    An earlier answer without the lists Raven put under it, and with plain
     numbers for links. Sent back to the model, those would take up room and
     teach the model to make up its own.
     """
-    for heading in (CITED, READ):
+    for heading, line_of_it in ((CITED, r"\s*\d+\. "), (READ, r"\s*\d+\. "), (WEAK, r"\s*- “")):
         answer, found, rest = text.rpartition(heading)
-        if found and all(not line.strip() or re.match(r"\s*\d+\. ", line) for line in rest.splitlines()):
-            return without_links(re.sub(r"\s*-{3}\s*$", "", answer).rstrip())
+        if found and all(not line.strip() or re.match(line_of_it, line) for line in rest.splitlines()):
+            text = re.sub(r"\s*-{3}\s*$", "", answer).rstrip()
     return without_links(text)

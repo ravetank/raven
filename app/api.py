@@ -30,11 +30,13 @@ from config.settings import (
     ANSWER_MODEL,
     DEFAULT_COLLECTION,
     GUIDED_SEARCH,
+    CHECK_ANSWERS,
     LIST_SOURCES,
     OFFLINE,
     RERANK_TOP_N,
 )
 from app import access, embedder, model_server, outside, sources, store, unanswered
+from app.checker import Check
 from app.errors import RavenError
 from app.query import QueryEngine
 from app.research import api as research
@@ -228,6 +230,7 @@ class ChatCompletionRequest(BaseModel):
     max_tokens: int | None = None
     # RAG-specific extensions (optional, ignored by frontends that don't use them)
     collection: str | None = None  # overrides the collection picked as the model
+    check: bool = CHECK_ANSWERS        # read the answer again and name the sentences that the documents don't clearly support
     list_sources: bool = LIST_SOURCES  # an app that shows `sources` and `citations` itself can turn the list and links off
     rerank: bool = True
     guided: bool = GUIDED_SEARCH  # let the model say what is missing and look for that, before it answers
@@ -299,7 +302,7 @@ def _sse_error(error: RavenError) -> str:
 _END = object()
 
 
-async def _stream_response(answer, pieces, first: str, model: str, list_sources: bool) -> AsyncGenerator[str, None]:
+async def _stream_response(answer, pieces, first: str, model: str, list_sources: bool, check: bool = False) -> AsyncGenerator[str, None]:
     """
     Send an answer as OpenAI-style events. The model is read in a worker
     thread, one piece at a time, so other requests carry on meanwhile.
@@ -314,11 +317,13 @@ async def _stream_response(answer, pieces, first: str, model: str, list_sources:
             if piece:
                 yield _sse_chunk(piece, model)
             piece = await run_in_threadpool(next, pieces, _END)
+        checked = await run_in_threadpool(answer.check) if check and answer.finish_reason == "stop" else Check()
         if list_sources and answer.sources:
-            yield _sse_chunk(sources.as_text(answer.sources), model)
+            yield _sse_chunk(sources.weak_as_text(checked) + sources.as_text(answer.sources), model)
         yield _sse_chunk(
             "", model, finish_reason=answer.finish_reason, sources=answer.sources,
             citations=[citation.as_data() for citation in answer.citations], steps=[asdict(step) for step in answer.steps],
+            check=checked.as_data(),
         )
     except RavenError as error:
         log.warning("An answer was cut short: %s", error.message)
@@ -367,6 +372,7 @@ def chat_completions(request: ChatCompletionRequest):
         "linked": list_sources,
         "guided": request.guided and not _is_chore(question),
     }
+    check = request.check and not _is_chore(question)
 
     if request.stream:
         answer = QueryEngine(collection).query(stream=True, **asked)
@@ -375,7 +381,7 @@ def chat_completions(request: ChatCompletionRequest):
         pieces = iter(answer)
         first = next(pieces, _END)
         return StreamingResponse(
-            _stream_response(answer, pieces, first, request.model, list_sources),
+            _stream_response(answer, pieces, first, request.model, list_sources, check),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
@@ -383,7 +389,7 @@ def chat_completions(request: ChatCompletionRequest):
             },
         )
 
-    result = QueryEngine(collection).query_with_sources(**asked)
+    result = QueryEngine(collection).query_with_sources(**asked, checked=check)
     usage = result["usage"]
     return {
         "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
@@ -395,7 +401,9 @@ def chat_completions(request: ChatCompletionRequest):
                 "index": 0,
                 "message": {
                     "role": "assistant",
-                    "content": result["answer"] + (sources.as_text(result["sources"]) if list_sources else ""),
+                    "content": result["answer"] + (
+                        sources.weak_as_text(result["check"]) + sources.as_text(result["sources"]) if list_sources else ""
+                    ),
                 },
                 "finish_reason": result["finish_reason"],
             }
@@ -407,6 +415,7 @@ def chat_completions(request: ChatCompletionRequest):
         "sources": result["sources"],
         "citations": result["citations"],
         "steps": result["steps"],
+        "check": result["check"].as_data(),
     }
 
 

@@ -21,8 +21,8 @@ from config.settings import (
     SYSTEM_PROMPT,
     UNKNOWN_LINKS,
 )
+from app import checker, unanswered
 from app import guided as guide
-from app import unanswered
 from app.citations import Citation, Citer
 from app.context import REACH, Excerpt, excerpts
 from app.errors import RavenError
@@ -128,6 +128,11 @@ def _earlier_questions(history: list[dict], count: int = 2, longest: int = 200) 
     return "\n".join(asked[-count:])
 
 
+def _said_by_them(question: str, history: list[dict] | None) -> str:
+    """What the person said themselves. An answer that repeats it needs no document for that."""
+    return "\n".join([question, *(turn["content"] for turn in history or [] if turn["role"] == "user")])
+
+
 def _guard(read: list[Excerpt], question: str, history: list[dict], system: str) -> Guard:
     """Knows the addresses that an answer may link to: the ones in what was read and in the conversation."""
     documents = [text for e in read for text in (e.text, *(str(p.details.get("url") or "") for p in e.passages))]
@@ -157,8 +162,9 @@ class CitedStream:
     """
 
     def __init__(self, answer: AnswerStream | None, citer: Citer, steps: list[guide.Step] | None = None,
-                 finished: Callable[[bool, str | None], None] = lambda cited, reason: None) -> None:
+                 finished: Callable[[bool, str | None], None] = lambda cited, reason: None, known: str = "") -> None:
         self._answer, self._citer, self.steps, self._finished = answer, citer, steps or [], finished
+        self._known, self._said = known, ""
         self._pieces = self._follow()
 
     def _follow(self) -> Iterator[str]:
@@ -168,8 +174,10 @@ class CitedStream:
             return
         for piece in self._answer:
             if shown := self._citer.add(piece):
+                self._said += shown
                 yield shown
         if shown := self._citer.rest():
+            self._said += shown
             yield shown
         self._finished(bool(self.citations), self.finish_reason)
 
@@ -183,6 +191,10 @@ class CitedStream:
     @property
     def sources(self) -> list[dict]:
         return with_citations(as_data(self._citer.read), self.citations)
+
+    def check(self) -> checker.Check:
+        """Read the finished answer again, for sentences that the documents don't clearly support."""
+        return checker.check(self._said, self._citer.read, self._known)
 
     @property
     def finish_reason(self) -> str | None:
@@ -298,7 +310,7 @@ class QueryEngine:
         citer = Citer(ready.read, linked, question, ready.guard)
         if stream:
             return CitedStream(AnswerStream(ready.messages, options) if ready.messages else None, citer, ready.steps,
-                               lambda cited, reason: self._remember(question, cited, reason))
+                               lambda cited, reason: self._remember(question, cited, reason), _said_by_them(question, history))
         if not ready.messages:
             return NOTHING_FOUND
         return citer.add(complete(ready.messages, options).text) + citer.rest()
@@ -318,6 +330,7 @@ class QueryEngine:
         options: dict | None = None,
         linked: bool = False,
         guided: bool = GUIDED_SEARCH,
+        checked: bool = False,
     ) -> dict:
         """
         Like query() but returns both the answer and its sources.
@@ -327,7 +340,7 @@ class QueryEngine:
         if not ready.messages:
             self._remember(question, False, "stop")
             return {"answer": NOTHING_FOUND, "sources": [], "citations": [], "steps": [], "finish_reason": "stop",
-                    "usage": {}}
+                    "usage": {}, "check": checker.Check()}
 
         answer, citer = complete(ready.messages, options), Citer(ready.read, linked, question, ready.guard)
         text = citer.add(answer.text) + citer.rest()
@@ -339,6 +352,8 @@ class QueryEngine:
             "steps": [asdict(step) for step in ready.steps],
             "finish_reason": answer.finish_reason,
             "usage": answer.usage,
+            "check": checker.check(text, ready.read, _said_by_them(question, history)) if checked and answer.finish_reason == "stop"
+            else checker.Check(),
         }
 
 
