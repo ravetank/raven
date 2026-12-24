@@ -2,9 +2,15 @@
 
 import importlib
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
@@ -175,6 +181,18 @@ def test_the_collectors_run_in_your_own_folder(cli, monkeypatch, tmp_path):
     monkeypatch.setattr(cli.subprocess, "run", lambda *a, **k: ran.append(real(*a, **k, capture_output=True, text=True)) or ran[-1])
     assert cli.main(["plugins", "--input", "plugins.txt", "--dry-run"]) == 0, ran[-1].stderr
     assert "Found 0 plugins in plugins.txt" in ran[-1].stdout and str(tmp_path / "home") in ran[-1].stdout
+
+
+@pytest.mark.parametrize("words", [["-m", "batch_scraper", "--input", "plugins.txt", "--dry-run"], ["-m", "app.cli", "status"], ["-m", "benchmark", "--help"]])
+def test_every_command_can_say_all_it_says_into_a_file(words, tmp_path):
+    """Windows gives a file or another program an encoding that lacks ✓ and ─, which used to stop the command."""
+    (tmp_path / "plugins.txt").write_text("# nothing yet")
+    env = os.environ | {"PYTHONIOENCODING": "cp1252", "PYTHONPATH": str(ROOT), "RAVEN_HOME": str(tmp_path / "home")}
+    env.pop("PYTHONUTF8", None)
+    ran = subprocess.run([sys.executable, "-P", *words], capture_output=True, cwd=tmp_path, env=env)
+    assert b"UnicodeEncodeError" not in ran.stderr, ran.stderr.decode("utf-8")
+    ran.stdout.decode("utf-8")
+    assert ran.returncode in (0, 1) and ran.stdout
 
 
 def test_status_names_what_is_missing(cli, mine, capsys):

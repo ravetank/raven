@@ -77,9 +77,6 @@ def main():
     videos = fetch_metadata(args.channel)
 
     if args.print_titles:
-        # Titles hold any character, which the Windows console encoding doesn't
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
         for v in videos:
             print(" ".join(v["title"].split()))
         if not args.out:

@@ -186,9 +186,6 @@ def autostart(given: argparse.Namespace) -> int:
 
 def main(arguments: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if arguments is None else arguments
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
     if arguments and arguments[0] in ALSO:
         # In your folder, so that a path means what it says, and without taking a program there for a part of Raven
         paths = os.pathsep.join(filter(None, [str(settings.BASE_DIR), os.environ.get("PYTHONPATH")]))
