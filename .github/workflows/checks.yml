@@ -15,24 +15,6 @@ concurrency:
 
 env:
   UV_VERSION: "0.11.32"
-  # The tests replace every model with a stand-in, so they skip the several
-  # gigabytes of graphics card packages. The lock file still covers them.
-  SKIP_GPU: >-
-    --no-install-package torch
-    --no-install-package triton
-    --no-install-package nvidia-cublas-cu12
-    --no-install-package nvidia-cuda-cupti-cu12
-    --no-install-package nvidia-cuda-nvrtc-cu12
-    --no-install-package nvidia-cuda-runtime-cu12
-    --no-install-package nvidia-cudnn-cu12
-    --no-install-package nvidia-cufft-cu12
-    --no-install-package nvidia-curand-cu12
-    --no-install-package nvidia-cusolver-cu12
-    --no-install-package nvidia-cusparse-cu12
-    --no-install-package nvidia-cusparselt-cu12
-    --no-install-package nvidia-nccl-cu12
-    --no-install-package nvidia-nvjitlink-cu12
-    --no-install-package nvidia-nvtx-cu12
 
 jobs:
   tests:
@@ -54,7 +36,7 @@ jobs:
       - name: Install uv
         run: pipx install "uv==$UV_VERSION"
       - name: Install the locked packages
-        run: uv sync --locked $SKIP_GPU
+        run: uv sync --locked --extra cpu
       - name: Lint
         run: uv run --no-sync ruff check .
       - name: Test
@@ -92,7 +74,7 @@ jobs:
         run: pipx install "uv==$UV_VERSION"
       - name: Install the locked packages
         run: |
-          uv sync --locked $SKIP_GPU
+          uv sync --locked --extra cpu
           uv pip install --torch-backend cpu torch torchvision
       - name: Fetch the documents and read them
         run: uv run --no-sync python -m benchmark prepare

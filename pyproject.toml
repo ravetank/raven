@@ -16,15 +16,20 @@ dependencies = [
     "mcp>=2.4.1",
     "lancedb>=0.42.1",
     "numpy>=2.4.6",
-    "nvidia-cudnn-cu12>=9.1.0.70",
     "pyarrow>=21.0.0",
     "pypdfium2>=5.0.0",
     "sentence-transformers>=5.5.1",
-    "torch>=2.10.0",
-    "torchvision>=0.25.0",
     "transformers>=5.27.1",
     "uvicorn>=0.48.0",
 ]
+
+# PyTorch for the graphics card in this PC. app/install.py picks one: uv sync --extra cpu
+[project.optional-dependencies]
+cpu = ["torch>=2.10.0", "torchvision>=0.25.0"]
+# The last builds for cards before the RTX 20 series, such as the GTX 10 series. They stop at PyTorch 2.14
+cu126 = ["torch>=2.10.0", "torchvision>=0.25.0"]
+# From the RTX 20 series on, and the only one for the RTX 50 series
+cu132 = ["torch>=2.10.0", "torchvision>=0.25.0"]
 
 [dependency-groups]
 # For the benchmark: test pages are drawn with reportlab, some documents are packed with zstd, and
@@ -50,15 +55,36 @@ dev = [
 # Raven runs from its folder; it is not built as an installable package yet.
 package = false
 
-# CUDA 12.6 builds are the last that still run on older cards, such as the GTX 10 series.
+conflicts = [[{ extra = "cpu" }, { extra = "cu126" }, { extra = "cu132" }]]
+# Raven runs on Windows and Linux PCs
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'", "sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [[tool.uv.index]]
 name = "pytorch-cu126"
 url = "https://download.pytorch.org/whl/cu126"
 explicit = true
 
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
 [tool.uv.sources]
-torch = { index = "pytorch-cu126" }
-torchvision = { index = "pytorch-cu126" }
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu126", extra = "cu126" },
+    { index = "pytorch-cu132", extra = "cu132" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu126", extra = "cu126" },
+    { index = "pytorch-cu132", extra = "cu132" },
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

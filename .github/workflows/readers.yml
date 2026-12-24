@@ -25,8 +25,7 @@ jobs:
       - name: Install the locked packages, with PyTorch for the processor
         run: |
           pipx install "uv==0.11.32"
-          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
-          uv pip install --torch-backend cpu torch torchvision
+          uv sync --locked --extra cpu
       - name: Make the pages and read them
         run: |
           uv run --no-sync python -m benchmark.pages make pages
@@ -45,8 +44,7 @@ jobs:
       - name: Install the locked packages, with PyTorch for the processor
         run: |
           pipx install "uv==0.11.32"
-          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
-          uv pip install --torch-backend cpu torch torchvision
+          uv sync --locked --extra cpu
       - name: Read it
         run: time uv run --no-sync python -m benchmark prepare
       - name: Check the questions against it
@@ -63,7 +61,6 @@ jobs:
       - name: Install the locked packages, with PyTorch for the processor
         run: |
           pipx install "uv==0.11.32"
-          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
-          uv pip install --torch-backend cpu torch torchvision
+          uv sync --locked --extra cpu
       - name: Read a line
         run: time uv run --no-sync python -m benchmark.pages one-line
