@@ -11,18 +11,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: questions-${{ github.ref }}
+  group: rerankers-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   search:
-    name: ${{ matrix.what }} ${{ matrix.part }}
+    name: ${{ matrix.model }} ${{ matrix.part }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        what: [ask]
-        part: [1/5, 2/5, 3/5, 4/5, 5/5]
+        model: [hindsight-ai/hs-rerank-1, Horizon-Labs/multilingual-reranker-base, Horizon-Labs/multilingual-reranker-small, BAAI/bge-reranker-v2-m3]
+        part: [1/2, 2/2]
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,15 +42,8 @@ jobs:
           ollama pull "$(grep -oP '^EMBED_MODEL\s*=\s*"\K[^"]+' config/settings.py)" > /dev/null 2>&1
       - name: Prepare the documents
         run: uv run --no-sync python -m benchmark prepare
-      - name: Start the model
-        run: |
-          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          brew install --quiet llama.cpp
-          curl -sSfL --retry 3 -o model.gguf https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf
-          nohup llama-server -m model.gguf --port 8080 -c 16384 -np 2 --reasoning-budget 0 > model.log 2>&1 &
-          curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
-      - name: ${{ matrix.what }}
-        run: uv run --no-sync python -m benchmark.tuning ${{ matrix.what }} shipped.json --part ${{ matrix.part }} --set ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 --set MODEL_TIMEOUT=900
+      - name: Rerank
+        run: uv run --no-sync python -m benchmark.tuning rerank shipped.json --part ${{ matrix.part }} --set RERANKER_MODEL=${{ matrix.model }}
       - name: Every result, to compare later
         if: always()
         run: |
