@@ -1,129 +1,323 @@
 """
 app/store.py
-Opens the ChromaDB database, and keeps track of what is in it. Everything in
-Raven that needs the database comes here.
+Keeps the passages, and knows which folders make up a collection.
 
-A rebuild is made beside the collection it replaces, as "<name>.building", and
-takes its place in one step at the end. Until then questions are answered from
-the old one, and a rebuild that fails changes nothing.
+In the data folder there are:
+  passages/       a LanceDB table for each embedder, with every passage and its vector
+  library.db      SQLite: which folders a collection has, and which table each folder is in
+  unfinished.db   vectors made by an ingest that isn't done yet
+
+A folder changes in a single commit. Until then questions are answered from
+what was there before, so an ingest that is stopped changes nothing, and the
+next one goes on with the vectors that were made already. Raven sees a commit
+straight away, also when another program made it.
 """
 
-import sys
-import uuid
+import contextlib
+import functools
+import hashlib
+import itertools
+import json
+import sqlite3
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
-import chromadb
-from chromadb.api.shared_system_client import SharedSystemClient
+import lancedb
+import numpy as np
+import pyarrow as pa
+from lancedb.index import FTS, IvfRq
 
-from config.settings import CHROMA_DIR
+from app.errors import RavenError
+from config.settings import DATA_DIR
 
-WANTED_FILES = 8192
-BUILDING = ".building"
-REPLACED = ".replaced"
+EVERYTHING = "all"  # the name that searches every collection
+WRITE_AT_ONCE = 1000  # passages per batch
+# From this many passages on, comparing a question with every vector takes too long.
+INDEX_FROM = 20_000
+# A question may still be reading what was there before a commit, but not for this long.
+KEEP_OLD = timedelta(minutes=10)
+KEEP_UNFINISHED = timedelta(days=7)
 
 
-def _allow_more_open_files() -> None:
+@dataclass
+class Passage:
+    """A piece of a document, with what is known about the document."""
+    id: str
+    source: str   # the folder under data/raw
+    file: str     # the document's path in that folder
+    version: str  # changes whenever the document does
+    number: int   # its place in the document
+    text: str
+    details: dict = field(default_factory=dict)  # title, link and whatever else a collector noted
+    score: float = 0.0
+
+
+# ── the library ────────────────────────────────────────────────────────────────
+
+@contextlib.contextmanager
+def _sqlite(name: str, tables: str) -> Iterator[sqlite3.Connection]:
+    """An SQLite file, for one piece of work that happens completely or not at all."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with contextlib.closing(sqlite3.connect(DATA_DIR / name, timeout=30)) as opened:
+        opened.executescript(tables)
+        with opened:
+            yield opened
+
+
+def _library():
+    return _sqlite("library.db", """
+        CREATE TABLE IF NOT EXISTS folders (
+            name TEXT PRIMARY KEY, embedder TEXT NOT NULL, passages_in TEXT NOT NULL, passages INTEGER NOT NULL,
+            updated TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS collections (
+            name TEXT NOT NULL, folder TEXT NOT NULL REFERENCES folders (name), PRIMARY KEY (name, folder)
+        );
+    """)
+
+
+def sizes() -> dict[str, int]:
+    """Every collection, with its number of passages."""
+    with _library() as library:
+        return dict(library.execute(
+            "SELECT collections.name, SUM(passages) FROM collections JOIN folders ON folders.name = folder "
+            "GROUP BY collections.name ORDER BY collections.name"
+        ).fetchall())
+
+
+def old_collections() -> list[str]:
+    """The collections in a database from before Raven moved to LanceDB."""
+    path = DATA_DIR / "chroma" / "chroma.sqlite3"
+    if not path.exists():
+        return []
+    try:
+        with contextlib.closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as opened:
+            return [name for name, in opened.execute("SELECT name FROM collections ORDER BY name")]
+    except sqlite3.Error:
+        return []
+
+
+def _folders_of(collection: str) -> list[tuple[str, str, str]]:
+    """The folders in a collection: their name, embedder and table."""
+    with _library() as library:
+        if collection == EVERYTHING:
+            return library.execute("SELECT name, embedder, passages_in FROM folders ORDER BY name").fetchall()
+        return library.execute(
+            "SELECT folders.name, embedder, passages_in FROM folders JOIN collections ON folder = folders.name "
+            "WHERE collections.name = ? ORDER BY folders.name", (collection,),
+        ).fetchall()
+
+
+# ── the passages ───────────────────────────────────────────────────────────────
+
+@functools.cache
+def _database() -> lancedb.DBConnection:
+    path = DATA_DIR / "passages"
+    path.mkdir(parents=True, exist_ok=True)
+    # Zero means that every read looks for commits by other programs first.
+    return lancedb.connect(path, read_consistency_interval=timedelta(0))
+
+
+def _tables() -> list[str]:
+    return list(_database().list_tables(limit=10_000).tables)
+
+
+def _table_for(embedder: str, size: int) -> lancedb.table.Table:
+    """The table for the vectors of an embedder, made if it isn't there."""
+    name = f"passages_{hashlib.sha256(f'{embedder} {size}'.encode()).hexdigest()[:12]}"
+    table = _database().create_table(name, exist_ok=True, schema=pa.schema([
+        ("id", pa.string()), ("source", pa.string()), ("file", pa.string()), ("version", pa.string()),
+        ("number", pa.int32()), ("text", pa.string()), ("details", pa.string()), ("vector", pa.list_(pa.float32(), size)),
+    ]))
+    if not table.list_indices():
+        table.create_index("text", config=FTS(
+            base_tokenizer="icu/split",  # knows where words begin in every language
+            stem=True, remove_stop_words=False,
+        ))
+        table.create_index("source", config=lancedb.index.Bitmap())
+    return table
+
+
+def _from(folders: Iterable[str]) -> str:
+    """The condition that a passage is from one of these folders."""
+    quoted = ", ".join("'" + folder.replace("'", "''") + "'" for folder in folders)
+    return f"source IN ({quoted})"
+
+
+class Collection:
+    """What a collection holds at one moment. A commit made meanwhile doesn't change it."""
+
+    def __init__(self, name: str, embedder: str) -> None:
+        folders = _folders_of(name)
+        while True:
+            if not folders:
+                raise RavenError(f"There is no collection named '{name}'.", 404, "collection_not_found")
+            if others := sorted({other for _, other, _ in folders} - {embedder}):
+                stale = ", ".join(folder for folder, other, _ in folders if other != embedder)
+                raise RavenError(
+                    f"These folders were read with the embedder '{', '.join(others)}', and Raven now uses "
+                    f"'{embedder}': {stale}. The two can't be compared. Ingest them again with "
+                    "uv run python -m app.ingest, or set EMBED_MODEL back.", 409, "embedder_changed",
+                )
+            if len({place for _, _, place in folders}) > 1:
+                raise RavenError(
+                    f"The embedder '{embedder}' has changed the size of its vectors, and only some folders were read "
+                    "again since. Do the rest with: uv run python -m app.ingest --reset", 409, "embedder_changed",
+                )
+            self._table = _database().open_table(folders[0][2])
+            self._table.checkout(self._table.version)
+            # An ingest may have moved a folder to another table between the two looks.
+            now = _folders_of(name)
+            if now == folders:
+                break
+            folders = now
+        self._here = _from(folder for folder, _, _ in folders)
+
+    def by_meaning(self, vector: list[float], limit: int) -> list[Passage]:
+        found = self._table.search(vector, vector_column_name="vector").distance_type("cosine")
+        return self._read(found.nprobes(40).refine_factor(5), limit, "_distance")
+
+    def by_words(self, words: str, limit: int) -> list[Passage]:
+        return self._read(self._table.search(words, query_type="fts", fts_columns="text"), limit, "_score")
+
+    def _read(self, search, limit: int, order: str) -> list[Passage]:
+        columns = ["id", "source", "file", "version", "number", "text", "details"]
+        rows = search.where(self._here, prefilter=True).select([*columns, order]).limit(limit).to_list()
+        return [Passage(**{c: row[c] for c in columns[:-1]}, details=json.loads(row["details"])) for row in rows]
+
+
+# ── changing what is stored ────────────────────────────────────────────────────
+
+def _place_of(folder: str, embedder: str) -> str | None:
+    """The table a folder is in, if this embedder read it."""
+    with _library() as library:
+        place = library.execute(
+            "SELECT passages_in FROM folders WHERE name = ? AND embedder = ?", (folder, embedder)
+        ).fetchone()
+    return place[0] if place else None
+
+
+def stored(folder: str, embedder: str) -> dict[str, dict[str, list[str]]]:
+    """What is there from a folder: {file: {version: [ids]}}. Empty when another embedder read it."""
+    found: dict[str, dict[str, list[str]]] = {}
+    if place := _place_of(folder, embedder):
+        rows = _database().open_table(place).search().where(_from([folder])).select(["id", "file", "version"])
+        for row in rows.limit(None).to_list():
+            found.setdefault(row["file"], {}).setdefault(row["version"], []).append(row["id"])
+    return found
+
+
+def replace_folder(folder: str, embedder: str, kept: list[str], new: Iterator[tuple[Passage, bytes]]) -> None:
     """
-    Raise the number of files this program may have open.
-
-    Chroma 1.5.9 sizes its index cache from that number. With the small limit
-    Windows starts with (512), and with some on Linux, a freshly filled
-    collection now and then drops out of the cache before it is on disk. Every
-    search in it then fails with "Nothing found on disk" until a restart. In
-    500 tries that happened 10 times with the Windows limit and never with
-    the raised one. https://github.com/chroma-core/chroma/issues/7946
+    Make a folder hold the passages named in `kept` and the new ones, and
+    nothing else, in one commit. Each new passage comes with its vector.
     """
-    if sys.platform == "win32":
-        import ctypes
-
-        # Chroma asks the first library for the limit. The second is the one
-        # that opens the files. Each has its own highest allowed value.
-        for library, highest in (("msvcrt", 2048), ("ucrtbase", WANTED_FILES)):
-            runtime = ctypes.CDLL(library)
-            if runtime._getmaxstdio() < highest:
-                runtime._setmaxstdio(highest)
+    first = next(new, None)
+    if first:
+        table = _table_for(embedder, len(first[1]) // 4)
+        new = itertools.chain([first], new)
     else:
-        import resource
+        table = _database().open_table(_place_of(folder, embedder))
+    if kept and table.name != _place_of(folder, embedder):
+        raise RavenError(
+            f"The embedder '{embedder}' now makes vectors of another size than before. Read the whole folder "
+            f"again with: uv run python -m app.ingest --corpus {folder} --reset", 409, "embedder_changed",
+        )
+    size = table.schema.field("vector").type.list_size
+    count = 0
 
-        now, highest = resource.getrlimit(resource.RLIMIT_NOFILE)
-        wanted = WANTED_FILES if highest == resource.RLIM_INFINITY else min(WANTED_FILES, highest)
-        if now != resource.RLIM_INFINITY and now < wanted:
-            resource.setrlimit(resource.RLIMIT_NOFILE, (wanted, highest))
+    def batches() -> Iterator[pa.RecordBatch]:
+        nonlocal count
+        for start in range(0, len(kept), WRITE_AT_ONCE):
+            some = kept[start:start + WRITE_AT_ONCE]
+            count += len(some)
+            row = {name: pa.nulls(len(some), table.schema.field(name).type) for name in table.schema.names}
+            row |= {"id": pa.array(some), "vector": _vectors(bytes(4 * size * len(some)), size)}
+            yield pa.record_batch(row, schema=table.schema)
+        for some in _by(WRITE_AT_ONCE, new):
+            count += len(some)
+            passages = [passage for passage, _ in some]
+            yield pa.record_batch([
+                pa.array([p.id for p in passages]), pa.array([p.source for p in passages]),
+                pa.array([p.file for p in passages]), pa.array([p.version for p in passages]),
+                pa.array([p.number for p in passages], pa.int32()), pa.array([p.text for p in passages]),
+                pa.array([json.dumps(p.details, ensure_ascii=False) for p in passages]),
+                _vectors(b"".join(vector for _, vector in some), size),
+            ], schema=table.schema)
+
+    # A kept passage only has its id here, so it is matched and left as it is.
+    table.merge_insert("id").when_matched_update_all(where="source.version IS NOT NULL").when_not_matched_insert_all() \
+        .when_not_matched_by_source_delete(_from([folder])) \
+        .execute(pa.RecordBatchReader.from_batches(table.schema, batches()))
+    with _library() as library:
+        library.execute("INSERT OR REPLACE INTO folders VALUES (?, ?, ?, ?, ?)", (
+            folder, embedder, table.name, count, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        ))
 
 
-_allow_more_open_files()
+def _vectors(data: bytes, size: int) -> pa.Array:
+    return pa.FixedSizeListArray.from_arrays(pa.array(np.frombuffer(data, dtype=np.float32)), size)
 
 
-def open_database(fresh: bool = False) -> chromadb.ClientAPI:
+def _by(size: int, items: Iterable) -> Iterator[list]:
+    some = []
+    for item in items:
+        some.append(item)
+        if len(some) == size:
+            yield some
+            some = []
+    if some:
+        yield some
+
+
+def add_to_collection(collection: str, folder: str) -> None:
+    with _library() as library:
+        library.execute("INSERT OR IGNORE INTO collections VALUES (?, ?)", (collection, folder))
+
+
+def tidy() -> None:
     """
-    Open the database. An open one is shared, and that copy doesn't notice
-    what other programs write, such as an ingest from the command line. Pass
-    fresh=True to read the files again.
+    Take new passages into the indexes, remove what no folder uses any more,
+    and give its room on the disk back.
     """
-    CHROMA_DIR.mkdir(parents=True, exist_ok=True)
-    if fresh:
-        SharedSystemClient.clear_system_cache()
-    return chromadb.PersistentClient(path=str(CHROMA_DIR))
+    with _library() as library:
+        places = library.execute("SELECT name, passages_in FROM folders").fetchall()
+    for name in _tables():
+        here = [folder for folder, place in places if place == name]
+        if not here:
+            _database().drop_table(name)
+            continue
+        table = _database().open_table(name)
+        if table.count_rows(gone := f"NOT ({_from(here)})"):
+            table.delete(gone)
+        if table.count_rows() >= INDEX_FROM and not any(index.columns == ["vector"] for index in table.list_indices()):
+            table.create_index("vector", config=IvfRq(distance_type="cosine"))
+        table.optimize(cleanup_older_than=KEEP_OLD)
 
 
-def collection_names(database: chromadb.ClientAPI) -> list[str]:
-    """The collections people can search, without rebuilds in progress."""
-    return sorted(
-        collection.name for collection in database.list_collections()
-        if not collection.name.endswith((BUILDING, REPLACED))
-    )
+# ── vectors of an ingest that isn't done ───────────────────────────────────────
+
+def _unfinished():
+    return _sqlite("unfinished.db", "CREATE TABLE IF NOT EXISTS vectors (key TEXT PRIMARY KEY, vector BLOB, made TEXT);")
 
 
-def revision(collection: chromadb.Collection) -> str:
-    """A mark that changes whenever the contents do."""
-    marked = (collection.metadata or {}).get("raven_revision")
-    # Collections made before this mark existed only have their id and size.
-    return marked or f"{collection.id}:{collection.count()}"
+def keep_vectors(vectors: dict[str, bytes]) -> None:
+    now = datetime.now(timezone.utc)
+    with _unfinished() as opened:
+        opened.execute("DELETE FROM vectors WHERE made < ?", ((now - KEEP_UNFINISHED).isoformat(),))
+        opened.executemany("INSERT OR REPLACE INTO vectors VALUES (?, ?, ?)",
+                           [(key, vector, now.isoformat()) for key, vector in vectors.items()])
 
 
-def _modify_notes(collection: chromadb.Collection, **notes) -> None:
-    # Chroma refuses its own hnsw settings here, and keeps them without being told.
-    kept = {k: v for k, v in (collection.metadata or {}).items() if not k.startswith("hnsw:")}
-    collection.modify(metadata={**kept, **notes})
+def kept_vectors(keys: list[str]) -> dict[str, bytes]:
+    found = {}
+    with _unfinished() as opened:
+        for some in _by(500, keys):
+            marks = ", ".join("?" * len(some))
+            found.update(opened.execute(f"SELECT key, vector FROM vectors WHERE key IN ({marks})", some).fetchall())
+    return found
 
 
-def mark_updating(collection: chromadb.Collection) -> None:
-    """Note that an update has begun, in case it is stopped before the end."""
-    _modify_notes(collection, raven_updating=True)
-
-
-def was_interrupted(collection: chromadb.Collection) -> bool:
-    return bool((collection.metadata or {}).get("raven_updating"))
-
-
-def mark_changed(collection: chromadb.Collection) -> None:
-    """Note that the contents are complete and new."""
-    _modify_notes(collection, raven_revision=uuid.uuid4().hex, raven_updating=False)
-
-
-def replace(database: chromadb.ClientAPI, name: str) -> None:
-    """Put the finished rebuild of a collection in its place."""
-    mark_changed(database.get_collection(name + BUILDING))
-    if name in collection_names(database):
-        database.get_collection(name).modify(name=name + REPLACED)
-    finish_replacing(database)
-
-
-def finish_replacing(database: chromadb.ClientAPI) -> None:
-    """
-    Do the rest of replace(). Raven also runs this when it starts and before an
-    ingest, in case it was stopped halfway through.
-    """
-    names = {collection.name for collection in database.list_collections()}
-    for name in {n.removesuffix(REPLACED).removesuffix(BUILDING) for n in names}:
-        building, replaced = name + BUILDING, name + REPLACED
-        if name not in names:
-            # Only replace() marks a rebuild, so a marked one is complete.
-            if building in names and (database.get_collection(building).metadata or {}).get("raven_revision"):
-                database.get_collection(building).modify(name=name)
-            elif replaced in names:
-                database.get_collection(replaced).modify(name=name)
-                continue
-            else:
-                continue
-        if replaced in names:
-            database.delete_collection(replaced)
+def forget_vectors() -> None:
+    (DATA_DIR / "unfinished.db").unlink(missing_ok=True)

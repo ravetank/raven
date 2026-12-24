@@ -7,8 +7,6 @@ a complete answer via TabbyAPI (OpenAI-compatible endpoint).
 import sys
 from pathlib import Path
 
-from llama_index.core.schema import NodeWithScore
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
     DEFAULT_COLLECTION,
@@ -20,6 +18,7 @@ from app.errors import RavenError
 from app.model_server import AnswerStream, FixedAnswer, complete
 from app.retriever import HybridRetriever
 from app.sources import as_text, number_sources
+from app.store import Passage
 
 
 NOTHING_FOUND = "No relevant documentation found for that query."
@@ -27,19 +26,18 @@ NOTHING_FOUND = "No relevant documentation found for that query."
 
 # ── Context formatting ─────────────────────────────────────────────────────────
 
-def _format_context(nodes: list[NodeWithScore], numbers: list[int], sources: list[dict]) -> str:
+def _format_context(passages: list[Passage], numbers: list[int], sources: list[dict]) -> str:
     """
     Format retrieved chunks into a clean context block for the prompt.
     Each chunk is labelled with the number, title and URL of its document.
     """
     parts = []
-    for node, number in zip(nodes, numbers, strict=True):
+    for passage, number in zip(passages, numbers, strict=True):
         source = sources[number - 1]
-        text   = node.node.text.strip()
         parts.append(
             f"[Source {number}: {source['title']}]\n"
             f"{source['url']}\n\n"
-            f"{text}"
+            f"{passage.text.strip()}"
         )
     return "\n\n---\n\n".join(parts)
 
@@ -128,18 +126,18 @@ class QueryEngine:
     ) -> tuple[list[dict], list[dict]]:
         """Find the passages. Returns their sources and the messages for the model."""
         history = history or []
-        nodes = self.retriever.retrieve(
+        passages = self.retriever.retrieve(
             query=question,
             top_n_rerank=top_n,
             rerank=rerank,
             earlier=_earlier_questions(history),
         )
-        if not nodes:
+        if not passages:
             return [], []
 
         full_system = f"{SYSTEM_PROMPT}\n\n{system}" if system else SYSTEM_PROMPT
-        numbers, sources = number_sources(nodes)
-        user_msg = _build_user_message(question, _format_context(nodes, numbers, sources))
+        numbers, sources = number_sources(passages)
+        user_msg = _build_user_message(question, _format_context(passages, numbers, sources))
         return sources, _build_messages(full_system, history, user_msg)
 
     def query(

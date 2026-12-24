@@ -5,7 +5,6 @@ from pathlib import Path
 BASE_DIR        = Path(__file__).resolve().parent.parent
 DATA_DIR        = BASE_DIR / "data"
 RAW_DIR         = DATA_DIR / "raw"
-CHROMA_DIR      = DATA_DIR / "chroma"
 
 # ── Ollama ─────────────────────────────────────────────────────────────────────
 OLLAMA_BASE_URL     = "http://localhost:11434"
@@ -36,9 +35,7 @@ SCAN_API_KEY        = os.environ.get("RAVEN_SCAN_KEY", "")
 # The graphics card for all of this, such as "cuda:1". Empty means the one with the most room.
 READING_DEVICE      = os.environ.get("TORCH_DEVICE", "")
 
-# ── ChromaDB ───────────────────────────────────────────────────────────────────
-CHROMA_HOST         = None              # None = local persistent mode
-CHROMA_PORT         = None
+# ── Collections ────────────────────────────────────────────────────────────────
 DEFAULT_COLLECTION  = "risuai_docs"
 
 # ── Retrieval ──────────────────────────────────────────────────────────────────

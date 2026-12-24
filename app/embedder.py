@@ -4,24 +4,37 @@ Turns text into vectors through Ollama, and says clearly when it can't.
 """
 
 import httpx
-import ollama
-from llama_index.embeddings.ollama import OllamaEmbedding
 
 from app.errors import RavenError
 from config.settings import EMBED_MODEL, OLLAMA_BASE_URL
 
+TIMEOUT = httpx.Timeout(300, connect=5)  # loading a model the first time can take minutes
 
-def _explain(error: Exception) -> RavenError:
-    if isinstance(error, ollama.ResponseError):
-        if error.status_code == 404:
-            return RavenError(
-                f"Ollama doesn't have the model '{EMBED_MODEL}'. Get it with: ollama pull {EMBED_MODEL}",
-                status=503, code="embedder_missing",
-            )
-        return RavenError(
-            f"Ollama reported an error ({error.status_code}): {error.error}",
-            status=502, code="embedder_error",
-        )
+
+class Embedder:
+    """The embedding model in Ollama."""
+
+    def __init__(self, name: str = EMBED_MODEL) -> None:
+        self.name = name
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        """A vector for every text."""
+        try:
+            reply = httpx.post(f"{OLLAMA_BASE_URL}/api/embed", timeout=TIMEOUT,
+                               json={"model": self.name, "input": texts})
+            if reply.is_error:
+                raise _explain(self.name, reply)
+            vectors = reply.json()["embeddings"]
+        except (httpx.HTTPError, httpx.InvalidURL) as error:
+            raise _not_answering() from error
+        except (ValueError, KeyError, TypeError) as error:
+            raise RavenError("Ollama gave an answer that isn't a list of vectors.", 502, "embedder_error") from error
+        if len(vectors) != len(texts):
+            raise RavenError(f"Ollama gave {len(vectors)} vectors for {len(texts)} texts.", 502, "embedder_error")
+        return vectors
+
+
+def _not_answering() -> RavenError:
     return RavenError(
         f"Ollama isn't answering at {OLLAMA_BASE_URL}, so Raven can't search. Start Ollama, or correct "
         "OLLAMA_BASE_URL in config/settings.py.",
@@ -29,32 +42,34 @@ def _explain(error: Exception) -> RavenError:
     )
 
 
-class Embedder(OllamaEmbedding):
-    """LlamaIndex's Ollama embedder, with failures a person can act on."""
+def _missing(name: str) -> RavenError:
+    return RavenError(
+        f"Ollama doesn't have the model '{name}'. Get it with: ollama pull {name}",
+        status=503, code="embedder_missing",
+    )
 
-    def get_general_text_embedding(self, texts: str) -> list[float]:
-        try:
-            return super().get_general_text_embedding(texts)
-        except (ollama.ResponseError, httpx.HTTPError, ConnectionError) as error:
-            raise _explain(error) from error
 
-    def get_general_text_embeddings(self, texts: list[str]) -> list[list[float]]:
-        try:
-            return super().get_general_text_embeddings(texts)
-        except (ollama.ResponseError, httpx.HTTPError, ConnectionError) as error:
-            raise _explain(error) from error
+def _explain(name: str, reply: httpx.Response) -> RavenError:
+    if reply.status_code == 404:
+        return _missing(name)
+    try:
+        reason = reply.json()["error"]
+    except (ValueError, KeyError, TypeError):
+        reason = reply.text[:200]
+    return RavenError(f"Ollama reported an error ({reply.status_code}): {reason}", status=502, code="embedder_error")
 
 
 def get_embedder() -> Embedder:
-    return Embedder(model_name=EMBED_MODEL, base_url=OLLAMA_BASE_URL)
+    return Embedder()
 
 
 def check() -> str | None:
     """Return what is wrong with Ollama, or None when it is ready."""
     try:
-        names = {model.model for model in ollama.Client(host=OLLAMA_BASE_URL, timeout=5).list().models}
-    except (ollama.ResponseError, httpx.HTTPError, ConnectionError) as error:
-        return _explain(error).message
+        reply = httpx.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5)
+        names = {model["model"] for model in reply.raise_for_status().json()["models"]}
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, KeyError, TypeError):
+        return _not_answering().message
     if EMBED_MODEL not in names and f"{EMBED_MODEL}:latest" not in names:
-        return _explain(ollama.ResponseError("not found", 404)).message
+        return _missing(EMBED_MODEL).message
     return None

@@ -10,15 +10,12 @@ service as if it were a standard OpenAI-compatible model server.
 import json
 import logging
 import sys
-import threading
 import time
 import uuid
-from collections import defaultdict
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from chromadb.errors import NotFoundError
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
@@ -47,27 +44,42 @@ HOW_TO_START = (
 )
 
 
+def _how_to_start() -> str:
+    old = store.old_collections()
+    if not old:
+        return HOW_TO_START
+    return (
+        f"These collections are from an older Raven, in a database that this one doesn't read: {', '.join(old)}. "
+        "Ingest their folders under data/raw again with: uv run python -m app.ingest. Raven leaves the old "
+        "database in data/chroma alone, so you can delete it once everything is there."
+    )
+
+
 # ── App setup ──────────────────────────────────────────────────────────────────
 
 def _warm_up() -> None:
     """
-    Load the default collection, so the first question doesn't wait for it.
-    Raven starts whatever happens here, and a problem is explained in the log.
+    Look at what an answer needs, and explain in the log what is missing.
+    Raven starts whatever happens here.
     """
     try:
-        store.finish_replacing(store.open_database())
-        names = _collection_names()
-        if not names:
-            log.warning(HOW_TO_START)
-        elif DEFAULT_COLLECTION in names:
-            log.info("Loading the collection '%s'", DEFAULT_COLLECTION)
-            _get_engine(DEFAULT_COLLECTION)
-        for problem in filter(None, (embedder.check(), model_server.check())):
+        for problem in _problems():
             log.warning(problem)
-    except RavenError as error:
-        log.warning(error.message)
     except Exception:
-        log.exception("Raven started, but couldn't load the collection '%s'", DEFAULT_COLLECTION)
+        log.exception("Raven started, but couldn't look at its collections")
+
+
+def _problems() -> list[str]:
+    """What is in the way of an answer, in words that say what to do about it."""
+    problems = [embedder.check(), model_server.check()]
+    if _collection_names():
+        try:
+            store.Collection(store.EVERYTHING, embedder.get_embedder().name)
+        except RavenError as error:
+            problems.append(error.message)
+    else:
+        problems.append(_how_to_start())
+    return [problem for problem in problems if problem]
 
 
 @asynccontextmanager
@@ -125,39 +137,12 @@ async def _on_surprise(request: Request, error: Exception) -> JSONResponse:
     return JSONResponse(known.as_dict(), status_code=500)
 
 
-# ── Engine registry ────────────────────────────────────────────────────────────
-# Engines are initialised once per collection and kept warm.
-# Key: collection_name, Value: QueryEngine instance
-_engines: dict[str, QueryEngine] = {}
-# One lock per collection, so two first questions don't both load it.
-_engine_locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
-
-
-def _get_engine(collection: str = DEFAULT_COLLECTION) -> QueryEngine:
-    """
-    Return the engine for a collection, loading it the first time and again
-    whenever its contents have changed, whichever program changed them.
-    """
-    with _engine_locks[collection]:
-        now = store.revision(store.open_database().get_collection(collection))
-        if collection not in _engines or _engines[collection].retriever.revision != now:
-            _engines[collection] = QueryEngine(collection_name=collection)
-        return _engines[collection]
-
-
-def _ask(collection: str, stream: bool, asked: dict):
-    """Put a question to a collection, once more if it is replaced meanwhile."""
-    for last_try in (False, True):
-        engine = _get_engine(collection)
-        try:
-            return engine.query(stream=True, **asked) if stream else engine.query_with_sources(**asked)
-        except NotFoundError:
-            if last_try:
-                raise
-
+# ── Collections ────────────────────────────────────────────────────────────────
 
 def _collection_names() -> list[str]:
-    return store.collection_names(store.open_database())
+    """What can be searched: every collection, and all of them together."""
+    names = list(store.sizes())
+    return [*names, store.EVERYTHING] if names else []
 
 
 def _pick_collection(request: "ChatCompletionRequest") -> str:
@@ -179,7 +164,7 @@ def _pick_collection(request: "ChatCompletionRequest") -> str:
 
     names = _collection_names()
     if not names:
-        raise RavenError(HOW_TO_START, status=404, code="no_collections")
+        raise RavenError(_how_to_start(), status=404, code="no_collections")
     if wanted not in names:
         raise RavenError(
             f"There is no collection named '{wanted}'. Collections: {', '.join(names)}.",
@@ -358,7 +343,7 @@ def chat_completions(request: ChatCompletionRequest):
     }
 
     if request.stream:
-        answer = _ask(collection, True, asked)
+        answer = QueryEngine(collection).query(stream=True, **asked)
         # Wait for the first words before replying. If the model server is down,
         # the app then gets a real error instead of an empty answer.
         pieces = iter(answer)
@@ -372,7 +357,7 @@ def chat_completions(request: ChatCompletionRequest):
             },
         )
 
-    result = _ask(collection, False, asked)
+    result = QueryEngine(collection).query_with_sources(**asked)
     usage = result["usage"]
     return {
         "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
@@ -399,11 +384,8 @@ def chat_completions(request: ChatCompletionRequest):
 
 @app.get("/v1/collections")
 def list_collections():
-    """List all available ChromaDB collections with vector counts."""
-    database = store.open_database()
-    return {"collections": [
-        {"name": name, "count": database.get_collection(name).count()} for name in store.collection_names(database)
-    ]}
+    """List the collections with the number of passages in each."""
+    return {"collections": [{"name": name, "count": count} for name, count in store.sizes().items()]}
 
 
 class IngestRequest(BaseModel):
@@ -434,9 +416,5 @@ def health(deep: bool = False):
     """
     if not deep:
         return {"status": "ok", "service": "local-rag"}
-    problems = [problem for problem in (
-        embedder.check(),
-        model_server.check(),
-        None if _collection_names() else HOW_TO_START,
-    ) if problem]
+    problems = _problems()
     return {"status": "degraded" if problems else "ok", "service": "local-rag", "problems": problems}

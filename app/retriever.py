@@ -1,21 +1,17 @@
 """
 app/retriever.py
-Hybrid retriever: dense (ChromaDB) + sparse (BM25) → reciprocal rank fusion
-→ Qwen3 reranker via Ollama chat API.
+Finds passages by meaning and by keyword, blends the two lists by rank, and
+lets a reranker put the best first.
 """
 
 import logging
-import pickle
 import sys
 import threading
 from pathlib import Path
 
-from llama_index.core.schema import NodeWithScore, TextNode
-from rank_bm25 import BM25Okapi
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
-    DATA_DIR,
+    DEFAULT_COLLECTION,
     DENSE_TOP_K,
     RERANKER_DEVICE,
     RERANKER_MAX_LENGTH,
@@ -25,11 +21,9 @@ from config.settings import (
 )
 from app.embedder import get_embedder
 from app.errors import RavenError
-from app.store import open_database, revision
+from app.store import Collection, Passage
 
 log = logging.getLogger("raven")
-
-BM25_CACHE_DIR = DATA_DIR / "bm25_cache"
 
 
 # ── Reranker ───────────────────────────────────────────────────────────────────
@@ -107,108 +101,17 @@ def _reciprocal_rank_fusion(*rankings: list[str], k: int = 60) -> list[tuple[str
 
 class HybridRetriever:
     """
-    Retrieves relevant chunks from a ChromaDB collection using hybrid
-    BM25 + dense search with RRF fusion and optional Qwen3 reranking.
+    Finds the passages in a collection that fit a question. The name "all"
+    searches every collection.
 
     Usage:
         retriever = HybridRetriever(collection_name="risuai_docs")
-        nodes = retriever.retrieve("how does the lorebook system work?")
+        passages = retriever.retrieve("how does the lorebook system work?")
     """
 
     def __init__(self, collection_name: str):
         self.collection_name = collection_name
-
-        # ── ChromaDB ──────────────────────────────────────────────────────────
-        # Read the files afresh, since another program may have written them.
-        self.collection = open_database(fresh=True).get_collection(collection_name)
-        self.revision = revision(self.collection)
-        if self.collection.count() == 0:
-            raise RavenError(
-                f"The collection '{collection_name}' is empty. Add documents to it with: "
-                f"uv run python -m app.ingest --corpus <folder under data/raw> --collection {collection_name}",
-                status=404, code="collection_empty",
-            )
-
-        # ── Embedding model ───────────────────────────────────────────────────
-        self.embed_model = get_embedder()
-
-        # ── BM25 index — built from all documents in the collection ───────────
-        # Cached on disk, so a restart doesn't rebuild it. The cache names the
-        # revision it was made from and is only used for that one.
-        cache = BM25_CACHE_DIR / f"{collection_name}.pkl"
-        index = self._read_cache(cache)
-        if index is None:
-            log.info("Building the keyword index for '%s'", collection_name)
-            everything = self.collection.get(include=["documents", "metadatas"])
-            index = {
-                "revision": self.revision,
-                "ids": everything["ids"],
-                "texts": everything["documents"],
-                "metas": everything["metadatas"],
-                "bm25": BM25Okapi([text.lower().split() for text in everything["documents"]]),
-            }
-            self._write_cache(cache, index)
-        self._all_ids: list[str] = index["ids"]
-        self.bm25: BM25Okapi = index["bm25"]
-        self._passages: dict[str, tuple[str, dict]] = {
-            passage_id: (text, meta or {})
-            for passage_id, text, meta in zip(index["ids"], index["texts"], index["metas"], strict=True)
-        }
-
-    def _read_cache(self, cache: Path) -> dict | None:
-        try:
-            with open(cache, "rb") as f:
-                index = pickle.load(f)
-        except FileNotFoundError:
-            return None
-        except Exception as error:
-            log.warning("The saved keyword index can't be read and is rebuilt: %s", error)
-            return None
-        if index.get("revision") != self.revision:
-            return None
-        log.info("Loaded the keyword index for '%s' from the cache", self.collection_name)
-        return index
-
-    def _write_cache(self, cache: Path, index: dict) -> None:
-        """Write beside the old cache, then swap, so it is never half written."""
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        unfinished = cache.with_suffix(f".{threading.get_ident()}.tmp")
-        try:
-            with open(unfinished, "wb") as f:
-                pickle.dump(index, f, protocol=pickle.HIGHEST_PROTOCOL)
-            unfinished.replace(cache)
-        except OSError as error:
-            log.warning("The keyword index couldn't be saved, so the next start rebuilds it: %s", error)
-            unfinished.unlink(missing_ok=True)
-
-    def _search_both_ways(
-        self, query: str, top_k_dense: int, top_k_sparse: int, found: dict[str, tuple[str, dict]],
-    ) -> tuple[list[str], list[str]]:
-        """
-        Return the ids found by meaning and by keyword, best first. The text of
-        everything found goes into `found`.
-        """
-        # ── Dense retrieval ───────────────────────────────────────────────────
-        query_embedding = self.embed_model.get_text_embedding(query)
-        dense_results = self.collection.query(
-            query_embeddings=[query_embedding],
-            n_results=top_k_dense,
-            include=["documents", "metadatas", "distances"],
-        )
-        dense_ids: list[str] = dense_results["ids"][0]
-        found.update({
-            passage_id: (text, meta or {})
-            for passage_id, text, meta in zip(
-                dense_ids, dense_results["documents"][0], dense_results["metadatas"][0], strict=True)
-        })
-
-        # ── BM25 sparse retrieval ─────────────────────────────────────────────
-        import numpy as np
-        bm25_scores = self.bm25.get_scores(query.lower().split())
-        top_sparse_indices = np.argsort(bm25_scores)[::-1][:top_k_sparse]
-        sparse_ids: list[str] = [self._all_ids[i] for i in top_sparse_indices]
-        found.update({passage_id: self._passages[passage_id] for passage_id in sparse_ids})
-        return dense_ids, sparse_ids
+        self.embedder = get_embedder()
 
     def retrieve(
         self,
@@ -218,76 +121,52 @@ class HybridRetriever:
         top_n_rerank: int = RERANK_TOP_N,
         rerank: bool = True,
         earlier: str = "",
-    ) -> list[NodeWithScore]:
+    ) -> list[Passage]:
         """
-        Full hybrid retrieval pipeline. `earlier` holds the questions asked
+        The best passages, best first. `earlier` holds the questions asked
         just before this one, so that "and how many can I have?" finds
         something. The question is also searched on its own, so a change of
         subject still works.
-
-        1. Dense search via ChromaDB
-        2. Sparse BM25 search
-        3. Reciprocal rank fusion
-        4. Qwen3 reranker scoring
-        Returns list of NodeWithScore, sorted by relevance descending.
         """
+        collection = Collection(self.collection_name, self.embedder.name)
+        full_query = f"{earlier}\n{query}" if earlier else query
+        questions = [query, full_query] if earlier else [query]
 
-        # ── 1 and 2. Search by meaning and by keyword ─────────────────────────
-        found: dict[str, tuple[str, dict]] = {}
-        rankings = [*self._search_both_ways(query, top_k_dense, top_k_sparse, found)]
-        full_query = query
-        if earlier:
-            full_query = f"{earlier}\n{query}"
-            rankings += self._search_both_ways(full_query, top_k_dense, top_k_sparse, found)
+        # ── 1. Search by meaning and by keyword ───────────────────────────────
+        found: dict[str, Passage] = {}
+        rankings: list[list[str]] = []
+        for question, vector in zip(questions, self.embedder.embed(questions), strict=True):
+            for passages in (collection.by_meaning(vector, top_k_dense), collection.by_words(question, top_k_sparse)):
+                found.update({passage.id: passage for passage in passages})
+                rankings.append([passage.id for passage in passages])
 
-        # ── 3. Reciprocal rank fusion ─────────────────────────────────────────
-        fused = _reciprocal_rank_fusion(*rankings)
-        # take top candidates for reranking (more than final top_n to give
-        # reranker enough to work with)
-        candidates = fused[: max(top_k_dense, top_k_sparse)]
+        # ── 2. Blend the lists, and keep more than are needed for the reranker ─
+        fused = _reciprocal_rank_fusion(*rankings)[:max(top_k_dense, top_k_sparse)]
+        if not fused:
+            return []
 
-        # ── 4. Reranking ──────────────────────────────────────────────────────
-        candidate_ids = [cid for cid, _ in candidates]
-        candidate_texts = [found[cid][0] for cid in candidate_ids]
-
+        # ── 3. Rerank ─────────────────────────────────────────────────────────
         if rerank:
-            rerank_scores = _rerank_cross_encoder(query, candidate_texts)
+            texts = [found[passage_id].text for passage_id, _ in fused]
+            scores = _rerank_cross_encoder(query, texts)
             if earlier:
                 # Score with and without the earlier questions and keep the
                 # better one. A follow-up needs them, and a change of subject
                 # must not be judged by them.
-                with_earlier = _rerank_cross_encoder(full_query, candidate_texts)
-                rerank_scores = [max(pair) for pair in zip(rerank_scores, with_earlier, strict=True)]
-            scored = list(zip(candidate_ids, rerank_scores, strict=True))
-            scored.sort(key=lambda x: x[1], reverse=True)
-            final = scored[:top_n_rerank]
-        else:
-            # fall back to RRF scores
-            final = [(cid, score) for cid, score in candidates[:top_n_rerank]]
+                scores = [max(pair) for pair in zip(scores, _rerank_cross_encoder(full_query, texts), strict=True)]
+            fused = sorted(zip([i for i, _ in fused], scores, strict=True), key=lambda pair: pair[1], reverse=True)
 
-        # ── 5. Build NodeWithScore results ────────────────────────────────────
-        results: list[NodeWithScore] = []
-        for doc_id, score in final:
-            text, meta = found[doc_id]
-            node = TextNode(text=text, metadata=meta, id_=doc_id)
-            results.append(NodeWithScore(node=node, score=score))
-
-        return results
+        for passage_id, score in fused[:top_n_rerank]:
+            found[passage_id].score = score
+        return [found[passage_id] for passage_id, _ in fused[:top_n_rerank]]
 
 
 # ── Quick test ─────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    import sys
     query = " ".join(sys.argv[1:]) or "how does the lorebook system work?"
     print(f"\nQuery: {query}\n{'─'*60}")
-
-    retriever = HybridRetriever(collection_name="risuai_docs")
-    results = retriever.retrieve(query)
-
-    for i, node in enumerate(results):
-        title = node.node.metadata.get("title", "unknown")
-        url   = node.node.metadata.get("url", "")
-        print(f"\n[{i+1}] {title} (score: {node.score:.4f})")
-        print(f"     {url}")
-        print(f"     {node.node.text[:200].strip()}...")
+    for i, passage in enumerate(HybridRetriever(collection_name=DEFAULT_COLLECTION).retrieve(query), 1):
+        print(f"\n[{i}] {passage.details.get('title') or passage.file} (score: {passage.score:.4f})")
+        print(f"     {passage.details.get('url', '')}")
+        print(f"     {passage.text[:200].strip()}...")

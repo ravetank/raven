@@ -1,10 +1,11 @@
 """
 app/ingest.py
-Reads the documents in a folder under data/raw/ into a ChromaDB collection.
+Reads the documents in a folder under data/raw/ into a collection.
 
 Running it again is cheap. Files that haven't changed are left alone, a
-changed file replaces its own passages, and a deleted file's passages go. If
-it is stopped, the next run carries on where it left off.
+changed file replaces its own passages, and a deleted file's passages go. All
+of that happens at once, at the end. If it is stopped before then, nothing has
+changed, and the next run carries on where it left off.
 
 Usage:
     uv run python -m app.ingest                          # ingest all raw subdirs
@@ -16,18 +17,12 @@ Usage:
 import argparse
 import hashlib
 import json
-import logging
-import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
-import chromadb
-import tiktoken
+import numpy as np
 from filelock import FileLock, Timeout
-from llama_index.core import Document, SimpleDirectoryReader
-from llama_index.core.node_parser import MarkdownNodeParser, SentenceSplitter
-from llama_index.core.schema import MetadataMode, TextNode
-from llama_index.vector_stores.chroma import ChromaVectorStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
@@ -36,30 +31,21 @@ from config.settings import (
     CHUNK_SIZE,
     DATA_DIR,
     DEFAULT_COLLECTION,
-    EMBED_MODEL,
     RAW_DIR,
 )
-from app import store
-from app.embedder import get_embedder
+from app import splitting, store
+from app.embedder import Embedder, get_embedder
 from app.errors import RavenError
-
-# It warns about optional readers for other file types, once per file.
-logging.getLogger("llama_index.core.readers.file.base").setLevel(logging.ERROR)
+from app.store import Passage
 
 # Raise this when the way documents are split or stored changes, so that the
 # next ingest does every file again.
-PIPELINE_VERSION = 1
-
-# Raven's own notes on each passage: where it came from, and which version of
-# the file it belongs to. Neither the embedder nor the model sees them.
-SOURCE, FILE, VERSION, PARTS = "raven_source", "raven_file", "raven_version", "raven_parts"
-OWN_NOTES = [SOURCE, FILE, VERSION, PARTS]
+PIPELINE_VERSION = 2
 
 READABLE = {".md", ".txt"}
 COLLECTOR_NOTES = (".meta.json", ".captions.json", ".pages.json")  # what the collectors save beside a document
 
-EMBED_AT_ONCE = 64    # passages collected before a round of embedding
-WRITE_AT_ONCE = 1000  # passages per database write
+EMBED_AT_ONCE = 64  # passages in a round of embedding
 
 
 # ── names ──────────────────────────────────────────────────────────────────────
@@ -124,30 +110,14 @@ def _sidecar(path: Path) -> Path:
     return path.parent / f"{path.stem}.meta.json"
 
 
-def version_of(path: Path) -> str:
+def version_of(path: Path, embedder: str) -> str:
     """A mark that changes when the file, its title file or the settings do."""
-    settings = json.dumps([PIPELINE_VERSION, EMBED_MODEL, CHUNK_SIZE, CHUNK_OVERLAP])
+    settings = json.dumps([PIPELINE_VERSION, embedder, CHUNK_SIZE, CHUNK_OVERLAP])
     digest = hashlib.sha256(settings.encode())
     for part in (path, _sidecar(path)):
         content = part.read_bytes() if part.exists() else b""
         digest.update(b"\0" + content.replace(b"\r\n", b"\n"))
     return digest.hexdigest()[:32]
-
-
-def _sanitize_meta(meta: dict) -> dict:
-    """
-    ChromaDB only accepts str/int/float/None as metadata values.
-    Convert lists to comma-separated strings, and anything else to text.
-    """
-    clean = {}
-    for k, v in meta.items():
-        if isinstance(v, (str, int, float)) or v is None:
-            clean[k] = v
-        elif isinstance(v, list):
-            clean[k] = ", ".join(str(i) for i in v)
-        else:
-            clean[k] = str(v)
-    return clean
 
 
 def _read_sidecar(path: Path) -> dict:
@@ -159,192 +129,80 @@ def _read_sidecar(path: Path) -> dict:
     except ValueError as error:
         print(f"  ! {sidecar.name} can't be read, so {path.name} has no title or link: {error}")
         return {}
-    return _sanitize_meta(data) if isinstance(data, dict) else {}
+    return data if isinstance(data, dict) else {}
 
 
-# ── splitting ──────────────────────────────────────────────────────────────────
+# ── making passages ────────────────────────────────────────────────────────────
 
-def _count_tokens(text: str) -> int:
-    # Use cl100k_base as a conservative token counter (nomic uses similar BPE)
-    return len(tiktoken.get_encoding("cl100k_base").encode(text, disallowed_special=()))
-
-
-def split_file(path: Path, source: str, file: str) -> list[TextNode]:
+def split_file(path: Path, source: str, file: str, version: str) -> list[Passage]:
     """
-    Split one document at its headings, then by length where a section is still
-    too long. Each passage gets an id made from its place and the file's
-    version, so the same file always gives the same ids. `file` is its path
-    inside the source folder.
+    Cut one document into passages. A passage's id comes from its place and the
+    file's version, so the same file always gives the same ids. `file` is its
+    path inside the source folder.
     """
-    version = version_of(path)  # first, so that an edit made meanwhile is seen next time
-    documents = SimpleDirectoryReader(input_files=[str(path)], encoding="utf-8").load_data()
+    text = path.read_text(encoding="utf-8", errors="replace").removeprefix("\ufeff")
     details = _read_sidecar(path)
-    for document in documents:
-        document.set_content(document.text.replace("\r\n", "\n"))
-        document.metadata.update(details)
-
-    splitter = SentenceSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
-    passages: list[TextNode] = []
-    for node in MarkdownNodeParser().get_nodes_from_documents(documents):
-        if _count_tokens(node.text) > CHUNK_SIZE:
-            section = Document(text=node.text, metadata=node.metadata)
-            pieces = splitter.get_nodes_from_documents([section])
-            for piece in pieces:
-                piece.metadata.update(node.metadata)
-            passages.extend(pieces)
-        else:
-            passages.append(node)
-    passages = [passage for passage in passages if passage.text.strip()]
-
-    for number, passage in enumerate(passages):
-        name = f"{source}/{file}#{number}@{version}"
-        passage.id_ = hashlib.sha256(name.encode()).hexdigest()[:32]
-        passage.metadata.update({SOURCE: source, FILE: file, VERSION: version, PARTS: len(passages)})
-        passage.excluded_embed_metadata_keys = [*passage.excluded_embed_metadata_keys, *OWN_NOTES]
-        passage.excluded_llm_metadata_keys = [*passage.excluded_llm_metadata_keys, *OWN_NOTES]
+    passages: list[Passage] = []
+    for section in splitting.sections(text):
+        for piece in splitting.cut(section.text, CHUNK_SIZE, CHUNK_OVERLAP):
+            number = len(passages)
+            name = f"{source}/{file}#{number}@{version}"
+            passages.append(Passage(
+                id=hashlib.sha256(name.encode()).hexdigest()[:32], source=source, file=file, version=version,
+                number=number, text=piece, details={**details, "section": list(section.headings)},
+            ))
     return passages
 
 
-# ── what is stored already ─────────────────────────────────────────────────────
+def text_to_embed(passage: Passage) -> str:
+    """A passage with its document's title and the headings it is under, which say what it is about."""
+    about = [str(passage.details.get("title") or ""), " > ".join(passage.details["section"])]
+    return "\n".join([*filter(None, about), "", passage.text]).strip()
 
-def _origin(meta: dict) -> tuple[str, str, str]:
+
+def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str, str]:
     """
-    The source, file and version a stored passage came from. Passages from
-    before Raven kept notes only have the file's full path, and no version.
+    See to it that there is a vector for every passage. They are kept on disk
+    until all of the folder is done. Returns the key of each passage's vector.
     """
-    if SOURCE in meta:
-        return meta[SOURCE], meta[FILE], meta[VERSION]
-    parts = re.split(r"[\\/]", str(meta.get("file_path", "")))
-    return (parts[-2] if len(parts) > 1 else ""), parts[-1], ""
-
-
-def _pages(collection: chromadb.Collection, include: list[str]):
-    """Read a whole collection a page at a time."""
-    for start in range(0, collection.count(), WRITE_AT_ONCE):
-        yield collection.get(include=include, limit=WRITE_AT_ONCE, offset=start)
-
-
-def _stored(collection: chromadb.Collection, source: str) -> dict[str, dict[str, list[str]]]:
-    """
-    What a collection holds from one source: {file: {version: [ids]}}.
-    A version that was only partly written is listed under "", so it counts as
-    out of date.
-    """
-    found: dict[str, dict[str, list[str]]] = {}
-    expected: dict[tuple[str, str], int] = {}
-    for page in _pages(collection, ["metadatas"]):
-        for passage_id, meta in zip(page["ids"], page["metadatas"], strict=True):
-            origin, file, version = _origin(meta or {})
-            if origin == source:
-                found.setdefault(file, {}).setdefault(version, []).append(passage_id)
-                expected[file, version] = (meta or {}).get(PARTS, 0)
-    for file, versions in found.items():
-        for version in [v for v in versions if v and len(versions[v]) != expected[file, v]]:
-            versions.setdefault("", []).extend(versions.pop(version))
-    return found
-
-
-def _delete(collection: chromadb.Collection, ids: list[str]) -> None:
-    for start in range(0, len(ids), WRITE_AT_ONCE):
-        collection.delete(ids=ids[start:start + WRITE_AT_ONCE])
-
-
-def _carry_over(old: chromadb.Collection, new: chromadb.Collection, source: str) -> int:
-    """Copy the passages that came from other sources into a rebuild."""
-    copied = 0
-    for page in _pages(old, ["documents", "metadatas", "embeddings"]):
-        keep = [i for i, meta in enumerate(page["metadatas"]) if _origin(meta or {})[0] != source]
-        if keep:
-            new.upsert(
-                ids=[page["ids"][i] for i in keep],
-                documents=[page["documents"][i] for i in keep],
-                metadatas=[page["metadatas"][i] for i in keep],
-                embeddings=[page["embeddings"][i] for i in keep],
-            )
-            copied += len(keep)
-    return copied
-
-
-# ── writing ────────────────────────────────────────────────────────────────────
-
-def _write(collection: chromadb.Collection, embedder, waiting: list[tuple[list[TextNode], list[str]]]) -> None:
-    """
-    Embed the passages of a few files, store them, and remove what they
-    replace, in that order. Being stopped in between leaves files stored twice
-    or in part, and the next run puts that right.
-    """
-    passages = [passage for file_passages, _ in waiting for passage in file_passages]
-    texts = [passage.get_content(metadata_mode=MetadataMode.EMBED) for passage in passages]
-    for passage, vector in zip(passages, embedder.get_text_embedding_batch(texts), strict=True):
-        passage.embedding = vector
-
-    fresh = {passage.node_id for passage in passages}
-    outdated = [i for _, old in waiting for i in old]
-    _delete(collection, [i for i in outdated if i in fresh])  # half-written last time
-    target = ChromaVectorStore(chroma_collection=collection)
-    for start in range(0, len(passages), WRITE_AT_ONCE):
-        target.add(passages[start:start + WRITE_AT_ONCE])
-    _delete(collection, [i for i in outdated if i not in fresh])
-
-
-def _bring_up_to_date(collection: chromadb.Collection, files: dict[str, Path], source: str) -> None:
-    """
-    Make a collection hold exactly these files from this source. The files are
-    listed by their path inside the source folder.
-    """
-    stored = _stored(collection, source)
-    wanted = {file: version_of(path) for file, path in files.items()}
-    if {name: list(versions) for name, versions in stored.items()} == {n: [v] for n, v in wanted.items()}:
-        print(f"  Nothing changed in {len(files)} files")
-        return
-    store.mark_updating(collection)
-    embedder = get_embedder()
-    counts = {"new": 0, "changed": 0, "unchanged": 0}
-    waiting: list[tuple[list[TextNode], list[str]]] = []
-
-    for number, (file, path) in enumerate(files.items(), 1):
-        versions = stored.pop(file, {})
-        current = wanted[file]
-        if current in versions:
-            counts["unchanged"] += 1
-            leftovers = [i for version, ids in versions.items() if version != current for i in ids]
-            _delete(collection, leftovers)
-            continue
-        passages = split_file(path, source, file)
-        counts["changed" if versions else "new"] += 1
-        print(f"  [{number}/{len(files)}] {file}: {len(passages)} passages")
-        waiting.append((passages, [i for ids in versions.values() for i in ids]))
-        if sum(len(file_passages) for file_passages, _ in waiting) >= EMBED_AT_ONCE:
-            _write(collection, embedder, waiting)
-            waiting = []
-    if waiting:
-        _write(collection, embedder, waiting)
-
-    gone = [i for versions in stored.values() for ids in versions.values() for i in ids]
-    _delete(collection, gone)
-    print(f"  {counts['new']} new, {counts['changed']} changed, {counts['unchanged']} unchanged, "
-          f"{len(stored)} removed")
+    texts = {passage.id: text_to_embed(passage) for passage in passages}
+    # A rebuild makes every vector again, so it doesn't use those of a stopped update.
+    keys = {i: hashlib.sha256(json.dumps([embedder.name, again, text]).encode()).hexdigest() for i, text in texts.items()}
+    wanted = {key: texts[i] for i, key in keys.items()}
+    for key in store.kept_vectors(list(wanted)):
+        del wanted[key]
+    if keys and len(wanted) < len(set(keys.values())):
+        print(f"  Going on where the last run stopped: {len(wanted)} passages left to embed")
+    left = list(wanted)
+    for start in range(0, len(left), EMBED_AT_ONCE):
+        some = left[start:start + EMBED_AT_ONCE]
+        vectors = embedder.embed([wanted[key] for key in some])
+        store.keep_vectors({key: np.asarray(v, np.float32).tobytes() for key, v in zip(some, vectors, strict=True)})
+        done = start + len(some)
+        if done % (EMBED_AT_ONCE * 10) == 0 or done == len(left):
+            print(f"  {done} of {len(left)} passages embedded")
+    return keys
 
 
 # ── ingestion ──────────────────────────────────────────────────────────────────
 
-def ingest_corpus(
-    corpus_dir: Path,
-    collection_name: str,
-    reset: bool = False,
-) -> int:
+def ingest_corpus(corpus_dir: Path, collection_name: str, reset: bool = False) -> int:
     """
     Bring a collection up to date with the documents in corpus_dir.
     Returns the number of passages in the collection afterwards.
 
-    With reset, every file is embedded again, in a new collection that takes
-    the old one's place once it is complete. Passages that came from other
-    folders are carried over.
+    With reset, every file is split and embedded again, also those that
+    haven't changed. What came from other folders stays.
     """
     if not is_allowed(corpus_dir):
         raise RavenError(
             f"The folder '{corpus_dir.name}' is outside data/raw. To use it, "
             "add the place it leads to to ALLOWED_FOLDERS in config/settings.py.", 403, "folder_not_allowed",
+        )
+    if collection_name == store.EVERYTHING:
+        raise RavenError(
+            f"'{store.EVERYTHING}' is the name that searches every collection. Choose another one with --collection, "
+            "or rename the folder.", 400, "name_taken",
         )
     lock = FileLock(DATA_DIR / "ingest.lock")
     try:
@@ -363,26 +221,47 @@ def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
     if not files:
         # An emptied folder is more likely a mistake than a wish to lose everything.
         print("  ✗ No .md or .txt files here, so nothing was changed")
-        return 0
+        return store.sizes().get(collection_name, 0)
 
-    database = store.open_database(fresh=True)
-    store.finish_replacing(database)
-    target_name = collection_name + store.BUILDING if reset else collection_name
-    collection = database.get_or_create_collection(name=target_name, metadata={"hnsw:space": "cosine"})
+    source, embedder = corpus_dir.name, get_embedder()
+    stored = store.stored(source, embedder.name)
+    wanted = {file: version_of(path, embedder.name) for file, path in files.items()}
+    unchanged = {} if reset else {file for file, version in wanted.items() if version in stored.get(file, {})}
+    gone = set(stored) - set(files)
 
-    _bring_up_to_date(collection, files, corpus_dir.name)
-    if reset:
-        if collection_name in store.collection_names(database):
-            kept = _carry_over(database.get_collection(collection_name), collection, corpus_dir.name)
-            if kept:
-                print(f"  {kept} passages from other folders kept")
-        store.replace(database, collection_name)
-    elif store.was_interrupted(collection):  # by this run, or by one that was stopped
-        store.mark_changed(collection)
+    if len(unchanged) == len(files) and not gone:
+        print(f"  Nothing changed in {len(files)} files")
+    else:
+        passages: list[Passage] = []
+        for number, (file, path) in enumerate(files.items(), 1):
+            if file not in unchanged:
+                made = split_file(path, source, file, wanted[file])
+                print(f"  [{number}/{len(files)}] {file}: {len(made)} passages")
+                passages += made
+        kept = [i for file in unchanged for i in stored[file][wanted[file]]]
+        if not passages and not kept:
+            print("  ✗ These files are empty, so nothing was changed")
+            return store.sizes().get(collection_name, 0)
 
-    count = database.get_collection(collection_name).count()
-    print(f"  ✓ Collection '{collection_name}' now contains {count} vectors")
+        keys = _embed(passages, embedder, reset)
+        store.replace_folder(source, embedder.name, kept, _with_vectors(passages, keys))
+        store.forget_vectors()
+        new = len(wanted.keys() - stored.keys())
+        print(f"  {new} new, {len(files) - len(unchanged) - new} changed, {len(unchanged)} unchanged, {len(gone)} removed")
+
+    store.add_to_collection(collection_name, source)
+    store.tidy()
+    count = store.sizes()[collection_name]
+    print(f"  ✓ Collection '{collection_name}' now contains {count} passages")
     return count
+
+
+def _with_vectors(passages: list[Passage], keys: dict[str, str]) -> Iterator[tuple[Passage, bytes]]:
+    for start in range(0, len(passages), store.WRITE_AT_ONCE):
+        some = passages[start:start + store.WRITE_AT_ONCE]
+        vectors = store.kept_vectors([keys[passage.id] for passage in some])
+        for passage in some:
+            yield passage, vectors[keys[passage.id]]
 
 
 # ── entry point ────────────────────────────────────────────────────────────────
@@ -397,12 +276,12 @@ def main():
     parser.add_argument(
         "--collection",
         default=None,
-        help="ChromaDB collection name (default: derived from corpus dir name)",
+        help="Name of the collection (default: derived from corpus dir name)",
     )
     parser.add_argument(
         "--reset",
         action="store_true",
-        help="Embed every file again, then swap the new collection in",
+        help="Split and embed every file again, also those that haven't changed",
     )
     args = parser.parse_args()
 
@@ -426,7 +305,7 @@ def main():
         totals[collection_name] = ingest_corpus(corpus_dir, collection_name, reset=args.reset)
 
     print(f"\n{'─'*60}")
-    print(f"Ingestion complete. Total vectors in store: {sum(totals.values())}")
+    print(f"Ingestion complete. Passages in these collections: {sum(totals.values())}")
 
 
 if __name__ == "__main__":

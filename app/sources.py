@@ -11,14 +11,14 @@ end of the answer, because most chat apps only show text.
 import re
 from urllib.parse import urlsplit
 
-from llama_index.core.schema import NodeWithScore
+from app.store import Passage
 
 HEADING = "**Sources read for this answer**"
 
 
-def _name(meta: dict) -> str:
+def _name(passage: Passage) -> str:
     """A document's title, or its file name if nobody gave it one."""
-    title = meta.get("title") or meta.get("raven_file") or meta.get("file_name") or "Untitled document"
+    title = passage.details.get("title") or passage.file
     return " ".join(str(title).split())
 
 
@@ -36,23 +36,22 @@ def _web_address(meta: dict) -> str:
     return url if safe else ""
 
 
-def number_sources(nodes: list[NodeWithScore]) -> tuple[list[int], list[dict]]:
+def number_sources(passages: list[Passage]) -> tuple[list[int], list[dict]]:
     """The number of each passage's document, and the documents, best first."""
     numbers: list[int] = []
     sources: list[dict] = []
     known: dict[tuple, int] = {}
-    for found in nodes:
-        meta = found.node.metadata
-        url, name = _web_address(meta), _name(meta)
-        document = (url,) if url else (name, meta.get("raven_source"), meta.get("raven_file") or meta.get("file_path"))
+    for found in passages:
+        url, name = _web_address(found.details), _name(found)
+        document = (url,) if url else (name, found.source, found.file)
         if document not in known:
             known[document] = len(sources) + 1
             sources.append({
                 "number": known[document],
                 "title": name,
                 "url": url,
-                "score": round(float(found.score or 0), 4),
-                "excerpt": found.node.text[:300].strip(),
+                "score": round(float(found.score), 4),
+                "excerpt": found.text[:300].strip(),
                 "passages": 0,
             })
         numbers.append(known[document])
