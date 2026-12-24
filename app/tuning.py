@@ -78,7 +78,11 @@ def questions_about(collection: Collection, count: int, say: Callable[[str], Non
         said = complete([{"role": "user", "content": ASK.format(
             about=one_line(passage.about), text=quoted(passage.text), style=STYLES[number % len(STYLES)],
         )}], {"temperature": 0.7, "max_tokens": 1500, "response_format": FORM}).text
-        return _checked(next(iter(objects_in(said)), {}), passage)
+        reply = next(iter(objects_in(said)), {})
+        asked = _checked(reply, passage)
+        if not asked:
+            log.debug("Left out: %s", said)
+        return asked
 
     made: dict[str, Asked] = {}
     with ThreadPoolExecutor(AT_ONCE) as pool:

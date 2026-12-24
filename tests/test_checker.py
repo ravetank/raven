@@ -126,10 +126,20 @@ def test_without_its_model_the_answer_still_comes(tern):
     assert check["problem"] == "The model isn't there." and len(check["weak"]) == 1
 
 
+def test_a_model_that_fails_halfway_costs_nobody_the_answer(tern, monkeypatch):
+    def full(near, sentence):
+        raise RuntimeError("CUDA out of memory")
+
+    monkeypatch.setattr(tern.checker, "get_checker", lambda: type("Full", (), {"support": staticmethod(full)}))
+    monkeypatch.setattr(tern.settings, "CHECKER_MODEL", "a-model")
+    check = ask(tern, "Hold SHIFT and MENU [1]. It can sound 32 notes at once [1].").json()["check"]
+    assert "CUDA out of memory" in check["problem"] and len(check["weak"]) == 1
+
+
 @pytest.mark.parametrize("kind", ["pairs", "words"])
 def test_both_kinds_of_model_are_read_rightly(tern, tmp_path, kind):
     """A tiny model with made-up weights, so only the reading is tested and not the judgement."""
-    import torch
+    torch = pytest.importorskip("torch", reason="PyTorch isn't here. The workflow with the real servers runs this too")
     from tokenizers import Tokenizer, models, pre_tokenizers, processors
     from transformers import BertConfig, BertForSequenceClassification, BertForTokenClassification, PreTrainedTokenizerFast
 
