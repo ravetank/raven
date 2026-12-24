@@ -50,7 +50,7 @@ Faults that were found are fixed with a test that failed before. This is what is
 
 - **Real computers.** Everything was tried on GitHub's Linux and Windows Server computers, without a graphics card. Windows 10 and 11, and NVIDIA cards, still have to be.
 - **Model servers.** Ollama and llama.cpp were tried for real. TabbyAPI and the paid services were tried with stand-ins that speak as their documentation says.
-- **Open WebUI.** Raven sends the sources in the form that Open WebUI reads. Nobody has looked at how it shows them.
+- **Chat apps.** A real Open WebUI 0.14.3 is asked on GitHub, and its saved chat holds the answer, the links and the sources. Nobody has looked at how it draws them. SillyTavern and RisuAI haven't been tried.
 - **The scores.** Nobody but a model has checked the benchmark's questions yet.
 - **Many files that say almost the same,** such as logs of tuning runs, are hard to tell apart when everything is searched at once. Asking inside their own collection helps.
 - **The Windows installer isn't signed,** so Windows warns about it.
