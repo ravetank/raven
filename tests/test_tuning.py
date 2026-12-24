@@ -2,6 +2,8 @@
 
 import importlib
 import json
+import random
+import time
 
 import pytest
 
@@ -27,10 +29,10 @@ def number_in(text):
 
 def test_questions_come_with_the_passages_that_answer_them(pumps):
     writes(pumps, words=lambda text: f"The valve number {number_in(text)} opens at", question=lambda text: f"when does valve {number_in(text)} open?", answer="x")
-    asked = pumps.tuning.questions_about(pumps.here, 8)
+    asked = list(pumps.tuning.questions_about(pumps.here, 8))
     assert len(asked) == 8 and len({each.passage for each in asked}) == 8
     case = pumps.tuning.case_for(asked[0], pumps.here)
-    assert case.right and len(case.rerank) == len({number for number, _ in [*case.meaning, *case.words]}) == 12
+    assert asked[0].passage in case.right and len(case.listed) == len(case.texts) == 12
 
 
 @pytest.mark.parametrize("words, question", [
@@ -42,4 +44,168 @@ def test_questions_come_with_the_passages_that_answer_them(pumps):
 ])
 def test_bad_questions_are_left_out(pumps, words, question):
     writes(pumps, words=words, question=question)
-    assert pumps.tuning.questions_about(pumps.here, 5) == []
+    assert list(pumps.tuning.questions_about(pumps.here, 5)) == []
+
+
+def good_questions(raven):
+    writes(raven, words=lambda text: f"The valve number {number_in(text)} opens at", question=lambda text: f"when does valve {number_in(text)} open?")
+
+
+def test_questions_are_kept_and_used_again_while_they_hold(pumps):
+    good_questions(pumps)
+    said = []
+    first = pumps.tuning.questions_for("pumps", pumps.here, 5, said.append)
+    assert len(first) == 5 and len(json.loads((pumps.data / "tuning" / "pumps.json").read_text("utf-8"))) == 5
+    pumps.tuning.complete = lambda *_: pytest.fail("they are there already")
+    assert pumps.tuning.questions_for("pumps", pumps.here, 5, said.append) == first
+    gone = int(number_in(first[0].words + " "))
+    pumps.write("pumps", f"{gone}.md", "# Another pump\n\nNothing about it is known, except that it is green and was never sold.")
+    pumps.ingest.ingest_corpus(pumps.raw / "pumps", "pumps")
+    good_questions(pumps)
+    again = pumps.tuning.questions_for("pumps", pumps.store.Collection("pumps", pumps.settings.EMBED_MODEL), 6, said.append)
+    assert len(again) == 6 and first[0] not in again and again[:4] == first[1:]
+
+
+def test_a_collection_with_too_little_in_it_is_not_tuned(pumps):
+    good_questions(pumps)
+    with pytest.raises(pumps.tuning.RavenError, match="only 12 good questions"):
+        pumps.tuning.tune("pumps", 40, [], 2, lambda _: None)
+
+
+# ── is it better, or was it luck? ──────────────────────────────────────────────
+
+def choices(pumps, count):
+    return [pumps.tuning.Choice("model", pumps.tuning.Weights(n, 0)) for n in range(count)]
+
+
+def test_luck_among_many_ways_is_not_enough(pumps):
+    """Forty ways that are all as good as the usual one, each lucky with other questions."""
+    adopted = 0
+    for seed in range(20):
+        chance = random.Random(seed)
+        ways = choices(pumps, 40)
+        gains = {way: [float(chance.random() < 0.7) for _ in range(100)] for way in ways}
+        verdict = pumps.tuning.compare(gains, ways[0], seed=seed)
+        assert sum(gains[verdict.best]) >= sum(gains[ways[0]])
+        adopted += verdict.is_better
+    assert adopted <= 2
+
+
+def test_a_real_gain_is_found(pumps):
+    chance = random.Random(3)
+    usual, better, worse = choices(pumps, 3)
+    hard = [chance.random() for _ in range(120)]
+    verdict = pumps.tuning.compare({usual: [float(h < 0.7) for h in hard], worse: [float(h < 0.5) for h in hard], better: [float(h < 0.85) for h in hard]}, usual)
+    assert verdict.best == better and verdict.is_better and sum(verdict.honest) > sum(verdict.usual)
+
+
+def test_between_equals_the_usual_way_stays(pumps):
+    first, second = choices(pumps, 2)
+    verdict = pumps.tuning.compare({first: [1.0, 0.5] * 30, second: [1.0, 0.5] * 30}, first)
+    assert verdict.best == first and not verdict.is_better
+
+
+# ── the whole thing ────────────────────────────────────────────────────────────
+
+class Names:
+    """A reranker that knows only one thing: whether the number in the question is in the passage."""
+
+    def __init__(self, name, seconds=0.0):
+        self.name, self.seconds, self.asked = name, seconds, 0
+
+    def score(self, questions, passages):
+        self.asked += 1
+        time.sleep(self.seconds)
+        return [[0.99 if f"number {number_in_question(q)} opens" in p else 0.01 for p in passages] for q in questions]
+
+
+class Random(Names):
+    def score(self, questions, passages):
+        return [[random.Random(p + q).random() for p in passages] for q in questions]
+
+
+def number_in_question(question):
+    return question.split("valve ")[1].split()[0]
+
+
+@pytest.fixture
+def forty(raven, monkeypatch):
+    """Enough passages, a usual reranker that is of no use, and a better one."""
+    monkeypatch.setattr(raven.settings, "RERANKER_MODEL", "poor")
+    monkeypatch.setattr(raven.settings, "MEANING_WEIGHT", 0.0)
+    monkeypatch.setattr(raven.settings, "WORDS_WEIGHT", 0.0)
+    raven.load()
+    raven.add("pumps", {f"{n}.md": f"# Pump {n}\n\n" + f"The valve number {n} opens at {n + 20} degrees and closes at {n + 10} degrees, because its spring is of kind {n}. " * 3 for n in range(45)})
+    raven.tuning = importlib.import_module("app.tuning")
+    good_questions(raven)
+    known = {"poor": Random("poor"), "good": Names("good"), "slow": Names("slow", 0.02)}
+    raven.known = known
+    for module in (raven.tuning, raven.retriever):
+        monkeypatch.setattr(module, "get_reranker", lambda name="": known[name or "poor"])
+    monkeypatch.setattr(raven.tuning, "let_go", lambda name: None)
+    return raven
+
+
+def command(raven, monkeypatch, *words):
+    monkeypatch.setattr("sys.argv", ["raven tune", *words])
+    return raven.tuning.main()
+
+
+def test_tuning_from_the_command_to_the_next_question(forty, monkeypatch, capsys):
+    def found():
+        passages = forty.retriever.HybridRetriever("pumps").retrieve("when does valve 7 open?")
+        return passages[0].file
+
+    assert command(forty, monkeypatch, "pumps", "--questions", "40", "--rerankers", "good", "--yes") == 0
+    said = capsys.readouterr().out
+    assert "'pumps' is tuned: good" in said and "100 of 100" in said
+    assert found() == "7.md" and forty.known["good"].asked > 40
+
+    assert command(forty, monkeypatch, "--show") == 0
+    assert "pumps: good" in capsys.readouterr().out
+    monkeypatch.setattr(importlib.import_module("app.ordering"), "RERANKER_MODEL", "another one")
+    monkeypatch.setattr(forty.tuning, "RERANKER_MODEL", "another one")
+    assert importlib.import_module("app.ordering").choice_for("pumps").reranker == "another one", "a new choice in the settings counts"
+    command(forty, monkeypatch, "--show")
+    assert "Not used now" in capsys.readouterr().out
+
+    command(forty, monkeypatch, "pumps", "--undo")
+    command(forty, monkeypatch, "pumps", "--undo")
+    assert "usual search again\n'pumps' wasn't tuned" in capsys.readouterr().out
+    command(forty, monkeypatch, "--show")
+    assert "No collection is tuned" in capsys.readouterr().out
+
+
+def test_a_reranker_that_is_too_slow_here_is_not_taken(forty, monkeypatch, capsys):
+    assert command(forty, monkeypatch, "pumps", "--questions", "40", "--rerankers", "slow", "--within", "0.01", "--yes") == 0
+    said = capsys.readouterr().out
+    assert "too slow" in said and forty.known["slow"].asked == 4
+
+
+def test_one_that_cannot_be_loaded_is_left_out(forty, monkeypatch, capsys):
+    def load(name=""):
+        if name == "missing":
+            raise forty.tuning.RavenError("It couldn't be downloaded.", 503, "reranker_unavailable")
+        return forty.known[name or "poor"]
+
+    monkeypatch.setattr(forty.tuning, "get_reranker", load)
+    assert command(forty, monkeypatch, "pumps", "--questions", "40", "--rerankers", "missing", "--yes") == 0
+    assert "missing is left out. It couldn't be downloaded." in capsys.readouterr().out
+
+
+def test_tuning_asks_first_and_knows_the_collections(forty, monkeypatch, capsys):
+    asked = []
+    monkeypatch.setattr("builtins.input", lambda words: asked.append(words) or "n")
+    assert command(forty, monkeypatch, "pumps") == 1 and asked
+    said = capsys.readouterr().out
+    assert "120 questions about 'pumps'" in said and "downloads those that aren't here yet" in said
+    assert command(forty, monkeypatch, "nothing", "--yes") == 1
+    assert "There is no collection 'nothing'" in capsys.readouterr().err
+
+
+def test_a_damaged_file_costs_nothing_but_the_tuning(pumps, caplog):
+    ordering = importlib.import_module("app.ordering")
+    ordering.TUNED.write_text("{oh", "utf-8")
+    assert ordering.choice_for("pumps") == pumps.tuning.Choice(pumps.settings.RERANKER_MODEL, ordering.USUAL) and "can't read" in caplog.text
+    ordering.TUNED.write_text(json.dumps({"pumps": {"embedder": pumps.settings.EMBED_MODEL, "usual_reranker": pumps.settings.RERANKER_MODEL, "reranker": "x"}}), "utf-8")
+    assert ordering.choice_for("pumps").weights == ordering.USUAL

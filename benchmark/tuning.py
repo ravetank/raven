@@ -79,8 +79,47 @@ def gather(part: str) -> list[dict]:
     return made
 
 
-def ask_about(part: str, count: int) -> list[dict]:
-    """Questions that a model writes about the benchmark's collections, and what the search finds for them."""
+def trial(part: str, count: int) -> list[dict]:
+    """
+    Tunes collections with questions that a model writes, and then sees how
+    well both ways do on the benchmark's own questions, which it never saw.
+    """
+    from benchmark import run
+
+    number, parts = map(int, part.split("/"))
+    names = sorted({q.collection for q in read_all()})[number - 1::parts]
+    run.build(names)
+    from app import ordering, tuning
+    from app.reranker import let_go
+    from app.retriever import HybridRetriever
+    from config import settings
+
+    made = []
+    for name in names:
+        collection = f"benchmark_{name}"
+        print(f"\n── {name}", flush=True)
+        verdict, found = tuning.tune(collection, count, [each for each in tuning.TRY if each != settings.RERANKER_MODEL], within=1e9,
+                                     say=lambda text: print(text, flush=True))
+        print(f"{'Better' if verdict.is_better else 'Not clearly better'}, {verdict.sure:.0%} sure: {found}", flush=True)
+        for q in read_all():
+            if q.collection != name or not q.answerable:
+                continue
+            gains = {}
+            for way in ("usual", "best"):
+                ordering.keep(collection, found if way == "best" else None)
+                gains[way] = _gain(HybridRetriever(collection).retrieve(q.ask), q, proves)
+            made.append({"collection": name, "id": q.id, "adopted": verdict.is_better, **gains})
+        ordering.keep(collection, None)
+        let_go(found["reranker"])
+        mine = [each for each in made if each["collection"] == name]
+        for way in ("usual", "best"):
+            print(f"  On {len(mine)} questions of the benchmark, {way}: first {sum(each[way] == 1 for each in mine)}, "
+                  f"mean {sum(each[way] for each in mine) / len(mine):.3f}", flush=True)
+    return made
+
+
+def questions(part: str, count: int) -> list[dict]:
+    """What a model asks about some of the benchmark's collections, to read it."""
     from benchmark import run
 
     number, parts = map(int, part.split("/"))
@@ -92,21 +131,20 @@ def ask_about(part: str, count: int) -> list[dict]:
     from app.embedder import get_embedder
     from app.store import Collection
 
-    made = []
-    for name in names:
-        collection = Collection(f"benchmark_{name}", get_embedder().name)
-        asked = tuning.questions_about(collection, count, print)
-        made += [{"collection": name, **asdict(each), **asdict(tuning.case_for(each, collection))} for each in asked]
-        print(name, len(asked), "questions, and the answer came up for", sum(bool(each["right"]) for each in made if each["collection"] == name), flush=True)
-    return made
+    return [{"collection": name, **asdict(each)} for name in names
+            for each in tuning.questions_about(Collection(f"benchmark_{name}", get_embedder().name), count, print)]
+
+
+def _gain(passages: list, q, proves) -> float:
+    return next((1 / place for place, p in enumerate(passages, 1) if proves(p.source, p.file, p.text, q)), 0.0)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Gather what tuning works on")
-    parser.add_argument("what", choices=["gather", "ask", "rerank"])
+    parser.add_argument("what", choices=["gather", "questions", "trial", "rerank"])
     parser.add_argument("save", type=Path)
     parser.add_argument("--part", default="1/1")
-    parser.add_argument("--count", type=int, default=60, help="passages of each collection to ask about")
+    parser.add_argument("--count", type=int, default=60, help="questions to write for each collection")
     parser.add_argument("--show", action="store_true", help="show the questions that are left out")
     parser.add_argument("--room", type=int, default=30, help="passages that the reranker gets")
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
@@ -117,7 +155,7 @@ def main() -> None:
     if args.show:
         logging.basicConfig(level=logging.INFO)
         logging.getLogger("raven").setLevel(logging.DEBUG)
-    made = {"gather": lambda: gather(args.part), "ask": lambda: ask_about(args.part, args.count), "rerank": lambda: reranked(args.part, args.room)}[args.what]()
+    made = {"gather": lambda: gather(args.part), "questions": lambda: questions(args.part, args.count), "trial": lambda: trial(args.part, args.count), "rerank": lambda: reranked(args.part, args.room)}[args.what]()
     args.save.write_text(json.dumps(made), encoding="utf-8")
 
 
