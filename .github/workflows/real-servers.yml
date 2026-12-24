@@ -58,7 +58,7 @@ jobs:
           RERANKER_SERVER_URL=http://127.0.0.1:8082/v1 RERANKER_MODEL=qwen3-reranker
       - name: What the servers say
         if: failure()
-        run: tail -40 answer.log embed.log rerank.log
+        run: tail -n 40 answer.log embed.log rerank.log
 
   ollama:
     name: Ollama for answers and search
@@ -90,7 +90,7 @@ jobs:
           'ANSWER_OPTIONS={"reasoning_effort": "none"}'
       - name: What Ollama says
         if: failure()
-        run: tail -60 ollama.log
+        run: tail -n 60 ollama.log
 
   vllm:
     name: vLLM for answers, with the thinking left in
