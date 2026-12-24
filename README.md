@@ -793,7 +793,8 @@ most.
 
 **What is missing in a collection?** The gap finder looks for links to pages that aren't
 there, chapters that the text points to, parts missing in a row, and names that many
-documents use and none is about. It also lists documents that are very short, documents
+documents use and none is about. The model picks what matters from these, and what it left
+out stands in a shorter list below, because small models leave out a lot. It also lists documents that are very short, documents
 older than three years, and questions that the collection had no answer to.
 
 ```bash
