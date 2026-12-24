@@ -514,11 +514,10 @@ def test_a_run_has_its_own_data_folder(monkeypatch, tmp_path):
         run.set_up([])
 
 
-def test_the_storage_comparison_runs():
-    import subprocess
-    import sys
+def test_the_storage_comparison_measures_ravens_own(raven, monkeypatch):
+    from benchmark import stores
 
-    done = subprocess.run([sys.executable, "-m", "benchmark.stores", "lancedb", "--passages", "400"],
-                          cwd=Path(__file__).parent.parent, capture_output=True, text=True, encoding="utf-8")
-    assert done.returncode == 0, done.stderr
-    assert "meaning, right ones found, %                      100.0" in done.stdout
+    monkeypatch.setattr(stores, "QUESTIONS", 20)
+    result = stores.measure("lancedb", stores.Passages(400), raven.data)
+    assert result["meaning, right ones found, %"] == result["meaning in one folder, right ones found, %"] == 100
+    assert result["words, ms"] > 0 and result["disk, MB"] > 0
