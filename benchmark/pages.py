@@ -337,15 +337,17 @@ def read_one_line() -> bool:
     Read one line with PaddleOCR-VL inside Raven. That is all a computer without
     a graphics card does in reasonable time, and it shows that the model loads.
     """
+    from huggingface_hub import HfApi
     from PIL import Image, ImageDraw, ImageFont
 
     from app import reading
+    from config import settings
 
     text = "Replace the hose after 7004 hours."
     picture = Image.new("RGB", (620, 60), "white")
     ImageDraw.Draw(picture).text((12, 12), text, "black", ImageFont.load_default(30))
     reader = reading.PaddleHere()
-    print(f"{reader.name}, version {reader.version}")
+    print(f"{reader.name}, version {settings.SCAN_MODEL_REVISION}. The newest is {HfApi().model_info(reader.name).sha}")
     read = reader.read([(picture, reading.TEXT, 40)])[0].strip()
     print(f"drawn: {text}\nread:  {read}")
     return read == text
