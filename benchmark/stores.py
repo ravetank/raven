@@ -64,7 +64,7 @@ class LanceDB:
         for folder in range(FOLDERS):
             name = f"folder {folder}"
             store.replace_folder(name, "test", [], iter([
-                (store.Passage(passages.ids[n], name, f"{n // 10}.md", "1", n % 10, passages.texts[n], {}),
+                (store.Passage(passages.ids[n], name, f"{n // 10}.md", "1", n % 10, passages.texts[n]),
                  passages.vectors[n].tobytes()) for n in range(folder, len(passages.ids), FOLDERS)
             ]))
             store.add_to_collection(name, name)

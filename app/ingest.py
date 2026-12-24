@@ -40,7 +40,7 @@ from app.store import Passage
 
 # Raise this when the way documents are split or stored changes, so that the
 # next ingest does every file again.
-PIPELINE_VERSION = 2
+PIPELINE_VERSION = 3
 
 READABLE = {".md", ".txt"}
 COLLECTOR_NOTES = (".meta.json", ".captions.json", ".pages.json")  # what the collectors save beside a document
@@ -142,22 +142,17 @@ def split_file(path: Path, source: str, file: str, version: str) -> list[Passage
     """
     text = path.read_text(encoding="utf-8", errors="replace").removeprefix("\ufeff")
     details = _read_sidecar(path)
+    title = " ".join(str(details.get("title") or "").split())
     passages: list[Passage] = []
-    for section in splitting.sections(text):
-        for piece in splitting.cut(section.text, CHUNK_SIZE, CHUNK_OVERLAP):
-            number = len(passages)
-            name = f"{source}/{file}#{number}@{version}"
-            passages.append(Passage(
-                id=hashlib.sha256(name.encode()).hexdigest()[:32], source=source, file=file, version=version,
-                number=number, text=piece, details={**details, "section": list(section.headings)},
-            ))
+    for number, piece in enumerate(splitting.split(text, CHUNK_SIZE, CHUNK_OVERLAP)):
+        name = f"{source}/{file}#{number}@{version}"
+        place = {"section": list(piece.headings)} | ({"page": piece.page} if piece.page else {})
+        passages.append(Passage(
+            id=hashlib.sha256(name.encode()).hexdigest()[:32], source=source, file=file, version=version,
+            number=number, text=piece.text, about="\n".join(filter(None, (title, " > ".join(piece.headings)))),
+            details=details | place,
+        ))
     return passages
-
-
-def text_to_embed(passage: Passage) -> str:
-    """A passage with its document's title and the headings it is under, which say what it is about."""
-    about = [str(passage.details.get("title") or ""), " > ".join(passage.details["section"])]
-    return "\n".join([*filter(None, about), "", passage.text]).strip()
 
 
 def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str, str]:
@@ -165,7 +160,7 @@ def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str
     See to it that there is a vector for every passage. They are kept on disk
     until all of the folder is done. Returns the key of each passage's vector.
     """
-    texts = {passage.id: text_to_embed(passage) for passage in passages}
+    texts = {passage.id: passage.about_and_text for passage in passages}
     # A rebuild makes every vector again, so it doesn't use those of a stopped update.
     keys = {i: hashlib.sha256(json.dumps([embedder.name, again, text]).encode()).hexdigest() for i, text in texts.items()}
     wanted = {key: texts[i] for i, key in keys.items()}

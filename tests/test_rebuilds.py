@@ -163,7 +163,7 @@ def test_stopping_the_very_first_ingest_before_it_is_listed(raven, monkeypatch):
         patch.setattr(raven.store, "datetime", None)  # is needed right after the commit
         with pytest.raises(AttributeError):
             raven.ingest.store.replace_folder("notes", raven.settings.EMBED_MODEL, [], iter([
-                (raven.store.Passage("1", "notes", "a.md", "v", 0, "half a job", {}), bytes(1024)),
+                (raven.store.Passage("1", "notes", "a.md", "v", 0, "half a job"), bytes(1024)),
             ]))
     assert raven.store.sizes() == {}
     raven.add("notes", {"a.md": "# A\n\nalpha"})

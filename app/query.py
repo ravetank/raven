@@ -9,16 +9,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config.settings import (
+    CONTEXT_MAX_TOKENS,
     DEFAULT_COLLECTION,
     HISTORY_MAX_TOKENS,
     RERANK_TOP_N,
     SYSTEM_PROMPT,
 )
+from app.context import REACH, Excerpt, excerpts
 from app.errors import RavenError
 from app.model_server import AnswerStream, FixedAnswer, complete
 from app.retriever import HybridRetriever
 from app.sources import as_text, number_sources
-from app.store import Passage
 
 
 NOTHING_FOUND = "No relevant documentation found for that query."
@@ -26,19 +27,17 @@ NOTHING_FOUND = "No relevant documentation found for that query."
 
 # ── Context formatting ─────────────────────────────────────────────────────────
 
-def _format_context(passages: list[Passage], numbers: list[int], sources: list[dict]) -> str:
+def _format_context(read: list[Excerpt], numbers: list[int], sources: list[dict]) -> str:
     """
-    Format retrieved chunks into a clean context block for the prompt.
-    Each chunk is labelled with the number, title and URL of its document.
+    What was found, as text for the prompt. Each excerpt starts with the number,
+    title and link of its document, and the headings it is under.
     """
     parts = []
-    for passage, number in zip(passages, numbers, strict=True):
+    for excerpt, number in zip(read, numbers, strict=True):
         source = sources[number - 1]
-        parts.append(
-            f"[Source {number}: {source['title']}]\n"
-            f"{source['url']}\n\n"
-            f"{passage.text.strip()}"
-        )
+        section = " > ".join(excerpt.passages[0].details.get("section") or [])
+        lines = [f"[Source {number}: {source['title']}]", source["url"], section and f"Section: {section}"]
+        parts.append("\n".join(filter(None, lines)) + f"\n\n{excerpt.text}")
     return "\n\n---\n\n".join(parts)
 
 
@@ -136,8 +135,9 @@ class QueryEngine:
             return [], []
 
         full_system = f"{SYSTEM_PROMPT}\n\n{system}" if system else SYSTEM_PROMPT
-        numbers, sources = number_sources(passages)
-        user_msg = _build_user_message(question, _format_context(passages, numbers, sources))
+        read = excerpts(passages, self.retriever.around(passages, REACH), CONTEXT_MAX_TOKENS)
+        numbers, sources = number_sources(read)
+        user_msg = _build_user_message(question, _format_context(read, numbers, sources))
         return sources, _build_messages(full_system, history, user_msg)
 
     def query(

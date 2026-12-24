@@ -11,7 +11,7 @@ from tests.fakes import EMBED_SIZE, embed
 def fill(raven, folder, collection, texts):
     store = raven.store
     store.replace_folder(folder, raven.settings.EMBED_MODEL, [], iter([
-        (store.Passage(f"{folder}{n}", folder, f"{n}.md", "v1", 0, text, {}), np.float32(embed(text)).tobytes())
+        (store.Passage(f"{folder}{n}", folder, f"{n}.md", "v1", 0, text), np.float32(embed(text)).tobytes())
         for n, text in enumerate(texts)
     ]))
     store.add_to_collection(collection, folder)
@@ -84,7 +84,7 @@ def test_vectors_of_another_size_are_refused(raven):
     fill(raven, "notes", "notes", ["one"])
     fill(raven, "other", "notes", ["two"])
     store = raven.store
-    longer = (store.Passage("x", "notes", "x.md", "v1", 0, "three", {}), np.zeros(EMBED_SIZE * 2, np.float32).tobytes())
+    longer = (store.Passage("x", "notes", "x.md", "v1", 0, "three"), np.zeros(EMBED_SIZE * 2, np.float32).tobytes())
     with pytest.raises(raven.ingest.RavenError, match="another size"):
         store.replace_folder("notes", raven.settings.EMBED_MODEL, ["notes0"], iter([longer]))
     store.replace_folder("notes", raven.settings.EMBED_MODEL, [], iter([longer]))

@@ -42,8 +42,9 @@ DEFAULT_COLLECTION  = "risuai_docs"
 DENSE_TOP_K         = 20    # candidates from vector search
 SPARSE_TOP_K        = 20    # candidates from BM25
 RERANK_TOP_N        = 10    # final chunks after cross-encoder rerank
-CHUNK_SIZE          = 1000  # tokens
-CHUNK_OVERLAP       = 150   # tokens
+CHUNK_SIZE          = 400   # tokens in a passage. With its title and headings it has to fit RERANKER_MAX_LENGTH
+CHUNK_OVERLAP       = 60    # tokens a passage has in common with the one before
+CONTEXT_MAX_TOKENS  = 8000  # what the model gets to read: the best passages first, then what stands around them
 
 # ── Cross-encoder re-ranker ────────────────────────────────────────────────────
 

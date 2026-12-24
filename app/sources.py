@@ -11,6 +11,7 @@ end of the answer, because most chat apps only show text.
 import re
 from urllib.parse import urlsplit
 
+from app.context import Excerpt
 from app.store import Passage
 
 HEADING = "**Sources read for this answer**"
@@ -36,12 +37,13 @@ def _web_address(meta: dict) -> str:
     return url if safe else ""
 
 
-def number_sources(passages: list[Passage]) -> tuple[list[int], list[dict]]:
-    """The number of each passage's document, and the documents, best first."""
+def number_sources(excerpts: list[Excerpt]) -> tuple[list[int], list[dict]]:
+    """The number of each excerpt's document, and the documents, best first."""
     numbers: list[int] = []
     sources: list[dict] = []
     known: dict[tuple, int] = {}
-    for found in passages:
+    for excerpt in excerpts:
+        found = excerpt.best
         url, name = _web_address(found.details), _name(found)
         document = (url,) if url else (name, found.source, found.file)
         if document not in known:
@@ -55,7 +57,7 @@ def number_sources(passages: list[Passage]) -> tuple[list[int], list[dict]]:
                 "passages": 0,
             })
         numbers.append(known[document])
-        sources[known[document] - 1]["passages"] += 1
+        sources[known[document] - 1]["passages"] += len(excerpt.passages)
     return numbers, sources
 
 

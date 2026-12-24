@@ -35,6 +35,7 @@ from app.errors import RavenError  # noqa: E402
 from config.settings import DATA_DIR  # noqa: E402
 
 EVERYTHING = "all"  # the name that searches every collection
+LAYOUT = 2  # raise this when the columns change
 WRITE_AT_ONCE = 1000  # passages per batch
 # From this many passages on, comparing a question with every vector takes too long.
 INDEX_FROM = 20_000
@@ -52,8 +53,14 @@ class Passage:
     version: str  # changes whenever the document does
     number: int   # its place in the document
     text: str
+    about: str = ""  # its document's title, its headings and a note, which say what the text is about
     details: dict = field(default_factory=dict)  # title, link and whatever else a collector noted
     score: float = 0.0
+
+    @property
+    def about_and_text(self) -> str:
+        """What the embedder, the keyword search and the reranker go by."""
+        return f"{self.about}\n\n{self.text}" if self.about else self.text
 
 
 # ── the library ────────────────────────────────────────────────────────────────
@@ -128,13 +135,14 @@ def _tables() -> list[str]:
 
 def _table_for(embedder: str, size: int) -> lancedb.table.Table:
     """The table for the vectors of an embedder, made if it isn't there."""
-    name = f"passages_{hashlib.sha256(f'{embedder} {size}'.encode()).hexdigest()[:12]}"
+    name = f"passages_{hashlib.sha256(f'{LAYOUT} {embedder} {size}'.encode()).hexdigest()[:12]}"
     table = _database().create_table(name, exist_ok=True, schema=pa.schema([
         ("id", pa.string()), ("source", pa.string()), ("file", pa.string()), ("version", pa.string()),
-        ("number", pa.int32()), ("text", pa.string()), ("details", pa.string()), ("vector", pa.list_(pa.float32(), size)),
+        ("number", pa.int32()), ("text", pa.string()), ("about", pa.string()), ("words", pa.string()),
+        ("details", pa.string()), ("vector", pa.list_(pa.float32(), size)),
     ]))
     if not table.list_indices():
-        table.create_index("text", config=FTS(
+        table.create_index("words", config=FTS(
             base_tokenizer="icu/split",  # knows where words begin in every language
             stem=True, remove_stop_words=False,
         ))
@@ -144,8 +152,11 @@ def _table_for(embedder: str, size: int) -> lancedb.table.Table:
 
 def _from(folders: Iterable[str]) -> str:
     """The condition that a passage is from one of these folders."""
-    quoted = ", ".join("'" + folder.replace("'", "''") + "'" for folder in folders)
-    return f"source IN ({quoted})"
+    return f"source IN ({', '.join(map(_quoted, folders))})"
+
+
+def _quoted(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
 
 
 class Collection:
@@ -182,15 +193,28 @@ class Collection:
         return self._read(found.nprobes(40).refine_factor(5), limit, "_distance")
 
     def by_words(self, words: str, limit: int) -> list[Passage]:
-        return self._read(self._table.search(words, query_type="fts", fts_columns="text"), limit, "_score")
+        return self._read(self._table.search(words, query_type="fts", fts_columns="words"), limit, "_score")
+
+    def around(self, passages: list[Passage], distance: int) -> list[Passage]:
+        """These passages, with the ones up to this far before and after them in the same document."""
+        wanted: dict[tuple[str, str, str], set[int]] = {}
+        for p in passages:
+            numbers = wanted.setdefault((p.source, p.file, p.version), set())
+            numbers.update(range(max(0, p.number - distance), p.number + distance + 1))
+        conditions = [
+            f"(source = {_quoted(source)} AND file = {_quoted(file)} AND version = {_quoted(version)} "
+            f"AND number IN ({', '.join(map(str, sorted(numbers)))}))"
+            for (source, file, version), numbers in wanted.items()
+        ]
+        return self._read(self._table.search(), None, where=" OR ".join(conditions)) if wanted else []
 
     def everything(self) -> list[Passage]:
         """Every passage, in no particular order."""
         return self._read(self._table.search(), None)
 
-    def _read(self, search, limit: int | None, *order: str) -> list[Passage]:
-        columns = ["id", "source", "file", "version", "number", "text", "details"]
-        rows = search.where(self._here, prefilter=True).select([*columns, *order]).limit(limit).to_list()
+    def _read(self, search, limit: int | None, *order: str, where: str = "") -> list[Passage]:
+        columns = ["id", "source", "file", "version", "number", "text", "about", "details"]
+        rows = search.where(f"{self._here} AND ({where})" if where else self._here, prefilter=True).select([*columns, *order]).limit(limit).to_list()
         return [Passage(**{c: row[c] for c in columns[:-1]}, details=json.loads(row["details"])) for row in rows]
 
 
@@ -249,6 +273,7 @@ def replace_folder(folder: str, embedder: str, kept: list[str], new: Iterator[tu
                 pa.array([p.id for p in passages]), pa.array([p.source for p in passages]),
                 pa.array([p.file for p in passages]), pa.array([p.version for p in passages]),
                 pa.array([p.number for p in passages], pa.int32()), pa.array([p.text for p in passages]),
+                pa.array([p.about for p in passages]), pa.array([p.about_and_text for p in passages]),
                 pa.array([json.dumps(p.details, ensure_ascii=False) for p in passages]),
                 _vectors(b"".join(vector for _, vector in some), size),
             ], schema=table.schema)

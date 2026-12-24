@@ -147,7 +147,7 @@ class HybridRetriever:
 
         # ── 3. Rerank ─────────────────────────────────────────────────────────
         if rerank:
-            texts = [found[passage_id].text for passage_id, _ in fused]
+            texts = [found[passage_id].about_and_text for passage_id, _ in fused]
             scores = _rerank_cross_encoder(query, texts)
             if earlier:
                 # Score with and without the earlier questions and keep the
@@ -159,6 +159,10 @@ class HybridRetriever:
         for passage_id, score in fused[:top_n_rerank]:
             found[passage_id].score = score
         return [found[passage_id] for passage_id, _ in fused[:top_n_rerank]]
+
+    def around(self, passages: list[Passage], distance: int) -> list[Passage]:
+        """These passages and their neighbours, for as far as they are still there."""
+        return Collection(self.collection_name, self.embedder.name).around(passages, distance)
 
 
 # ── Quick test ─────────────────────────────────────────────────────────────────

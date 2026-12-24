@@ -52,7 +52,6 @@ def test_no_blank_passages_after_a_rebuild(raven):
     assert all(hit.text.strip() for hit in search(raven, "notes", "voltage setting"))
 
 
-@fault(11, "feat/passages-with-context")
 def test_the_reranker_can_read_a_whole_passage(raven):
     assert raven.settings.CHUNK_SIZE <= raven.settings.RERANKER_MAX_LENGTH
 
