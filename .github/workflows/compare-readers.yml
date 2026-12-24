@@ -1,12 +1,9 @@
 name: Compare page readers
 
-# Every reader that was considered, on the same pages. It takes about an hour, so it
-# only runs when the comparison itself changes.
+# Every reader that was considered, on the same pages. It takes about an hour, so
+# it only runs when someone asks for it.
 on:
-  push:
-    paths:
-      - benchmark/pages.py
-      - .github/workflows/compare-readers.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,8 +20,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: paddleocr-vl-1.6, reader: raven, serve: PaddleOCR-VL-1.6-GGUF, only: 2, looks: "scan photo", packages: "docling" }
+          - { label: raven-built-in, reader: raven-built-in, only: 6, packages: "docling" }
           - { label: paddleocr-vl-1.8, reader: raven, serve: PaddleOCR-VL-1.8-GGUF, only: 2, looks: "scan photo", packages: "docling" }
+          - { label: paddleocr-vl-1.6, reader: raven, serve: PaddleOCR-VL-1.6-GGUF, only: 2, looks: "scan photo", packages: "docling" }
+          - { label: pymupdf, reader: pymupdf, only: 6, packages: "pymupdf==1.27.2.3" }
+          - { label: surya-0.14.1, reader: surya, only: 2, looks: "photo", packages: "surya-ocr==0.14.1 transformers==4.53.3 pypdfium2" }
+          - { label: granite-docling-2, reader: granite, only: 6, looks: "photo", packages: "transformers==5.27.1 torchvision docling-core pypdfium2" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
