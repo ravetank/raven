@@ -351,9 +351,18 @@ def test_a_request_counts_as_understood_when_every_part_was_taken(world):
 @pytest.mark.parametrize("wants, kept", [("replacing the battery, service documents", True), ("service documents", False)])
 def test_what_a_model_leaves_out_of_a_request_is_put_back(world, wants, kept):
     world.model.first = {**FIRST, "about": "Korg M1", "wants": wants, "limits": []}
+    world.model.second = {**world.model.second, "about": "Korg M1"}
     request = "How do I replace the battery in a Korg M1? I want service documents"
     subject, _ = world.find.understand(request, world.search.Purse(1))
     assert subject.wants == (wants if kept else request)
+
+
+def test_what_a_corrected_name_loses_is_put_back_too(world):
+    world.model.first = {**FIRST, "about": "row level security in PostgreSQL 17", "wants": "documentation", "limits": []}
+    world.model.second = {**world.model.second, "about": "PostgreSQL 17"}
+    request = "row level security in PostgreSQL 17, documentation"
+    subject, _ = world.find.understand(request, world.search.Purse(1))
+    assert (subject.about, subject.wants) == ("PostgreSQL 17", request)
 
 
 @pytest.mark.parametrize("given, request_, things, alike", [

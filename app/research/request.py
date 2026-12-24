@@ -142,7 +142,7 @@ def understand(
     if len(alike := _of_one_name(things, given, request)) > 1 and said.get("meant") == 0 and \
             said.get("same_sources") is False and question and not asked:
         subject.question, subject.choices = question, alike
-    return subject, found
+    return _whole(subject), found  # a corrected name can have lost something too
 
 
 def _of_one_name(things: list[str], given: str, request: str) -> list[str]:
@@ -171,17 +171,24 @@ def _first(request: str, server, purse: Purse) -> Subject:
         {"name": model.text(each.get("name"), 60), "value": model.text(each.get("value"), 120), "must": each.get("must") is True}
         for each in said.get("limits") or [] if isinstance(each, dict)
     ]
-    about, wants = model.text(said.get("about")) or request[:200], model.text(said.get("wants"))
-    taken = _telling(" ".join([about, wants, *(f"{each['name']} {each['value']}" for each in limits), *sites, *without, " ".join(KINDS.values()), *KINDS]))
-    beginnings = {word[:5] for word in taken | ASKING}  # replace and replacing are one
-    if any(word[:5] not in beginnings for word in _telling(request)):
-        wants = request  # something was left out, and it may be what matters
-    return Subject(
-        request, about, wants,
+    return _whole(Subject(
+        request, model.text(said.get("about")) or request[:200], model.text(said.get("wants")),
         [each for each in limits if each["name"] and each["value"]][:MOST_LIMITS],
         [kind for kind in model.texts(said.get("kinds"), len(KINDS)) if kind in KINDS] or ["maker", "manual", "guide", "forum"],
         sites, without, model.text(said.get("language"), 2).lower(),
-    )
+    ))
+
+
+def _whole(subject: Subject) -> Subject:
+    """With the request itself as the wish when the model left something of it out, which may be what matters."""
+    taken = _telling(" ".join([
+        subject.about, subject.wants, *(f"{each['name']} {each['value']}" for each in subject.limits), *subject.sites, *subject.without,
+        " ".join(KINDS.values()), *KINDS,
+    ]))
+    beginnings = {word[:5] for word in taken | ASKING}  # replace and replacing are one
+    if any(word[:5] not in beginnings for word in _telling(subject.request)):
+        subject.wants = subject.request
+    return subject
 
 
 def _results(found: list[Found], searched: bool) -> str:
