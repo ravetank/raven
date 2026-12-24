@@ -49,6 +49,15 @@ def test_bad_questions_are_left_out(pumps, sentence, question, answer):
     assert list(pumps.tuning.questions_about(pumps.here, 5)) == []
 
 
+def test_a_table_of_contents_is_never_asked_about(raven):
+    rows = "\n".join(f"|  | 3.{n} | Rectifier number {n} . . . . . . . . . . | . . . . . . . . 4{n} |" for n in range(1, 9))
+    raven.add("kit", {"manual.md": f"# Contents\n\n{rows}\n"})
+    tuning = importlib.reload(importlib.import_module("app.tuning"))
+    tuning.complete = lambda *_: pytest.fail("there is nothing to ask about")
+    assert list(tuning.questions_about(raven.store.Collection("kit", raven.settings.EMBED_MODEL), 5)) == []
+    assert not tuning.LEADERS.search("Wait ... then press START. It says 1.2.3.4 and 10 . 5")
+
+
 def test_a_passage_of_a_small_collection_is_asked_about_in_several_ways(pumps):
     styles = []
 

@@ -81,6 +81,7 @@ FORM = {"type": "json_schema", "json_schema": {"name": "question", "strict": Tru
     "type": "object", "additionalProperties": False, "required": ["sentence", "question", "answer"],
     "properties": {"sentence": {"type": "integer"}, "question": {"type": "string"}, "answer": {"type": "string"}},
 }}}
+LEADERS = re.compile(r"(?:[.·…_]\s?){4,}")  # "Rectifiers . . . . . 41", from a table of contents, which answers nothing
 SPEAKS_OF_TEXT = re.compile(r"\b(?:this|the|that) (?:text|passage|document|excerpt|article|page|section)\b", re.I)
 
 
@@ -107,7 +108,9 @@ def questions_about(collection: Collection, count: int, say: Callable[[str], Non
 
     def one(job: tuple[int, Passage]) -> Asked | None:
         number, passage = job
-        lines = [each.text for each in sentences(passage.text) if each.kind != "heading"]
+        lines = [each.text for each in sentences(passage.text) if each.kind != "heading" and not LEADERS.search(each.text)]
+        if not lines:
+            return None
         said = complete([{"role": "user", "content": ASK.format(
             about=one_line(passage.about), text="\n".join(f"[{n}] {one_line(line)}" for n, line in enumerate(lines, 1)), style=STYLES[number % len(STYLES)],
         )}], {"temperature": 0.7, "max_tokens": 1500, "response_format": FORM}).text
