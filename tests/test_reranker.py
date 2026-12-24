@@ -71,6 +71,7 @@ def test_raven_works_without_a_reranker(raven, monkeypatch):
 
 def test_the_reranker_itself_loads_in_full_precision_and_within_its_length(raven, monkeypatch, tmp_path):
     """On a processor. A real one, only very small, and stored in half precision as many are."""
+    pytest.importorskip("torch", reason="PyTorch isn't here. The workflow with the real servers runs this too")
     from transformers import BertConfig, BertForSequenceClassification, BertTokenizer
 
     from app import reranker
