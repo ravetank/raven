@@ -84,7 +84,7 @@ jobs:
           ollama pull qwen3:1.7b > /dev/null 2>&1
           ollama list
       - name: The tests that need PyTorch
-        run: uv run --no-sync pytest -q -rs tests/test_reranker.py
+        run: uv run --no-sync pytest -q -rs tests/test_reranker.py tests/test_checker.py
       - name: From documents to answers
         run: >
           uv run --no-sync python -m tests.real_servers
