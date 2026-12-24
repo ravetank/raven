@@ -52,6 +52,7 @@ def test_every_command_is_one_that_raven_knows(page, line, monkeypatch, capsys):
     if words[0] == "raven" and len(words) == 2:  # where a sentence names it, it needn't be whole
         words.append("--help")
     monkeypatch.setenv("RAVEN_PLACE", str(ROOT))  # as if installed, because that brings a few more
+    monkeypatch.setattr("app.installed.WINDOWS", False)  # and one more on Linux
     if words[0] == "raven" and words[1] not in cli.ALSO:
         with pytest.raises((Understood, SystemExit)) as ended:
             cli.main(words[1:])
