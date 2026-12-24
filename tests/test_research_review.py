@@ -48,7 +48,9 @@ class Reviewer(Planner):
         if name == "claims":
             return json.dumps({"claims": next((found for title, found in self.claims.items() if f'THE PAGE, "{title}"' in text), [])})
         if name == "questions":
-            return json.dumps({"questions": self.compared})
+            return json.dumps({"questions": []})
+        if name == "pairs":
+            return json.dumps({"pairs": self.compared})
         return super().__call__(body)
 
 
@@ -354,39 +356,87 @@ def test_two_pages_of_one_owner_count_once(claims):
     assert claims._owner("https://shop.maker.co.uk/x") == "maker.co.uk"
 
 
-def compare(claims, monkeypatch, made, pages, said):
-    monkeypatch.setattr(claims.model, "ask", lambda *_: {"questions": said})
+def compare(claims, monkeypatch, made, pages, *said):
+    """With a model that says this about the pairs: the numbers of two claims, and its verdict."""
+    def verdicts(server, request, *_):
+        asked = [tuple(next(n for n, claim in enumerate(made) if claim.words in words) for words in pair)
+                 for pair in re.findall(r"First: (.*)\nSecond: (.*)", request)]
+        return {"pairs": [{"pair": asked.index((a, b)) + 1, "question": "voltage", "verdict": verdict} for a, b, verdict in said if (a, b) in asked]}
+
+    monkeypatch.setattr(claims.model, "ask", verdicts)
     return claims.compare(made, pages, lambda texts: [[1.0, 0.0]] * len(texts), None)
 
 
-def test_agreed_disputed_and_single(claims, monkeypatch):
+def three_voltages(claims):
     pages = texts(claims, one_example_com=ONE, two_example_net="Stable at 1.35 V here for a week.", three_example_org="Give it 1.5 V or it fails.")
-    made = [claims.Claim(url, "memory", "", "safe voltage", answer, page.text)
-            for (url, page), answer in zip(pages.items(), ("1.35 volts", "1.35 V", "1.5 V"), strict=True)]
-    states = [each.state for each in compare(claims, monkeypatch, made[:2], pages, [{"question": "voltage", "answers": [[1, 2]]}])]
-    assert states == ["agreed"]
-    found = compare(claims, monkeypatch, made, pages, [{"question": "voltage", "answers": [[3], [1, 2]]}])
-    assert [each.state for each in found] == ["disputed"]
+    return pages, [claims.Claim(url, "memory", "", "safe voltage", answer, page.text)
+                   for (url, page), answer in zip(pages.items(), ("1.35 volts", "1.35 V", "1.5 V"), strict=True)]
+
+
+def test_agreed_disputed_and_single(claims, monkeypatch):
+    pages, made = three_voltages(claims)
+    assert [each.state for each in compare(claims, monkeypatch, made[:2], pages, (0, 1, "same"))] == ["agreed"]
+    found = compare(claims, monkeypatch, made, pages, (0, 1, "same"), (1, 2, "opposite"))
+    assert [(each.state, each.question) for each in found] == [("disputed", "voltage")]
     assert [[claim.answer for claim in answer] for answer in found[0].answers] == [["1.35 volts", "1.35 V"], ["1.5 V"]]
-    assert [each.state for each in compare(claims, monkeypatch, made, pages, [])] == ["single source"] * 3
-    odd = [{"question": "x", "answers": [[9, "a"], None]}, "nothing", {"answers": 3}]
-    assert [each.state for each in compare(claims, monkeypatch, made, pages, odd)] == ["single source"] * 3
+    assert [each.state for each in compare(claims, monkeypatch, made, pages)] == ["single source"] * 3
+    assert [each.state for each in compare(claims, monkeypatch, made, pages, (0, 1, "other"), (0, 2, "other"))] == ["single source"] * 3
+
+
+@pytest.mark.parametrize("said", [
+    [{"pair": 9, "verdict": "same"}, {"pair": "a"}, "nothing", {"verdict": "opposite"}], "nothing", None,
+    [{"pair": 1, "verdict": "perhaps", "question": None}],
+])
+def test_a_reply_of_no_use_leaves_single_sources(claims, monkeypatch, said):
+    pages, made = three_voltages(claims)
+    monkeypatch.setattr(claims.model, "ask", lambda *_: {"pairs": said})
+    assert [each.state for each in claims.compare(made, pages, lambda texts: [[1.0, 0.0]] * len(texts), None)] == ["single source"] * 3
+
+
+def test_what_contradicts_a_claim_never_stands_beside_it(claims, monkeypatch):
+    """Even when the model says that each of them agrees with a third."""
+    pages = texts(claims, one_example_com="It hums.", two_example_net="Some noise is there.", three_example_org="It is silent.")
+    made = [claims.Claim(url, "amplifier", "", "noise", page.text, page.text) for url, page in pages.items()]
+    [found] = compare(claims, monkeypatch, made, pages, (0, 1, "same"), (1, 2, "same"), (0, 2, "opposite"))
+    assert found.state == "disputed" and [[claim.answer for claim in answer] for answer in found.answers] == [
+        ["It hums.", "Some noise is there."], ["It is silent."]]
 
 
 def test_two_numbers_that_the_model_puts_together_are_still_a_dispute(claims, monkeypatch):
     pages = texts(claims, one_example_com="Use 1.35 V.", two_example_net="I give it 1.45 V.")
     made = [claims.Claim(url, "memory", "", "safe voltage", page.text[-7:-1], page.text) for url, page in pages.items()]
-    assert compare(claims, monkeypatch, made, pages, [{"question": "voltage", "answers": [[1, 2]]}])[0].state == "disputed"
+    assert compare(claims, monkeypatch, made, pages, (0, 1, "same"))[0].state == "disputed"
+
+
+@pytest.mark.parametrize("one, other, differ", [
+    ("1.2 amps at 9 volts", "2.4 A at 9 V", True), ("1.2 amps at 9 volts", "1.2 A", False), ("18 steps", "24 steps", True),
+    ("10 to 12 minutes", "11 min", False), ("10-12 minutes", "15 min", True), ("min. 10 V", "12 V", False), ("at least 10 cm", "40 cm", False), ("about 85 km", "84 km", False),
+    ("1 hour", "60 minutes", False), ("-15 degrees", "-25 °C", True), ("2,000 m", "2000 metres", False), ("works", "fails", False),
+    ("18 steps, step 5 for plasterboard", "18 settings", False), ("15%", "15 percent", False), ("100 km/h", "60 km/h", True),
+])
+def test_numbers_of_one_unit_are_told_apart(claims, one, other, differ):
+    assert claims.numbers_differ(one, other) is differ and claims.numbers_differ(other, one) is differ
+
+
+def test_each_claim_meets_only_the_nearest_of_other_pages(claims):
+    made = [claims.Claim(f"https://s{n}.example.com/", "memory", "", f"q{n}", "x", f"w{n}") for n in range(12)]
+    pairs = claims._pairs(made, lambda texts: [[1.0, int(re.sub(r"\D", "", text)) / 100] for text in texts])
+    assert (0, 1) in pairs and (0, 11) not in pairs and len(pairs) < 12 * claims.NEAREST
 
 
 def test_other_versions_and_other_products_are_never_compared(claims):
     def alike(*pairs):
         made = [claims.Claim(f"https://s{n}.example.com/", about, version, "highest speed", "1", "x") for n, (about, version) in enumerate(pairs)]
-        return claims._alike(made, lambda texts: [[1.0, 0.0]] * len(texts))
+        return claims._pairs(made, lambda texts: [[1.0, 0.0]] * len(texts))
 
-    assert alike(("Tern 3", ""), ("the Tern 3", "")) == [[0, 1]]
+    assert alike(("Tern 3", ""), ("the Tern 3", "")) == [(0, 1)]
     assert alike(("Tern 3", ""), ("Tern 2", "")) == [] and alike(("Tern 3", "firmware 1"), ("Tern 3", "firmware 2")) == []
-    assert alike(("Tern 3", "firmware 1"), ("Tern 3", "")) == [[0, 1]]
+    assert alike(("Tern 3", "firmware 1"), ("Tern 3", "")) == [(0, 1)]
+    assert alike(("Tern 3", "below 5 degrees"), ("Tern 3", "at 10 °C")) == [(0, 1)], "a condition, which the model weighs"
+
+
+def test_a_number_that_the_page_writes_as_a_word_is_on_the_page(claims):
+    assert {"9", "2", "4", "85"} <= claims._numbers("It takes two people nine minutes, twice the four of others. 85 km.")
 
 
 def test_the_planted_copies_and_confirmations_are_told_apart(claims):

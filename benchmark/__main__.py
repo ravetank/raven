@@ -143,7 +143,7 @@ def understand(args) -> int:
         run.use_small_embedder()
     from benchmark import research
 
-    return 0 if getattr(research, f"try_{args.what}")(args.save) else 1
+    return 0 if getattr(research, f"try_{args.what}")(args.save, **({"part": args.part} if args.what == "claims" else {})) else 1
 
 
 def follow(args) -> int:
@@ -264,6 +264,8 @@ def main(arguments: list[str] | None = None) -> int:
         p.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="another setting, such as ANSWER_SERVER_URL")
         p.add_argument("--rehearse", action="store_true", help="use a small embedder, for a PC without Ollama")
         p.add_argument("--save", type=Path, metavar="FILE", help="where to put the results")
+        if name == "claims":
+            p.add_argument("--part", default="1/1", metavar="1/5", help="only the first of five parts, so that five computers can share the work")
     command("links", follow, "follow a citation for every answer and see whether it opens the right place")
     p = command("compare", compare, "two saved scores side by side")
     p.add_argument("before")

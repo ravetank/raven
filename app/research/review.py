@@ -149,7 +149,7 @@ def check_claims(run: Research, tell: Callable[[str], None] = lambda said: None)
                 tell(f"Read {number} of {len(pages)} pages for their claims")
         order = {url: number for number, url in enumerate(pages)}
         found.sort(key=lambda claim: order[claim.source])
-        run.findings = claims.compare(found, pages, get_embedder().passages, run.purse)
+        run.findings = claims.compare(found, pages, get_embedder().passages, run.purse, settings.RESEARCH_AT_ONCE)
     except LimitReached:
         run.note = f"Raven stopped at your limit of ${run.purse.limit:.2f}, so the claims aren't compared."
     run.save()

@@ -13,6 +13,7 @@ import re
 import tomllib
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -138,7 +139,7 @@ def _page(site: str, about: str, said: str, number: int) -> tuple[str, str, str]
     return f"https://{site}.example.{('com', 'org', 'net')[number]}/a", f"{about}: {title}", f"{about}. {before} {said} {after}"
 
 
-def try_claims(save: Path | None = None) -> bool:
+def try_claims(save: Path | None = None, part: str = "1/1") -> bool:
     from app.embedder import get_embedder
     from app.research import claims
     from app.research.request import Subject
@@ -158,10 +159,11 @@ def try_claims(save: Path | None = None) -> bool:
             found += known[page.text]
         findings = claims.compare(found, texts, embedder.passages, purse)
         return {"about": claim["about"], "kind": kind, "states": sorted({each.state for each in findings}),
-                "claims": [f"{each.about} | {each.version} | {each.question} | {each.answer}" for each in found]}
+                "found": [asdict(each) for each in found], "findings": [each.as_dict() for each in findings if each.state != claims.SINGLE]}
 
     with ThreadPoolExecutor(AT_ONCE) as pool:
-        results = list(pool.map(one, cases()))
+        first, parts = map(int, part.split("/"))
+        results = list(pool.map(one, [case for n, case in enumerate(cases()) if n // 3 % parts == first - 1]))
     count: Counter[tuple[str, str]] = Counter()
     for each in results:
         state = "disputed" if "disputed" in each["states"] else "agreed" if "agreed" in each["states"] else "single source"
