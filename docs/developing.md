@@ -43,6 +43,18 @@ uv run python -m benchmark compare A B     # two saved scores side by side
 
 [benchmark/README.md](../benchmark/README.md) explains it. A branch named `release/...` can't pass GitHub's checks when a score got worse by more than one point and no reason is written down.
 
+## What is known, and still open
+
+Faults that were found are fixed with a test that failed before. This is what is left:
+
+- **Real computers.** Everything was tried on GitHub's Linux and Windows Server computers, without a graphics card. Windows 10 and 11, and NVIDIA cards, still have to be.
+- **Model servers.** Ollama and llama.cpp were tried for real. TabbyAPI and the paid services were tried with stand-ins that speak as their documentation says.
+- **Open WebUI.** Raven sends the sources in the form that Open WebUI reads. Nobody has looked at how it shows them.
+- **The scores.** Nobody but a model has checked the benchmark's questions yet.
+- **Many files that say almost the same,** such as logs of tuning runs, are hard to tell apart when everything is searched at once. Asking inside their own collection helps.
+- **The Windows installer isn't signed,** so Windows warns about it.
+- **A licence for Raven itself** and a list of the notices of its parts are missing.
+
 ## The downloads
 
 ```bash
