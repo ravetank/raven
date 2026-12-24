@@ -90,3 +90,63 @@ def test_vectors_of_another_size_are_refused(raven):
     store.replace_folder("notes", raven.settings.EMBED_MODEL, [], iter([longer]))
     with pytest.raises(raven.ingest.RavenError, match="size of its vectors"):
         open_(raven, "notes")
+
+
+# ── removing a collection ──────────────────────────────────────────────────────
+
+@pytest.fixture
+def two(raven):
+    raven.add("gear", {"a.md": "# Mixer\n\nThe crossfader curve has three settings, and the sharpest is for scratching."})
+    raven.add("work", {"b.md": "# Boiler\n\nThe filter needs cleaning every year, before the heating season begins."})
+    raven.store.add_to_collection("everything_else", "work")
+    return raven
+
+
+def test_a_removed_collection_is_gone_with_its_documents(two):
+    fact = two.store.Fact("p1", "gear", "a.md", "mixer", "Mixer", "", "curve settings", "three", "", "three settings")
+    two.store.replace_facts("gear", two.settings.EMBED_MODEL, [], [(fact, np.float32(embed("mixer")).tobytes())])
+    two.store.keep_read("gear", "mark", [])
+    assert two.ingest.remove_collection("gear") == ["gear"]
+    assert set(two.store.sizes()) == {"work", "everything_else"} and not (two.raw / "gear").exists() and (two.raw / "work").exists()
+    assert {p.source for p in open_(two, "all").everything()} == {"work"}
+    assert not two.store.read_for_facts("gear")
+    assert two.client().delete("/v1/collections/gear").status_code == 404
+    assert two.client().delete("/v1/collections/work").json() == {"collection": "work", "removed": []}
+    with pytest.raises(Exception, match="no collection named 'gear'"):
+        two.ingest.remove_collection("gear")
+
+
+def test_a_folder_that_another_collection_has_too_stays(two):
+    assert two.ingest.remove_collection("work") == []
+    assert set(two.store.sizes()) == {"gear", "everything_else"} and (two.raw / "work" / "b.md").exists()
+    assert open_(two, "everything_else").by_words("filter", 3)
+
+
+def test_documents_can_be_kept_to_bring_a_collection_back(two):
+    two.ingest.remove_collection("gear", documents=False)
+    assert (two.raw / "gear" / "a.md").exists() and "gear" not in two.store.sizes()
+    assert two.ingest.ingest_corpus(two.raw / "gear", "gear") == 1 and "gear" in two.store.sizes()
+
+
+def test_removing_never_follows_a_link_out_of_ravens_folder(raven, tmp_path):
+    mine = tmp_path / "mine"
+    mine.mkdir()
+    (mine / "a.md").write_text("# Mine\n\nThese are my own notes about the crossfader, and nobody else's.")
+    try:
+        (raven.raw / "linked").symlink_to(mine, target_is_directory=True)
+    except OSError:
+        pytest.skip("this computer doesn't let a program make links")
+    raven.settings.ALLOWED_FOLDERS.append(str(mine))
+    raven.load()
+    raven.ingest.ingest_corpus(raven.raw / "linked", "linked")
+    raven.ingest.remove_collection("linked")
+    assert not (raven.raw / "linked").exists() and (mine / "a.md").exists()
+    raven.settings.ALLOWED_FOLDERS.clear()
+
+
+def test_a_folder_goes_back_to_the_collection_it_was_in(two):
+    two.store.add_to_collection("renamed", "gear")
+    assert two.ingest.collection_for("gear") == "gear", "in two, so its own name counts"
+    two.ingest.remove_collection("gear", documents=False)
+    two.ingest.ingest_corpus(two.raw / "gear", "renamed")
+    assert two.ingest.collection_for("gear") == "renamed" and two.ingest.collection_for("New-Folder") == "new_folder"

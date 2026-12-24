@@ -474,6 +474,14 @@ def open_document(folder: str, file: str):
     )
 
 
+@app.delete("/v1/collections/{name}")
+def remove_collection(name: str, documents: bool = True):
+    """Remove a collection, and with it Raven's own copy of its documents unless ?documents=false. Your own files stay."""
+    from app import ingest
+
+    return {"collection": name, "removed": ingest.remove_collection(name, documents)}
+
+
 @app.post("/v1/collections/{name}/gaps")
 def find_gaps(name: str):
     """What a collection speaks of and doesn't explain, and the questions it had no answer to. The model takes a while."""
@@ -499,7 +507,7 @@ def forget_unanswered(name: str, question: str = ""):
 def ingest_corpus(request: IngestRequest):
     """
     Trigger ingestion of a corpus directory.
-    Body: {"corpus": "kwaroran_RisuAI", "reset": false}
+    Body: {"corpus": "my_manuals", "reset": false}
     The reply comes when the ingest is done. Questions are answered meanwhile.
     """
     from app import ingest
