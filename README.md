@@ -754,8 +754,8 @@ RERANKER_MAX_LENGTH = 1024
 RERANKER_SERVER_URL = ""  # a server with a rerank address instead, such as "http://localhost:8080/v1"
 
 # Retrieval
-DENSE_TOP_K         = 20   # candidates found by meaning
-SPARSE_TOP_K        = 20   # candidates found by keyword
+DENSE_TOP_K         = 30   # candidates found by meaning
+SPARSE_TOP_K        = 30   # candidates found by keyword
 RERANK_TOP_N        = 10   # final chunks after reranking
 CHUNK_SIZE          = 400  # tokens in a passage
 CHUNK_OVERLAP       = 60   # tokens it has in common with the one before

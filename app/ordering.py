@@ -1,0 +1,96 @@
+"""
+app/ordering.py
+Puts what a search found in order. Three judges have a say: how close a passage
+is in meaning, how well its words match, and what the reranker makes of it. The
+reranker knows most, and the first two catch what it misjudges.
+"""
+
+import json
+import logging
+import math
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from config.settings import DATA_DIR, EMBED_MODEL, MEANING_WEIGHT, RERANKER_MODEL, WORDS_WEIGHT
+
+log = logging.getLogger("raven")
+TUNED = DATA_DIR / "tuned.json"  # what app/tuning.py found out for each collection
+
+Finds = Sequence[tuple[str, float]]  # passages with their scores, best first
+
+
+@dataclass(frozen=True)
+class Weights:
+    """How much the first two judges count beside the reranker's one."""
+    meaning: float
+    words: float
+
+
+USUAL = Weights(MEANING_WEIGHT, WORDS_WEIGHT)
+
+
+def tuned() -> dict[str, dict]:
+    """Every collection that was tuned, with what came out of it."""
+    try:
+        kept = json.loads(TUNED.read_text("utf-8"))
+        return kept if isinstance(kept, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as error:
+        log.warning("Raven can't read %s, so every collection gets the usual order: %s", TUNED, error)
+        return {}
+
+
+def weights_for(collection: str) -> Weights:
+    """The weights of a collection. Those from tuning hold for the models they were found with."""
+    kept = tuned().get(collection)
+    if not isinstance(kept, dict) or (kept.get("embedder"), kept.get("reranker")) != (EMBED_MODEL, RERANKER_MODEL):
+        return USUAL
+    try:
+        return Weights(float(kept["meaning"]), float(kept["words"]))
+    except (KeyError, TypeError, ValueError):
+        return USUAL
+
+
+def shortlist(searches: Iterable[Finds], room: int) -> list[str]:
+    """
+    The passages worth a closer look: those that stand high in any of the
+    searches, and higher still when several have them (reciprocal rank fusion).
+    """
+    score: dict[str, float] = {}
+    for finds in searches:
+        for rank, (key, _) in enumerate(finds):
+            score[key] = score.get(key, 0.0) + 1.0 / (61 + rank)
+    return sorted(score, key=score.__getitem__, reverse=True)[:room]
+
+
+def by_meaning(finds: Finds) -> dict[str, float]:
+    """1 for the closest and 0 for the farthest find, since every embedder has a range of its own."""
+    if not finds:
+        return {}
+    best, last = finds[0][1], finds[-1][1]
+    return {key: (score - last) / (best - last) if best > last else 1.0 for key, score in finds}
+
+
+def by_words(finds: Finds) -> dict[str, float]:
+    """Each score as a part of the best one."""
+    return {key: score / finds[0][1] if finds[0][1] > 0 else 0.0 for key, score in finds}
+
+
+def fits(keys: Iterable[str], searches: Sequence[tuple[Finds, Finds]], reranked: dict[str, float] | None, weights: Weights) -> dict[str, float]:
+    """
+    How well each passage fits, from 0 to 1. `searches` holds the finds by
+    meaning and by words for each form of the question, and the best form
+    counts. Without a reranker the first two judges decide alone.
+    """
+    meaning, words = ([judge(finds[which]) for finds in searches] for which, judge in enumerate((by_meaning, by_words)))
+    result = {}
+    for key in keys:
+        told = weights.meaning * (max(each.get(key, 0.0) for each in meaning) - 0.5) + weights.words * (max(each.get(key, 0.0) for each in words) - 0.5)
+        result[key] = 1 / (1 + math.exp(-told - (_log_odds(reranked[key]) if reranked is not None else 0.0)))
+    return result
+
+
+def _log_odds(chance: float) -> float:
+    chance = min(max(chance, 1e-6), 1 - 1e-6)
+    return math.log(chance / (1 - chance))
