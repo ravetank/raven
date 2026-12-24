@@ -50,6 +50,22 @@ With facts, a question first finds the facts that fit it, and then the facts abo
 
 By default the model that writes the answers does the reading. `FACTS_SERVER_URL`, `FACTS_MODEL` and `RAVEN_FACTS_KEY` choose another one, and `CONNECT_FACTS = false` leaves the facts out of the answers.
 
+## A search that suits your documents
+
+Service manuals, chat logs and recipes are looked for in different ways. Raven can find out what suits one of your collections:
+
+```
+raven tune synths
+raven tune --show              what was found for every collection
+raven tune synths --undo       back to the usual search
+```
+
+Your model writes 120 questions about passages picked at random, so it is known which passage answers each. Raven tries several rerankers and ways of putting finds in order on them, and leaves out rerankers that take more than two seconds on this computer. `--within 5` allows five.
+
+Among many ways, one always looks good by luck. So the best way is judged only on questions that it wasn't chosen with, and Raven takes it only when it is clearly better than the usual one. Often nothing is, and then nothing changes. The rerankers are downloads of about half a gigabyte to a bit over one, and Raven asks first. With a graphics card it takes minutes, and without one it can take a night. You can stop it at any time, and the questions so far are used again.
+
+What was found holds until you choose another embedder or reranker in the settings.
+
 ## How a question is answered
 
 1. Raven searches the collection by meaning and by words.

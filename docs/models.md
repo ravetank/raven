@@ -63,4 +63,4 @@ A reranker from [Hugging Face](https://huggingface.co/models?pipeline_tag=text-r
 raven set RERANKER_MODEL Horizon-Labs/multilingual-reranker-base
 ```
 
-That one put the right passage first more often in Raven's tests, and takes about eight times as long. [benchmark/README.md](../benchmark/README.md) compares the ones that were tried.
+That one put the right passage first more often in Raven's tests, and takes about eight times as long. [benchmark/README.md](../benchmark/README.md) compares the ones that were tried, and [`raven tune`](answers.md#a-search-that-suits-your-documents) finds out which one suits a collection of yours.
