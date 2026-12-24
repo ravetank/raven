@@ -90,6 +90,7 @@ def trial(part: str, count: int) -> list[dict]:
     names = sorted({q.collection for q in read_all()})[number - 1::parts]
     run.build(names)
     from app import ordering, tuning
+    from app.errors import RavenError
     from app.reranker import let_go
     from app.retriever import HybridRetriever
     from config import settings
@@ -98,8 +99,13 @@ def trial(part: str, count: int) -> list[dict]:
     for name in names:
         collection = f"benchmark_{name}"
         print(f"\n── {name}", flush=True)
-        verdict, found = tuning.tune(collection, count, [each for each in tuning.TRY if each != settings.RERANKER_MODEL], within=1e9,
-                                     say=lambda text: print(text, flush=True))
+        try:
+            verdict, found = tuning.tune(collection, count, [each for each in tuning.TRY if each != settings.RERANKER_MODEL], within=1e9,
+                                         say=lambda text: print(text, flush=True))
+        except RavenError as few:
+            print(f"Not tuned: {few}", flush=True)
+            continue
+        print((tuning.WRITTEN / f"{collection}.json").read_text("utf-8"), flush=True)
         print(f"{'Better' if verdict.is_better else 'Not clearly better'}, {verdict.sure:.0%} sure: {found}", flush=True)
         for q in read_all():
             if q.collection != name or not q.answerable:
