@@ -33,10 +33,10 @@ leaves the machine. No output truncation.
 
 You ask a question. The pipeline:
 
-1. Embeds your query with `qwen3-embedding:0.6b` via Ollama
+1. Embeds your query with `embeddinggemma-2:270m` via Ollama
 2. Searches the collection you picked, or `all` of them, by meaning (cosine similarity) and by keyword (BM25), both in LanceDB
 3. Fuses results via Reciprocal Rank Fusion
-4. Re-ranks top candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` on GPU
+4. Re-ranks top candidates with `hindsight-ai/hs-rerank-1` on GPU
 5. Sends the best passages with the text around them, up to `CONTEXT_MAX_TOKENS`, the conversation so far and your question to Mistral Small 24B via TabbyAPI
 6. Streams the answer back via OpenAI-compatible SSE
 
@@ -92,7 +92,7 @@ documentation from whatever corpus you're querying and cites it.
 │   (app/query.py)         │   │  SQLite in data/library.db     │
 │                          │   │                                │
 │ HybridRetriever          │   │   Collections:                 │
-│  - qwen3-embedding:0.6b  │   │   - risuai_docs (1050)         │
+│  - embeddinggemma-2:270m │   │   - risuai_docs (1050)         │
 │    via Ollama :11434      │   │   - risuai_github (TBD)        │
 │  - BM25 keyword search   │   │   - obs_studio (796)           │
 │  - RRF fusion            │   │   - obs_docs (677)             │
@@ -148,7 +148,7 @@ CUDA_VISIBLE_DEVICES=0        # locks Ollama to GTX 1070
 ```
 
 **Models in use:**
-- `qwen3-embedding:0.6b` — query and document embedding (1024 dims)
+- `embeddinggemma-2:270m` — query and document embedding (768 dims)
 
 ### `rag.service`
 The main RAG FastAPI service.
@@ -335,7 +335,7 @@ is needed.
 ---
 
 ### `app/ingest.py` — Corpus Ingestion
-Cuts text and Markdown files into passages, embeds them with qwen3-embedding:0.6b and stores them in LanceDB.
+Cuts text and Markdown files into passages, embeds them with embeddinggemma-2:270m and stores them in LanceDB.
 
 ```bash
 # ingest a specific corpus
@@ -627,16 +627,16 @@ leaves the facts out of the answers.
 
 ```python
 # Embedding
-EMBED_MODEL           = "qwen3-embedding:0.6b"
+EMBED_MODEL           = "embeddinggemma-2:270m"
 OLLAMA_BASE_URL       = "http://localhost:11434"
 EMBED_SERVER_URL      = ""  # another server than Ollama, such as "http://localhost:8080/v1"
 EMBED_QUESTION_FORMAT = ""  # known by the model's name when empty
 EMBED_TEXT_FORMAT     = ""
 
 # Reranker
-RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+RERANKER_MODEL      = "hindsight-ai/hs-rerank-1"
 RERANKER_DEVICE     = "cuda:1"
-RERANKER_MAX_LENGTH = 512
+RERANKER_MAX_LENGTH = 1024
 RERANKER_SERVER_URL = ""  # a server with a rerank address instead, such as "http://localhost:8080/v1"
 
 # Retrieval
@@ -874,7 +874,7 @@ And update `ANSWER_SERVER_URL` in `config/settings.py` if the Windows host IP al
 
 ### "These folders were read with the embedder ..."
 Vectors of two embedders can't be compared, so Raven doesn't search a mix. After
-changing `EMBED_MODEL`, ingest every folder again with `uv run python -m app.ingest`.
+changing `EMBED_MODEL`, run `ollama pull` for the new one and ingest every folder again with `uv run python -m app.ingest`.
 Any embedder works, in Ollama or on a server that speaks the OpenAI language
 (`EMBED_SERVER_URL`). Raven knows the words that the usual models want in front of a
 question or a passage. For a model it doesn't know, set `EMBED_QUESTION_FORMAT` and
