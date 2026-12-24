@@ -6,12 +6,15 @@ read for the question.
 
     uv run python -m benchmark prepare
     uv run python -m benchmark.checkers Horizon-Labs/hallucination-guard-base
+
+Without a name it is Raven's own checker, rules and all, with the settings as they are.
 """
 
 import argparse
 import json
 import time
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
 from benchmark.question_set import proves, read_all
@@ -26,8 +29,11 @@ def planted() -> list[tuple[str, str, str, str]]:
     return [tuple(each) for each in tomllib.loads((HERE / "planted.toml").read_text("utf-8"))["planted"]]
 
 
-def cases() -> list[dict]:
-    """Both sentences of every pair, with the passages that Raven reads for the question, those that fit it best first."""
+def cases(judged: Callable | None = None) -> list[dict]:
+    """
+    Both sentences of every pair, with the passages that Raven reads for the question, those that fit it best first.
+    `judged` gets a sentence, what was read and the question, and its answer is kept as "flagged".
+    """
     from benchmark import run
 
     known = {q.id: q for q in read_all()}
@@ -49,6 +55,7 @@ def cases() -> list[dict]:
             made.append({
                 "id": name, "kind": kind, "true": holds, "ask": q.ask, "sentence": sentence, "proof": len(there) == len(q.proof),
                 "texts": [p.about_and_text for p in ranked[:ALONE]], "all": [p.text for p in ranked],
+                **({"flagged": judged(sentence, excerpts, q.ask)} if judged else {}),
             })
     return made
 
@@ -135,12 +142,35 @@ def show(name: str, found: list[dict], scores: dict[int, list[float]]) -> None:
               f"below 0.5 it finds {half[0]} and wrongly flags {half[1]} of {len(true)}")
 
 
+def shipped() -> bool:
+    """Test 37: Raven's own checker finds at least half of the planted errors, with at most 5% false alarms."""
+
+    def judged(sentence: str, read: list, question: str) -> str:
+        from app.checker import check
+
+        done = check(sentence, read, question)
+        if done.problem or not done.checked:
+            raise SystemExit(done.problem or f"This wasn't read as a sentence: {sentence}")
+        return done.weak[0].why if done.weak else ""
+
+    found = cases(judged)
+    for case in found:
+        if case["true"] == bool(case["flagged"]):
+            print(f"{'wrongly doubted' if case['true'] else 'missed (' + case['kind'] + ')'}: {case['sentence']} {case['flagged']}")
+    errors, right = ([case for case in found if case["true"] is kind] for kind in (False, True))
+    caught, alarms = sum(bool(case["flagged"]) for case in errors), sum(bool(case["flagged"]) for case in right)
+    print(f"\nFound {caught} of {len(errors)} planted errors, and wrongly doubted {alarms} of {len(right)} true sentences")
+    return caught >= len(errors) / 2 and alarms <= 0.05 * len(right)
+
+
 def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Compare models that check whether a text supports a sentence")
-    parser.add_argument("name", help="a model from Hugging Face, or the address of a model server, ending in /v1")
+    parser.add_argument("name", nargs="?", help="a model from Hugging Face, or the address of a model server, ending in /v1")
     parser.add_argument("--part", default="1/1", help="such as 1/2 for the first half")
     parser.add_argument("--save", type=Path, help="keep every score, and what was read, in this file")
     args = parser.parse_args(arguments)
+    if not args.name:
+        raise SystemExit(0 if shipped() else 1)
 
     found = cases()
     number, parts = map(int, args.part.split("/"))

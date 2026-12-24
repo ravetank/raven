@@ -1,25 +1,43 @@
-name: Compare checkers
+name: Answer checker
 
-# Every model reads the same 246 sentences, half of them with a planted error,
-# beside what Raven had read for the question.
+# Raven's checker reads 246 sentences, half of them with a planted error, beside what
+# Raven had read for the question. Started by hand, other models read them too.
 on:
   workflow_dispatch:
   push:
-    branches: [feat/answer-checker]
-    paths: [benchmark/checkers.py, benchmark/planted.toml, .github/workflows/compare-checkers.yml]
+    paths: [app/checker.py, config/settings.py, benchmark/checkers.py, benchmark/planted.toml, .github/workflows/answer-checker.yml]
 
 permissions:
   contents: read
 
 concurrency:
-  group: compare-checkers-${{ github.ref }}
+  group: answer-checker-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   HF: https://huggingface.co
 
 jobs:
-  check:
+  shipped:
+    name: As shipped
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Prepare the documents
+        run: uv run --no-sync python -m benchmark prepare --without-models
+      - name: Check every sentence
+        run: uv run --no-sync python -m benchmark.checkers
+
+  compare:
+    if: github.event_name == 'workflow_dispatch'
     name: ${{ matrix.model }} ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 330
@@ -33,7 +51,6 @@ jobs:
           - Tamarillo/groundedness-guard-base
           - Tamarillo/groundedness-guard-small
           - KRLabsOrg/lettucedect-v2-mmbert-base
-          - KRLabsOrg/lettucedect-v2-mmbert-large
           - lytang/MiniCheck-RoBERTa-Large
           - cross-encoder/nli-deberta-v3-base
         include:
