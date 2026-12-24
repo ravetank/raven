@@ -5,22 +5,23 @@ on:
   workflow_dispatch:
   push:
     branches: [feat/self-tuning]
-    paths: [benchmark/tuning.py, .github/workflows/tuning.yml]
+    paths: [app/tuning.py, benchmark/tuning.py, .github/workflows/tuning.yml]
 
 permissions:
   contents: read
 
 concurrency:
-  group: tuning-${{ github.ref }}
+  group: rerankers-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   search:
-    name: Part ${{ matrix.part }}
+    name: ${{ matrix.model }} ${{ matrix.part }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
+        model: [hindsight-ai/hs-rerank-1, Horizon-Labs/multilingual-reranker-base, Horizon-Labs/multilingual-reranker-small, BAAI/bge-reranker-v2-m3]
         part: [1/2, 2/2]
     timeout-minutes: 180
     steps:
@@ -40,8 +41,8 @@ jobs:
           ollama pull "$(grep -oP '^EMBED_MODEL\s*=\s*"\K[^"]+' config/settings.py)" > /dev/null 2>&1
       - name: Prepare the documents
         run: uv run --no-sync python -m benchmark prepare
-      - name: Gather
-        run: uv run --no-sync python -m benchmark.tuning gather shipped.json --part ${{ matrix.part }}
+      - name: Rerank
+        run: uv run --no-sync python -m benchmark.tuning rerank shipped.json --part ${{ matrix.part }} --set RERANKER_MODEL=${{ matrix.model }}
       - name: Every result, to compare later
         if: always()
         run: |

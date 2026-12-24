@@ -79,9 +79,13 @@ READING_DEVICE      = os.environ.get("TORCH_DEVICE", "")
 DEFAULT_COLLECTION  = ""
 
 # ── Retrieval ──────────────────────────────────────────────────────────────────
-DENSE_TOP_K         = 20    # candidates from vector search
-SPARSE_TOP_K        = 20    # candidates from BM25
+DENSE_TOP_K         = 30    # candidates from vector search
+SPARSE_TOP_K        = 30    # candidates from BM25. The reranker reads as many as the larger of the two
 RERANK_TOP_N        = 10    # final chunks after cross-encoder rerank
+# How much closeness in meaning and matching words count beside the reranker. 0 leaves all to it.
+# "raven tune COLLECTION" finds out what suits a collection of yours.
+MEANING_WEIGHT      = 3.2
+WORDS_WEIGHT        = 1.6
 CHUNK_SIZE          = 400   # tokens in a passage. With its title and headings it has to fit RERANKER_MAX_LENGTH
 CHUNK_OVERLAP       = 60    # tokens a passage has in common with the one before
 # Lets the answering model describe every passage, so that it is found by what it is about.

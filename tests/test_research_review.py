@@ -190,6 +190,23 @@ def test_a_page_beside_the_thing_gets_a_second_look(sorting, monkeypatch, fits, 
     assert labels.fits == becomes and bool(asked) == (named is not None)
 
 
+@pytest.mark.parametrize("wanted, text, words, answer, becomes", [
+    ("3.0 or newer", "In version 3.10 it also works.", "version 3.10", "yes", "yes"),
+    ("3.0 or newer", "In version 2.5 it doesn't.", "version 2.5", "yes", "no"),          # Raven compares by itself
+    ("3.0 or newer", "In version 3.10 it also works.", "version 4.0", "yes", "unsaid"),  # which isn't on the page
+    ("3.0 or newer", "It also works between 2 scenes.", None, "", "unsaid"),             # nothing that could tell it
+    ("Broadwell-E", "It holds 4.4 GHz.", None, "", "unsaid"),
+])
+def test_a_limit_the_model_passed_over_is_asked_about_again(sorting, monkeypatch, wanted, text, words, answer, becomes):
+    asked = []
+    monkeypatch.setattr(sorting.model, "planner", lambda: None)
+    monkeypatch.setattr(sorting.model, "ask", lambda *_: asked.append(1) or {"checks": [{"number": 1, "words": words, "says": words, "answer": answer}]})
+    rule, never = sorting.Rule("firmware", wanted), sorting.Rule("", "the 8 EX", never=True)
+    labels = sorting.Labels("Fantom 8", "this", "Fantom 8", rules={rule.key: sorting.Label(), never.key: sorting.Label()})
+    sorting._look_for_missed(labels, "Fantom 8", text, sorting.Subject("x", "Roland Fantom 8"), [never, rule], None)
+    assert labels.rules[rule.key].answer == becomes and bool(asked) == (words is not None)
+
+
 @pytest.mark.parametrize("wanted, says, answer", [
     ("1903 or newer", "BIOS 1801", "no"), ("1903 or newer", "2001", "yes"), ("1903 or newer", "1903", "yes"),
     ("3.0 or later", "firmware 3", "yes"), ("from 2025 on", "2024", "no"), ("up to 2000 m", "1500 m", "yes"),
