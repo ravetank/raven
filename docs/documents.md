@@ -89,9 +89,12 @@ Raven can collect the facts in your documents beforehand, for questions that no 
 ```
 raven collections
 raven remove some_channel
+raven remove manuals --missing
 ```
 
 `raven remove` says what will go, and asks first: the collection, and Raven's own copy of its documents. Your own files stay as they are. What Raven collected from the web would have to be collected again, so `--keep-documents` leaves the copy there, and `raven ingest` brings the collection back.
+
+When you delete a file from a folder and add the folder again, it goes from the collection too. A folder that you moved or renamed is recognised, as long as its files are the same. Documents from a drive that isn't connected stay, and `--missing` takes out every document whose file isn't there any more.
 
 ## How a document is taken in
 

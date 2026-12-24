@@ -141,6 +141,20 @@ def remove(given: argparse.Namespace) -> int:
     if given.name not in (sizes := store.sizes()):
         print(f"There is no collection '{given.name}'. There are: {', '.join(sizes) or 'none'}")
         return 1
+    if given.missing:
+        from app import adding
+
+        lost = adding.missing(given.name)
+        if not lost:
+            print(f"Every file of '{given.name}' is where it was.")
+            return 0
+        print(f"This takes {len(lost)} documents out of '{given.name}', because their files aren't there any more:")
+        print("\n".join(f"  {place}" for place in list(lost.values())[:20]) + (f"\n  and {len(lost) - 20} more" if len(lost) > 20 else ""))
+        if not given.yes and not setting_up.ask("Take them out?", usual=False):
+            print("Nothing was removed.")
+            return 1
+        print(f"{adding.drop_missing(given.name)} documents are gone.")
+        return 0
     copies = [] if given.keep_documents else [settings.RAW_DIR / folder for folder in ingest.only_in(given.name)]
     print(f"This takes '{given.name}' with its {sizes[given.name]} passages out of Raven." + (
         "\nRaven's own copy of the documents goes too:\n" + "\n".join(f"  {place}" for place in copies)
@@ -243,6 +257,7 @@ def main(arguments: list[str] | None = None) -> int:
     one = command("remove", remove, "remove a collection")
     one.add_argument("name", metavar="COLLECTION")
     one.add_argument("--keep-documents", action="store_true", help="keep Raven's copy of the documents, so that 'raven ingest' can bring it back")
+    one.add_argument("--missing", action="store_true", help="remove only the documents whose files you deleted or moved")
     one.add_argument("--yes", action="store_true", help="don't ask")
     one = command("set", change, "show your settings, or change one")
     one.add_argument("name", nargs="?", help="such as ANSWER_MODEL")

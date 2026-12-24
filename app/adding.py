@@ -34,6 +34,7 @@ class Added:
     gone: int = 0
     unread: list[str] = field(default_factory=list)  # files of a kind that Raven can't read
     failed: list[str] = field(default_factory=list)  # files that it should have been able to read
+    lost: list[str] = field(default_factory=list)    # added earlier from places that aren't there now
     passages: int = 0
 
 
@@ -64,7 +65,7 @@ def add(path: Path, name: str = "", say: Callable[[str], None] = print) -> Added
     there.mkdir(parents=True, exist_ok=True)
     marks = {file: mark for file in files if (mark := _mark(file, done, root))}
     files = list(marks)
-    names = _names(files, root, before)
+    names = _names(marks, root, before)
     now = {place: each for place, each in before.items() if not _within(Path(each["from"]), path)}
     if any(file.suffix.lower() in reading.READABLE and before.get(names[file], {}).get("mark") != marks[file] for file in files):
         say("Getting the page readers ready. The first time, they are downloaded ...")
@@ -96,6 +97,7 @@ def add(path: Path, name: str = "", say: Callable[[str], None] = print) -> Added
             now[place] = before[place]  # it is there, but couldn't be read this time
     write_whole(there / LIST, json.dumps(now, ensure_ascii=False, indent=1))
     done.passages = ingest.ingest_corpus(there, name)
+    done.lost = list(missing(name).values())
     return done
 
 
@@ -113,7 +115,7 @@ def _files(path: Path, root: Path, done: Added) -> list[Path]:
     return found
 
 
-def _names(files: list[Path], root: Path, before: dict) -> dict[Path, str]:
+def _names(marks: dict[Path, str], root: Path, before: dict) -> dict[Path, str]:
     """
     Where each file's text goes. A file keeps the place it has. A new text file
     is kept under its own name, and a PDF or picture gets its text there. New
@@ -127,13 +129,13 @@ def _names(files: list[Path], root: Path, before: dict) -> dict[Path, str]:
         return inside.with_name(f"{name}.txt").as_posix()
 
     has = {each["from"]: place for place, each in before.items()}
-    names = {file: has[str(file)] for file in files if str(file) in has}
+    names = {file: has[str(file)] for file in marks if str(file) in has}
     taken = {place.casefold() for place in before}
-    new = [file for file in files if file not in names]
+    new = [file for file in marks if file not in names]
     often = Counter(wanted(file).casefold() for file in new)
     for file in new:
         place = wanted(file)
-        if _has_moved(before.get(place), file):
+        if _has_moved(before.get(place), marks[file]):
             names[file] = place
             continue
         if place.casefold() in taken or often[place.casefold()] > 1:
@@ -147,9 +149,24 @@ def _names(files: list[Path], root: Path, before: dict) -> dict[Path, str]:
     return names
 
 
-def _has_moved(known: dict | None, file: Path) -> bool:
+def _has_moved(known: dict | None, mark: str) -> bool:
     """Whether a document that was added from elsewhere is this file now, because the folder was moved or renamed."""
-    return bool(known) and not Path(known["from"]).exists() and known["mark"].partition("-")[0] == str(file.stat().st_size)
+    return bool(known) and known["mark"] == mark and not Path(known["from"]).exists()
+
+
+def missing(name: str) -> dict[str, str]:
+    """The documents of a collection whose file isn't there any more, with where it was."""
+    return {place: each["from"] for place, each in _list_of(settings.RAW_DIR / name).items() if not Path(each["from"]).exists()}
+
+
+def drop_missing(name: str) -> int:
+    """Take those out of the collection. Returns how many there were."""
+    there, lost = settings.RAW_DIR / name, missing(name)
+    for place in lost:
+        _forget(there / place)
+    write_whole(there / LIST, json.dumps({place: each for place, each in _list_of(there).items() if place not in lost}, ensure_ascii=False, indent=1))
+    ingest.ingest_corpus(there, name)
+    return len(lost)
 
 
 def _take(file: Path, place: Path) -> bool:
@@ -201,4 +218,7 @@ def say_it(done: Added) -> str:
     if done.unread:
         lines.append(f"Raven can't read {len(done.unread)} other files, such as {', '.join(done.unread[:3])}. "
                      "It reads PDFs, pictures of pages, .md and .txt.")
+    if done.lost:
+        lines.append(f"{len(done.lost)} documents from earlier aren't where they were, such as {done.lost[0]}. They stay in the collection, "
+                     f"in case that drive isn't connected. To take them out: raven remove {done.collection} --missing")
     return "\n".join(lines)

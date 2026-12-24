@@ -2,6 +2,9 @@
 
 import importlib
 import json
+import random
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -112,6 +115,17 @@ def test_a_folder_that_moves_house_is_still_the_same(mine, tmp_path):
     assert mine.adding.add(moved, "gear").passages == 1, "and it is known where it came from"
 
 
+def test_documents_whose_files_are_gone_can_be_taken_out(mine, tmp_path):
+    mine.adding.add(mine.folder, "gear")
+    mine.folder.rename(tmp_path / "elsewhere")
+    other = tmp_path / "Other"
+    other.mkdir()
+    (other / "belt.md").write_text("# Belt\n\nThe belt needs oil.", "utf-8")
+    done = mine.adding.add(other, "gear")
+    assert done.passages == 3 and len(done.lost) == 2 and "raven remove gear --missing" in mine.adding.say_it(done)
+    assert mine.adding.drop_missing("gear") == 2 and len(texts(mine, "gear")) == 1 and mine.adding.missing("gear") == {}
+
+
 def test_three_of_a_name_from_three_folders_are_three(mine, tmp_path):
     for n in range(3):
         folder = tmp_path / str(n) / "Shared"
@@ -177,6 +191,46 @@ def test_one_file_can_be_added_too(mine):
     assert done.passages == 1 and json.loads((mine.raw / "bits/.added.json").read_text()).keys() == {"notes.md"}
 
 
+@pytest.mark.parametrize("seed", range(3))
+def test_after_anything_you_do_the_collection_holds_what_your_folders_hold(mine, tmp_path, seed):
+    """Files are written, changed, renamed, moved and deleted at random, and added as folders or one by one."""
+    chance, count = random.Random(seed), 0
+    folders = [tmp_path / "A", tmp_path / "B" / "A"]
+    for folder in folders:
+        folder.mkdir(parents=True)
+    names = [f"{part}{stem}.{kind}" for part in ("", "deep/") for stem in ("one", "Two") for kind in ("md", "txt", "pdf", "png")]
+    known: dict[Path, str] = {}  # what was in each file when it was last added
+    moved: set[str | None] = set()
+    for _ in range(14):
+        for _ in range(chance.randint(1, 4)):
+            there = [file for folder in folders for file in folder.rglob("*") if file.is_file()]
+            what, file = chance.choice(["write", "write", "write", "rename", "delete"]), chance.choice(folders) / chance.choice(names)
+            file.parent.mkdir(exist_ok=True)
+            if what == "write" or not there:
+                count += 1
+                file.write_text(f"This is text number {count} of many. {'x' * count}", "utf-8")
+            elif what == "rename":
+                old = chance.choice(there)
+                moved.add(known.get(old))  # it is one document from now on, wherever it is added
+                old.replace(file)
+            else:
+                chance.choice(there).unlink()
+        folder = chance.choice(folders)
+        there = [file for file in folder.rglob("*") if file.is_file()]
+        given = chance.choice(there) if there and chance.random() < 0.3 else folder
+        if given == folder and not there and not any(folder in file.parents for file in known):
+            continue
+        mine.adding.add(given, "gear")
+        known = {file: text for file, text in known.items() if not (file == given or given in file.parents)}
+        known |= {file: file.read_text("utf-8") for file in ([given] if given != folder else there)}
+        held = sorted(re.search(r"number (\d+) of", text)[1] for text in texts(mine, "gear"))
+        wished = sorted(re.search(r"number (\d+) of", text)[1] for file, text in known.items() if file.exists() or folder not in file.parents)
+        may_go = {re.search(r"number (\d+) of", text)[1] for text in moved if text}
+        assert set(wished) <= set(held) | may_go, "nothing is lost"
+        inside = [re.search(r"number (\d+) of", file.read_text("utf-8"))[1] for file in there] if given == folder else []
+        assert all(0 < held.count(number) <= wished.count(number) for number in inside), "and nothing is there more often than it should be"
+
+
 # ── the command ────────────────────────────────────────────────────────────────
 
 @pytest.fixture
@@ -226,6 +280,14 @@ def test_removing_a_collection_asks_first(cli, mine, monkeypatch, capsys):
     said = capsys.readouterr().out
     assert "Raven's own copy" in said and "'manuals' is gone" in said and sorted(path.name for path in mine.folder.rglob("*")) == before
     assert cli.main(["remove", "manuals"]) == 1 and "There is no collection" in capsys.readouterr().out
+
+
+def test_removing_only_what_is_missing(cli, mine, capsys):
+    cli.main(["add", str(mine.folder), "--to", "manuals"])
+    assert cli.main(["remove", "manuals", "--missing"]) == 0 and "is where it was" in capsys.readouterr().out
+    (mine.folder / "notes.md").unlink()
+    assert cli.main(["remove", "manuals", "--missing"]) == 1 and "notes.md" in capsys.readouterr().out
+    assert cli.main(["remove", "manuals", "--missing", "--yes"]) == 0 and "1 documents are gone" in capsys.readouterr().out
 
 
 def test_the_collectors_run_in_your_own_folder(cli, monkeypatch, tmp_path):
