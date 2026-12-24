@@ -39,7 +39,8 @@ GENERATION_MODEL    = "mistral-small"           # display name only, TabbyAPI se
 # and "built-in" choose one.
 SCAN_READER         = "auto"
 SCAN_MODEL          = "PaddlePaddle/PaddleOCR-VL-1.8"
-SCAN_MODEL_REVISION = "main"
+# The exact version that was tested. For another model, name its version here or "main".
+SCAN_MODEL_REVISION = "7ce6ff8e4aac449e61f6086641912161b09216ae"
 SCAN_DPI            = 200           # how sharp pages are drawn before reading. Small print may need 300
 SCAN_SERVER_URL     = ""            # such as "http://localhost:8080/v1", to run it on llama.cpp or vLLM
 SCAN_API_KEY        = os.environ.get("RAVEN_SCAN_KEY", "")

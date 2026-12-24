@@ -404,7 +404,6 @@ class PaddleHere:
             kind = torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
         source = {"revision": settings.SCAN_MODEL_REVISION}
         self.model = AutoModelForImageTextToText.from_pretrained(self.name, dtype=kind, **source).to(self.device).eval()
-        self.version = getattr(self.model.config, "_commit_hash", None) or settings.SCAN_MODEL_REVISION
         self.processor = AutoProcessor.from_pretrained(self.name, padding_side="left", **source)
 
     def read(self, parts: list[tuple["Image", str, int]]) -> list[str]:
