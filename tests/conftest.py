@@ -42,6 +42,7 @@ class Raven:
         self.store = importlib.import_module("app.store")
         self.query = importlib.import_module("app.query")
         self.api = importlib.import_module("app.api")
+        self.load_reranker = sys.modules["app.reranker"].load
         self._monkeypatch.setattr(sys.modules["app.reranker"], "load", lambda name: self.reranker)
 
     # ── building collections ──────────────────────────────────────────────

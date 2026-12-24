@@ -36,7 +36,7 @@ You ask a question. The pipeline:
 1. Embeds your query with `qwen3-embedding:0.6b` via Ollama
 2. Searches the collection you picked, or `all` of them, by meaning (cosine similarity) and by keyword (BM25), both in LanceDB
 3. Fuses results via Reciprocal Rank Fusion
-4. Re-ranks top candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` on GPU
+4. Re-ranks top candidates with `hindsight-ai/hs-rerank-1` on GPU
 5. Sends the best passages with the text around them, up to `CONTEXT_MAX_TOKENS`, the conversation so far and your question to Mistral Small 24B via TabbyAPI
 6. Streams the answer back via OpenAI-compatible SSE
 
@@ -593,9 +593,9 @@ EMBED_QUESTION_FORMAT = ""  # known by the model's name when empty
 EMBED_TEXT_FORMAT     = ""
 
 # Reranker
-RERANKER_MODEL      = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+RERANKER_MODEL      = "hindsight-ai/hs-rerank-1"
 RERANKER_DEVICE     = "cuda:1"
-RERANKER_MAX_LENGTH = 512
+RERANKER_MAX_LENGTH = 1024
 RERANKER_SERVER_URL = ""  # a server with a rerank address instead, such as "http://localhost:8080/v1"
 
 # Retrieval
