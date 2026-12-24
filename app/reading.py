@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from docling.datamodel.document import ConversionResult
     from docling_core.types.doc import DoclingDocument
     from PIL.Image import Image
+    from pypdfium2 import PdfDocument
 
 PICTURES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 READABLE = {".pdf", *PICTURES}
@@ -76,6 +77,8 @@ def read_file(path: Path) -> Reading:
     from docling.datamodel.base_models import ConversionStatus
     from docling.exceptions import ConversionError
 
+    if path.suffix.lower() == ".pdf":
+        _open_pdf(path).close()  # says what is wrong in plainer words than Docling
     try:
         result = _converter().convert(path)
     except ConversionError as error:
@@ -97,11 +100,23 @@ def read_file(path: Path) -> Reading:
 
 def text_in(path: Path) -> str:
     """Only the text that is in a PDF, without its headings and tables. For where the models can't run."""
-    import pypdfium2
-
-    with contextlib.closing(pypdfium2.PdfDocument(path)) as pdf:
+    with contextlib.closing(_open_pdf(path)) as pdf:
         texts = [page.get_textpage().get_text_bounded().replace("\r\n", "\n").strip() for page in pdf]
     return "\n\n".join(f"--- Page {number} ---\n\n{text}" for number, text in enumerate(texts, 1) if text)
+
+
+def _open_pdf(path: Path) -> "PdfDocument":
+    import pypdfium2
+
+    try:
+        return pypdfium2.PdfDocument(path)
+    except pypdfium2.PdfiumError as error:
+        if "password" in str(error):
+            raise RavenError(
+                f"{path.name} needs a password to open. Save a copy without the password, and read that", 422,
+                "locked_file",
+            ) from error
+        raise RavenError(f"{path.name} is damaged, or isn't a PDF ({error})", 422, "unreadable_file") from error
 
 
 def get_ready() -> None:
@@ -316,9 +331,7 @@ class _PagePictures:
 
     def __enter__(self) -> "_PagePictures":
         if self.path.suffix.lower() == ".pdf":
-            import pypdfium2
-
-            self.pdf = pypdfium2.PdfDocument(self.path)
+            self.pdf = _open_pdf(self.path)
         return self
 
     def __exit__(self, *_) -> None:

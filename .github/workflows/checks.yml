@@ -59,6 +59,8 @@ jobs:
         run: uv run --no-sync ruff check .
       - name: Test
         run: uv run --no-sync pytest --cov --cov-report=term
+      - name: Check the licences
+        run: uv run --no-sync python tools/check_licences.py
 
   packages:
     name: Known vulnerabilities

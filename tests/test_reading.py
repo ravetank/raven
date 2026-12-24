@@ -105,6 +105,28 @@ def test_the_notes_can_rebuild_the_document(document):
     assert reading.as_markdown(reading.Reading(again, 2)) == reading.as_markdown(found)
 
 
+# ── files that can't be opened ──────────────────────────────────────────────────
+
+def test_a_locked_pdf_is_named_as_such(tmp_path):
+    from reportlab.lib.pdfencrypt import StandardEncryption
+    from reportlab.pdfgen.canvas import Canvas
+
+    page = Canvas(str(tmp_path / "bios.pdf"), encrypt=StandardEncryption("secret", ownerPassword="other"))
+    page.drawString(72, 700, "Fuse 6.3 A")
+    page.save()
+    for read in (reading.read_file, reading.text_in):
+        with pytest.raises(RavenError, match="bios.pdf needs a password") as caught:
+            read(tmp_path / "bios.pdf")
+        assert caught.value.code == "locked_file"
+
+
+@pytest.mark.parametrize("content", [b"", b"%PDF-1.4 cut off", b"<html>Not found</html>"])
+def test_a_damaged_pdf_is_named_as_such(tmp_path, content):
+    (tmp_path / "bios.pdf").write_bytes(content)
+    with pytest.raises(RavenError, match="bios.pdf is damaged, or isn't a PDF"):
+        reading.read_file(tmp_path / "bios.pdf")
+
+
 # ── completeness ───────────────────────────────────────────────────────────────
 
 def test_a_line_that_got_lost_is_added_to_its_page(document):
@@ -275,10 +297,10 @@ def test_a_pdf_comes_out_with_its_text_and_pages(plain_docling, tmp_path):
     assert "Page 2" not in text
 
 
-def test_a_damaged_pdf_is_named(plain_docling, tmp_path):
-    (tmp_path / "broken.pdf").write_bytes(b"not a pdf")
-    with pytest.raises(RavenError, match="broken.pdf can't be opened"):
-        reading.read_file(tmp_path / "broken.pdf")
+def test_a_damaged_picture_is_named(plain_docling, tmp_path):
+    (tmp_path / "broken.png").write_bytes(b"not a picture")
+    with pytest.raises(RavenError, match="broken.png can't be opened"):
+        reading.read_file(tmp_path / "broken.png")
 
 
 def test_plain_text_of_a_pdf_needs_no_models(tmp_path):

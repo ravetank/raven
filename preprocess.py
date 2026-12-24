@@ -129,7 +129,7 @@ def main():
         try:
             result = process_file(file, out_dir / f"{name}.txt")
         except Exception as error:  # one damaged file must not stop the rest
-            print(f"    ✗ {file.name} can't be read: {error}")
+            print(f"    ✗ {file.name} can't be read. {error}")
             failed.append(file)
             continue
         if result:
