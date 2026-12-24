@@ -196,6 +196,8 @@ def new_pc(raven, monkeypatch):
     monkeypatch.setattr(module, "look_around", lambda: raven.running)
     monkeypatch.setattr(module, "pull", lambda name, say: raven.pulled.append(name) or True)
     monkeypatch.setattr(module, "memory_of_card", lambda: 24)
+    raven.with_room = module.with_room
+    monkeypatch.setattr(module, "with_room", lambda name, say: name)
     raven.go = lambda **k: module.set_up(say=raven.said.append, **k)
     return raven
 
@@ -225,6 +227,28 @@ def test_without_a_card_the_model_answers_without_thinking_first(new_pc, monkeyp
     assert new_pc.go() and own(new_pc)["ANSWER_OPTIONS"] == {"reasoning_effort": "none"} and "thinking is off" in "".join(new_pc.said)
     new_pc.settings.OWN_FILE.write_text("ANSWER_OPTIONS = {}\n")
     assert new_pc.go() and own(new_pc)["ANSWER_OPTIONS"] == {}, "your own choice stays"
+
+
+@pytest.mark.parametrize("name, parameters, status, becomes", [
+    ("qwen3.5:4b", "", 200, "raven-qwen3.5:4b"),
+    ("hf.co/someone/model:Q4", "stop  <end>\nnum_ctx     4096", 200, "raven-model:Q4"),
+    ("raven-qwen3.5:4b", "num_ctx     16384", 200, "raven-qwen3.5:4b"),
+    ("mine", "num_ctx     32768", 200, "mine"),     # your own choice of more stays
+    ("qwen3.5:4b", "", 500, "qwen3.5:4b"),
+])
+def test_a_model_in_ollama_gets_room_to_read(new_pc, monkeypatch, name, parameters, status, becomes):
+    sent = []
+
+    def post(url, json, **_):
+        sent.append((url.rpartition("/")[2], json))
+        made = status if url.endswith("create") else 200
+        return SimpleNamespace(is_success=made == 200, text="no room on the disk", json=lambda: {"parameters": parameters})
+
+    monkeypatch.setattr(new_pc.setup.httpx, "post", post)
+    assert new_pc.with_room(name, new_pc.said.append) == becomes
+    if becomes != name:
+        assert sent[-1] == ("create", {"model": becomes, "from": name, "parameters": {"num_ctx": 16384}, "stream": False})
+    assert bool(new_pc.said) == (status == 500)
 
 
 def test_setup_without_ollama_says_where_to_get_it(new_pc):

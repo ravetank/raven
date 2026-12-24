@@ -156,6 +156,7 @@ class FakeModelServer(_Server):
         self.finish_reason = "stop"
         self.turns_down: dict[str, str] = {}  # options it answers with an error, and what it says
         self.status = 500  # of its errors
+        self.reads: int | None = None  # characters it can read at once
         self.abandoned = threading.Event()  # set when the reader hangs up early
 
     @property
@@ -175,6 +176,9 @@ class FakeModelServer(_Server):
             return
         if refused := next((name for name in self.turns_down if name in body), None):
             self.send_json(request, {"error": {"message": self.turns_down[refused]}}, status=400)
+            return
+        if self.reads and len(json.dumps(body["messages"])) > self.reads:
+            self.send_json(request, {"error": {"message": "the request exceeds the available context size (4096 tokens), try increasing it"}}, 400)
             return
         if self.mode == "key":
             self.send_json(request, {"detail": "Invalid API key"}, status=401)

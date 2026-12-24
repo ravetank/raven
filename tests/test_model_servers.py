@@ -48,6 +48,25 @@ def test_what_a_service_refuses_is_explained(filled, status, code, words):
     assert error["code"] == code and words in error["message"]
 
 
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("guided", [False, True])
+def test_a_model_that_reads_little_gets_less(raven, stream, guided, caplog):
+    raven.add("long", {f"{n}.md": f"# Lorebook {n}\n\n" + f"The lorebook entry number {n} opens a door. " * 60 for n in range(12)})
+    raven.model.reads = 12000
+    reply = raven.ask("lorebook entry number 3", model="long", stream=stream, guided=guided)
+    assert reply.status_code == 200 and "The answer from the model" in (stream_text(reply) if stream else reply.text)
+    assert "can't read that much at once" in caplog.text
+    asked = len(raven.model.requests)
+    raven.ask("lorebook entry number 4", model="long", stream=stream, guided=False)
+    assert len(raven.model.requests) == asked + 1, "Raven remembers how much it can read"
+
+
+def test_a_model_that_reads_too_little_is_an_error_that_says_what_to_do(filled):
+    filled.model.reads = 100
+    error = filled.ask("lorebook").json()["error"]
+    assert error["code"] == "context_too_small" and "raven setup" in error["message"]
+
+
 def test_options_from_the_settings_are_sent_and_the_chat_app_wins(filled, monkeypatch):
     monkeypatch.setattr(filled.settings, "ANSWER_OPTIONS", {"reasoning_effort": "low", "temperature": 0.7})
     filled.load()

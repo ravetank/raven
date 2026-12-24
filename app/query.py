@@ -4,6 +4,7 @@ Query engine: takes a user question, retrieves relevant chunks, and generates
 a complete answer through the model server.
 """
 
+import logging
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, field
@@ -27,12 +28,16 @@ from app.citations import Citation, Citer
 from app.context import REACH, Excerpt, excerpts
 from app.errors import RavenError
 from app.guard import Guard, addresses, mark_for, one_line, quoted
-from app.model_server import AnswerStream, complete
+from app.model_server import ANSWERS, Answer, AnswerStream, complete
 from app.retriever import HybridRetriever
 from app.splitting import count_tokens
 from app.sources import as_data, as_text, with_citations
 from app.store import EVERYTHING, Passage
 
+
+log = logging.getLogger("raven")
+MOST_HALVED = 3
+_halved: dict[str, int] = {}  # how often the documents were cut to half for a model, because it can't read more
 
 NOTHING_FOUND = "No relevant documentation found for that query."
 DATED = (("Product", "product"), ("Version", "version"), ("Date", "date"))  # what a collector or a person noted
@@ -81,6 +86,25 @@ def _build_user_message(question: str, context: str, mark: str, then: str = f"{K
     )
 
 
+# ── How much a model can read ──────────────────────────────────────────────────
+
+def _room(tokens: int) -> int:
+    """What is left of a limit in the settings, for a model that turned out to read less."""
+    return tokens >> _halved.get(ANSWERS.model, 0)
+
+
+def _fitting(work: Callable[[], tuple]) -> tuple:
+    """Do something with the model, and again with less to read when it was too much. Raven remembers that until it stops."""
+    while True:
+        try:
+            return work()
+        except RavenError as error:
+            if error.code != "context_too_small" or _halved.get(ANSWERS.model, 0) >= MOST_HALVED:
+                raise
+            _halved[ANSWERS.model] = _halved.get(ANSWERS.model, 0) + 1
+            log.warning("The model can't read that much at once, so Raven now gives it %d tokens of documents. %s", _room(CONTEXT_MAX_TOKENS), error.message)
+
+
 # ── Conversation ───────────────────────────────────────────────────────────────
 
 def _estimate_tokens(text: str) -> int:
@@ -88,7 +112,7 @@ def _estimate_tokens(text: str) -> int:
     return len(text) // 3 + 4
 
 
-def _fit_history(history: list[dict], budget: int = HISTORY_MAX_TOKENS) -> list[dict]:
+def _fit_history(history: list[dict], budget: int) -> list[dict]:
     """Keep the newest turns that fit the budget, oldest first."""
     kept: list[dict] = []
     for turn in reversed(history):
@@ -109,7 +133,7 @@ def _build_messages(system: str, history: list[dict], user: str) -> list[dict]:
     into the system prompt.
     """
     turns: list[dict] = []
-    for turn in [*_fit_history(history), {"role": "user", "content": user}]:
+    for turn in [*_fit_history(history, _room(HISTORY_MAX_TOKENS)), {"role": "user", "content": user}]:
         if not turns and turn["role"] == "assistant":
             system += f"\n\nYou opened the conversation with:\n{turn['content']}"
         elif turns and turns[-1]["role"] == turn["role"]:
@@ -229,14 +253,14 @@ class QueryEngine:
         around them, and facts from other documents that help with the question.
         """
         around = self.retriever.around(passages, REACH)
-        read = excerpts(passages, around, CONTEXT_MAX_TOKENS)
+        read = excerpts(passages, around, _room(CONTEXT_MAX_TOKENS))
         if not CONNECT_FACTS or not question:
             return read
         known = {passage.id for excerpt in read for passage in excerpt.passages}
-        sheets = self.retriever.connect(question, earlier, known, FACTS_MAX_TOKENS)
+        sheets = self.retriever.connect(question, earlier, known, _room(FACTS_MAX_TOKENS))
         if not sheets:
             return read
-        room = CONTEXT_MAX_TOKENS - sum(count_tokens(sheet.as_text) for sheet in sheets)
+        room = _room(CONTEXT_MAX_TOKENS) - sum(count_tokens(sheet.as_text) for sheet in sheets)
         return [*excerpts(passages, around, room),
                 *(Excerpt(sheet.as_text, sheet.passages[0], sheet.passages, facts=True) for sheet in sheets)]
 
@@ -306,14 +330,22 @@ class QueryEngine:
         linked:  make the numbers in the answer links to the places they stand for
         guided:  let the model say what is missing, and look for that before it answers
         """
-        ready = self.prepare(question, rerank, top_n, history, system, guided)
+        def ask() -> tuple[Prepared, AnswerStream | str | None]:
+            ready = self.prepare(question, rerank, top_n, history, system, guided)
+            if not ready.messages:
+                return ready, None
+            if not stream:
+                return ready, complete(ready.messages, options).text
+            answer = AnswerStream(ready.messages, options)
+            answer.begin()
+            return ready, answer
+
+        ready, answer = _fitting(ask)
         citer = Citer(ready.read, linked, question, ready.guard)
         if stream:
-            return CitedStream(AnswerStream(ready.messages, options) if ready.messages else None, citer, ready.steps,
-                               lambda cited, reason: self._remember(question, cited, reason), _said_by_them(question, history))
-        if not ready.messages:
-            return NOTHING_FOUND
-        return citer.add(complete(ready.messages, options).text) + citer.rest()
+            return CitedStream(answer, citer, ready.steps, lambda cited, reason: self._remember(question, cited, reason),
+                               _said_by_them(question, history))
+        return citer.add(answer) + citer.rest() if answer else NOTHING_FOUND
 
     def _remember(self, question: str, cited: bool, reason: str | None) -> None:
         """Whether the documents had an answer. One that was cut short tells nothing."""
@@ -336,13 +368,17 @@ class QueryEngine:
         Like query() but returns both the answer and its sources.
         Always non-streaming. Used by the API layer.
         """
-        ready = self.prepare(question, rerank, top_n, history, system, guided)
-        if not ready.messages:
+        def ask() -> tuple[Prepared, Answer | None]:
+            ready = self.prepare(question, rerank, top_n, history, system, guided)
+            return ready, complete(ready.messages, options) if ready.messages else None
+
+        ready, answer = _fitting(ask)
+        if not answer:
             self._remember(question, False, "stop")
             return {"answer": NOTHING_FOUND, "sources": [], "citations": [], "steps": [], "finish_reason": "stop",
                     "usage": {}, "check": checker.Check()}
 
-        answer, citer = complete(ready.messages, options), Citer(ready.read, linked, question, ready.guard)
+        citer = Citer(ready.read, linked, question, ready.guard)
         text = citer.add(answer.text) + citer.rest()
         self._remember(question, bool(citer.citations), answer.finish_reason)
         return {

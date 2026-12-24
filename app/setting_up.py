@@ -26,6 +26,7 @@ SERVERS = {  # programs that run models, and where they answer when nobody moved
 # What to suggest where there is no model yet: memory of the graphics card in GB, the model in Ollama, and its download in GB
 SUGGESTED = ((22, "qwen3.8:27b", 18), (8, "qwen3.5:9b", 7), (5, "qwen3.5:4b", 3.5), (0, "qwen3.5:2b", 3))
 ENOUGH_TO_THINK = 5  # GB of graphics memory. With less, a model that thinks first takes minutes for each answer
+ROOM = 16384         # tokens that a model has to be able to read: the passages, the conversation and its own answer
 GET_OLLAMA = {"win32": "winget install --id Ollama.Ollama --exact"}
 
 
@@ -108,6 +109,32 @@ def pull(name: str, say: Callable[[str], None] = print) -> bool:
     return False
 
 
+def with_room(name: str, say: Callable[[str], None] = print) -> str:
+    """
+    The name of a model in Ollama that can read enough at once. On most
+    computers Ollama lets a model read 4,096 tokens, and a chat app can't ask
+    for more. A second name for the same model can, and takes no space.
+    """
+    if not name:
+        return name
+    ours = name if name.startswith("raven-") else f"raven-{name.rpartition('/')[2]}"
+    try:
+        shown = httpx.post(f"{_ollama()}/api/show", json={"model": name}, timeout=30, trust_env=False)
+        has = re.search(r"^num_ctx\s+(\d+)", str(shown.json().get("parameters") or ""), re.M) if shown.is_success else None
+        if has and int(has[1]) >= ROOM:
+            return name
+        made = httpx.post(f"{_ollama()}/api/create", timeout=120, trust_env=False,
+                          json={"model": ours, "from": name, "parameters": {"num_ctx": ROOM}, "stream": False})
+        if made.is_success:
+            return ours
+        problem = made.text[:200]
+    except (httpx.HTTPError, ValueError) as error:
+        problem = str(error)
+    say(f"  ✗ {name} may read too little at once for long answers, and Raven couldn't change that: {problem}\n"
+        f"    In Ollama's own settings, set the context length to {ROOM:,} or more.")
+    return name
+
+
 def set_up(yes: bool = False, say: Callable[[str], None] = print) -> bool:
     """
     Go through everything that an answer needs. With `yes`, nothing is asked
@@ -139,6 +166,8 @@ def set_up(yes: bool = False, say: Callable[[str], None] = print) -> bool:
     if not chosen:
         return False
     url, model = chosen
+    if ollama and url == ollama.url:
+        model = with_room(model, say)
     changes |= {"ANSWER_SERVER_URL": url, "ANSWER_MODEL": model}
     if ollama and url == ollama.url and "ANSWER_OPTIONS" not in own.read(settings.OWN_FILE) and memory_of_card() < ENOUGH_TO_THINK:
         changes["ANSWER_OPTIONS"] = {"reasoning_effort": "none"}
@@ -169,7 +198,7 @@ def _choose(running: list[Running], agreed: Callable[[str], bool], say: Callable
             each.models = [str(one["id"]) for one in reply.json().get("data") or [] if not NOT_A_WRITER.search(str(one["id"]))]
         if each.name == "Ollama" and each.models:
             known = settings.ANSWER_MODEL if settings.ANSWER_MODEL in each.models else ""
-            return each.url, known or max(each.models, key=_size)
+            return each.url, known or max(each.models, key=lambda name: (_size(name), name.startswith("raven-")))
         if each.models:
             return each.url, ""  # the others serve the one that is loaded, whatever it is called
     if not any(each.name == "Ollama" for each in running):

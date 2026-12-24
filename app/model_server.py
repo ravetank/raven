@@ -63,6 +63,10 @@ class Heard:
     usage: dict = field(default_factory=dict)
 
 
+# How servers say that a prompt doesn't fit
+TOO_LONG = re.compile(r"context (?:length|size|window)|prompt is (?:too long|longer)|too many tokens|maximum.{0,40}tokens", re.I)
+
+
 # ── what can go wrong ──────────────────────────────────────────────────────────
 
 def not_answering(server: Server) -> RavenError:
@@ -136,6 +140,12 @@ def refused(server: Server, status: int, body: str) -> RavenError:
         return RavenError(
             f"The model server takes no more requests for now, because of a limit or an empty balance. It said: {said}",
             status=503, code="model_server_limit",
+        )
+    if status in (400, 413) and TOO_LONG.search(said):
+        return RavenError(
+            "The passages, the conversation and the question are more than this model may read at once. Give it more room on its "
+            "server, which 'raven setup' does for Ollama, or lower CONTEXT_MAX_TOKENS and HISTORY_MAX_TOKENS in settings.toml. "
+            f"It said: {said}", status=502, code="context_too_small",
         )
     return RavenError(
         f"The model server reported an error ({status}): {said}", status=502, code="model_server_error",
@@ -286,7 +296,11 @@ class AnswerStream:
 
     def __init__(self, messages: list[dict], options: dict | None = None, server: Server = ANSWERS):
         self._heard, self._server = Heard(), server
-        self._pieces = self._read(messages, options)
+        self._pieces, self._first = self._read(messages, options), ""
+
+    def begin(self) -> None:
+        """Wait for the first words. Until they are there, a failure can still be put right."""
+        self._first = next(self._pieces, "")
 
     @property
     def finish_reason(self) -> str | None:
@@ -297,7 +311,9 @@ class AnswerStream:
         return self._heard.usage
 
     def __iter__(self) -> Iterator[str]:
-        return self._pieces
+        if self._first:
+            yield self._first
+        yield from self._pieces
 
     def close(self) -> None:
         self._pieces.close()
