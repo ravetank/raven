@@ -29,6 +29,7 @@ TITLES = 150
 MOST_TOPICS = 6      # beside a piece of research
 MOST_GAPS = 15
 MOST_HUNCHES = 3
+MOST_CLUES = 20     # that the model left out, which small models do with half of the real gaps
 SURE = ("link", "pointer", "series", "sibling")  # these need no judgement: something is named and isn't there
 OLD_YEARS = 3
 
@@ -93,6 +94,7 @@ class Overview:
     thin: list[dict]         # subjects that only one short document is about
     old: list[dict]          # documents that nobody has changed for years
     unanswered: list[dict]   # questions it had no answer to
+    clues: list[Topic] = field(default_factory=list)  # named without a document of its own, and left out by the model
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -132,16 +134,20 @@ def gaps_in(collection: str, docs: list[Doc], asked: list[dict], purse: Purse | 
         if asked else "",
     ), FORM, purse or Purse(settings.RESEARCH_LIMIT))
     topics = _checked(said, found, MOST_GAPS)
-    alone = not topics  # nothing useful came from the model
     shown = {reason for topic in topics for each in topic.evidence for reason in [(each["reason"], str(each["where"]))]}
     names = " ".join(topic.topic.casefold() for topic in topics)
-    for lead in found:  # what is named and plainly isn't there is a gap, whatever the model makes of it
-        if lead.kind in SURE and (lead.reason, str(_where(lead))) not in shown and lead.topic.casefold() not in names \
-                and len(topics) < MOST_GAPS + 5:
-            topics.append(_plain(lead, name))
+    alone, clues = not topics, []  # whether nothing useful came from the model
+    for lead in found:
+        if (lead.reason, str(_where(lead))) in shown or lead.topic.casefold() in names:
+            continue
+        if lead.kind in SURE and len(topics) < MOST_GAPS + 5:
+            topics.append(_plain(lead, name))  # named, and plainly not there: a gap, whatever the model makes of it
+        else:
+            clues.append(_plain(lead, name))
     if alone:
-        topics += [_plain(lead, name) for lead in found if lead.kind not in SURE][:max(0, 8 - len(topics))]
-    return Overview(collection, len(docs), topics, _thin(docs), _old(docs), asked)
+        most = max(0, 8 - len(topics))
+        topics, clues = topics + clues[:most], clues[most:]
+    return Overview(collection, len(docs), topics, _thin(docs), _old(docs), asked, clues[:MOST_CLUES])
 
 
 # ── what the model gets, and what is taken from it ─────────────────────────────

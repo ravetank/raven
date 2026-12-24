@@ -74,7 +74,8 @@ def main() -> int:
         overview = explore.gaps(given.gaps)
         print(f"{overview.collection} has {overview.documents} documents. This seems to be missing:\n")
         _suggest(overview.gaps)
-        for said, listed in (("Only touched", [f"{each['document']} ({each['words']} words)" for each in overview.thin]),
+        for said, listed in (("Also named, without a document of its own", [f"{each.topic}: {each.why}" for each in overview.clues]),
+                             ("Only touched", [f"{each['document']} ({each['words']} words)" for each in overview.thin]),
                              ("Old", [f"{each['document']} ({each['date']})" for each in overview.old]),
                              ("Asked without an answer", [each["question"] for each in overview.unanswered[:20]])):
             if listed:

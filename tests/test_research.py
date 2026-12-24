@@ -361,3 +361,17 @@ def test_what_a_model_leaves_out_of_a_request_is_put_back(world, wants, kept):
     request = "How do I replace the battery in a Korg M1? I want service documents"
     subject, _ = world.find.understand(request, world.search.Purse(1))
     assert subject.wants == (wants if kept else request)
+
+
+@pytest.mark.parametrize("given, request_, things, alike", [
+    ("Canon 5D", "Canon 5D settings for concerts",
+     ["Canon EOS 5D (2005)", "Canon EOS 5D Mark II (2008)", "Concert photography settings"], ["Canon EOS 5D (2005)", "Canon EOS 5D Mark II (2008)"]),
+    ("Bosch dishwasher SMS6", "Error E24 on a Bosch dishwasher SMS6, what does the manual say?",
+     ["Bosch SMS6 free-standing dishwasher", "Bosch dishwasher error E24", "Bosch dishwasher user manual SMS6"], ["Bosch SMS6 free-standing dishwasher"]),
+    ("Jaguar", "How do I look after a Jaguar?", ["Jaguar (car)", "Jaguar (wildlife)"], ["Jaguar (car)", "Jaguar (wildlife)"]),
+    ("PostgreSQL 17", "row level security in PostgreSQL 17", ["PostgreSQL 17", "Row Level Security (RLS) in PostgreSQL"], []),
+])
+def test_only_things_of_one_name_are_worth_a_question(given, request_, things, alike):
+    from app.research.request import _of_one_name
+
+    assert _of_one_name(things, given, request_) == alike
