@@ -38,6 +38,7 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app import offline
+from app.research import robots
 from app.collecting import folder_for, next_step, page_text, page_title, read_text, save_document
 
 # ── constants ──────────────────────────────────────────────────────────────────
@@ -45,14 +46,13 @@ CRAWL_DELAY      = 1.5    # seconds between requests — be polite to OBS forum
 REQUEST_TIMEOUT  = 30
 MAX_DISCUSSION_PAGES = 30  # cap per discussion thread, unless --max-discussion-pages says otherwise
 PAGE_LIMIT       = "the page limit was"
-USER_AGENT = (
-    "Mozilla/5.0 (compatible; local-rag-batch-scraper/1.0)"
-)
 HEADERS = {
-    "User-Agent": USER_AGENT,
+    "User-Agent": robots.AGENT,
     "Accept": "text/html,application/xhtml+xml",
     "Accept-Language": "en-US,en;q=0.9",
 }
+
+SITES = robots.Sites()
 
 # OBS forum resource sub-pages to always fetch
 RESOURCE_SUBPAGES = ["updates", "reviews", "history"]
@@ -103,6 +103,11 @@ def _fetch(
     Read a page. One that can't be read is added to `missing`, unless it is a
     kind that not every plugin has and the site says there is none.
     """
+    if reason := SITES.refusal(client, url):
+        print(f"    ↷ {label}: left out, because {reason}")
+        if missing is not None:
+            missing.append(f"{label} ({url}): {reason}")
+        return None
     try:
         resp = client.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT, follow_redirects=True)
         if may_be_absent and resp.status_code in (404, 410):
@@ -371,7 +376,11 @@ def main():
                         help="Collect only what is missing, or broke off halfway, last time")
     parser.add_argument("--max-discussion-pages", type=int, default=MAX_DISCUSSION_PAGES,
                         help=f"Pages to read of each discussion, 0 for all (default: {MAX_DISCUSSION_PAGES})")
+    parser.add_argument("--with-permission", action="store_true",
+                        help="The owners of the sites let you collect them, so leave their rules for programs aside")
     args = parser.parse_args()
+    global SITES
+    SITES = robots.Sites(args.with_permission)
 
     input_path = Path(args.input)
     if not input_path.exists():

@@ -11,6 +11,10 @@ import re
 from dataclasses import dataclass, field
 from urllib.parse import quote, unquote, urlsplit
 
+import httpx
+
+NAME = "RavenCollector"
+AGENT = f"{NAME}/1.0 (reads pages for one person's own collection)"
 LONGEST_FILE = 500 * 1024  # bytes. The rules ask to read at least this much
 
 
@@ -120,3 +124,41 @@ def _fits(pattern: str, path: str) -> bool:
             return False
         place = found + len(part)
     return not ends or place == len(path)
+
+
+class Sites:
+    """The rules of every site that a collector comes to, each read once."""
+
+    def __init__(self, with_permission: bool = False) -> None:
+        self._rules: dict[str, Rules] = {}
+        self._permitted = with_permission  # the owner of the site has agreed, so its rules for strangers don't count
+
+    def of(self, client: httpx.Client, url: str) -> Rules:
+        parts = urlsplit(url)
+        site = f"{parts.scheme}://{parts.netloc}"
+        if self._permitted:
+            return NOTHING_SAID
+        if site not in self._rules:
+            self._rules[site] = _ask_for(client, f"{site}/robots.txt")
+        return self._rules[site]
+
+    def refusal(self, client: httpx.Client, url: str) -> str:
+        """Why a page isn't to be collected, or nothing."""
+        rules = self.of(client, url)
+        if rules.reason:
+            return rules.reason
+        if not rules.allow(url):
+            return "the site's rules for programs don't allow it"
+        return "" if rules.for_models else "the site doesn't want AI models to read its pages"
+
+
+def _ask_for(client: httpx.Client, address: str) -> Rules:
+    try:
+        reply = client.get(address, headers={"User-Agent": AGENT}, follow_redirects=True)
+    except httpx.HTTPError:
+        return Rules(reason="the site's rules for programs couldn't be read")
+    if reply.is_success:
+        return read(reply.content[:LONGEST_FILE].decode("utf-8", "replace"), NAME)
+    if reply.status_code == 429 or reply.status_code >= 500:
+        return Rules(reason="the site's rules for programs couldn't be read")
+    return Rules()  # there is no file, so there are no rules

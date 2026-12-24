@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 import batch_scraper
 import github_scraper
 import scraper
+from app.research import robots
 from config import settings
 
 
@@ -43,6 +44,36 @@ def client_for(pages: dict[str, object], **options) -> httpx.Client:
 # ── websites ─────────────────────────────────────────────────────────────────
 
 ROOT = "https://deepwiki.com/kwaroran/RisuAI"
+
+
+RULES = "User-agent: *\nDisallow: /kwaroran/RisuAI/private\nCrawl-delay: 0"
+
+
+@pytest.mark.parametrize("rules, saved, said", [
+    (httpx.Response(200, text=RULES), 1, "the site's rules for programs don't allow it"),
+    (httpx.Response(200, text="User-agent: *\nContent-Signal: search=yes, ai-input=no"), 0, "doesn't want AI models"),
+    (httpx.Response(503), 0, "couldn't be read"),
+    (None, 2, ""),
+])
+def test_a_website_is_collected_by_its_own_rules(tmp_path, monkeypatch, capsys, rules, saved, said):
+    monkeypatch.setattr(scraper, "CRAWL_DELAY", 0)
+    pages = {
+        ROOT: f'<main><h1>Overview</h1><p>alpha</p><a href="{ROOT}/private/x">next</a></main>',
+        f"{ROOT}/private/x": "<main><h1>Private</h1><p>bravo</p></main>", "https://deepwiki.com/robots.txt": rules,
+    }
+    monkeypatch.setattr(scraper.httpx, "Client", lambda **kwargs: client_for(pages))
+    scraper.crawl(ROOT, tmp_path / "kept")
+    assert len(list((tmp_path / "kept").glob("*.md"))) == saved and said in capsys.readouterr().out
+    scraper.crawl(ROOT, tmp_path / "all", with_permission=True)
+    assert len(list((tmp_path / "all").glob("*.md"))) == 2, "with the owner's permission"
+
+
+def test_a_plugin_page_that_a_site_keeps_to_itself_is_named(monkeypatch, capsys):
+    monkeypatch.setattr(batch_scraper, "SITES", robots.Sites())
+    client = client_for({"https://a.example/robots.txt": httpx.Response(200, text="User-agent: *\nDisallow: /"), "https://a.example/x": "<p>hello</p>"})
+    missing = []
+    assert batch_scraper._fetch(client, "https://a.example/x", "main", missing=missing) is None
+    assert "don't allow it" in missing[0]
 
 
 def test_a_website_is_followed_and_saved(tmp_path, monkeypatch):

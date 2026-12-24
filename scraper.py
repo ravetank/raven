@@ -22,15 +22,15 @@ from bs4 import BeautifulSoup
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
 from app import offline
+from app.research import robots
 from app.collecting import folder_for, next_step, page_anchors, page_text, page_title, save_document
 
 # ── constants ──────────────────────────────────────────────────────────────────
 CRAWL_DELAY     = 1.2       # seconds between requests — be polite
 REQUEST_TIMEOUT = 30
-USER_AGENT      = "Mozilla/5.0 (compatible; local-rag-scraper/1.0)"
 
 HEADERS = {
-    "User-Agent": USER_AGENT,
+    "User-Agent": robots.AGENT,
     "Accept": "text/html,application/xhtml+xml",
     "Accept-Language": "en-US,en;q=0.9",
 }
@@ -94,14 +94,16 @@ def save_page(page: dict, out_dir: Path, taken: dict[str, str]) -> Path:
 
 # ── main crawl loop ────────────────────────────────────────────────────────────
 
-def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0) -> None:
+def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0, with_permission: bool = False) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     visited:  set[str] = set()
     queue:    list[str] = [root]
     saved:    list[str] = []
     failed:   list[str] = []
+    refused:  list[str] = []
     taken:    dict[str, str] = {}
+    sites = robots.Sites(with_permission)
 
     print(f"Starting crawl: {root}")
     print(f"Output dir:     {out_dir}")
@@ -121,6 +123,11 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0) -
                 print(f"  Reached max-pages limit ({max_pages}), stopping.")
                 break
 
+            if reason := sites.refusal(client, url):
+                print(f"  ↷ Left out, because {reason}: {url}")
+                refused.append(url)
+                continue
+            pause = max(CRAWL_DELAY, sites.of(client, url).delay)
             print(f"  Fetching: {url}")
 
             try:
@@ -129,12 +136,12 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0) -
             except httpx.HTTPStatusError as e:
                 print(f"    ✗ HTTP {e.response.status_code}")
                 failed.append(url)
-                time.sleep(CRAWL_DELAY)
+                time.sleep(pause)
                 continue
             except Exception as e:
                 print(f"    ✗ Error: {e}")
                 failed.append(url)
-                time.sleep(CRAWL_DELAY)
+                time.sleep(pause)
                 continue
 
             landed = str(resp.url)
@@ -159,7 +166,7 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0) -
             if not page["body"]:
                 print("    ✗ No content extracted")
                 failed.append(url)
-                time.sleep(CRAWL_DELAY)
+                time.sleep(pause)
                 continue
 
             word_count = len(page["body"].split())
@@ -169,13 +176,15 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0) -
                 path = save_page(page, out_dir, taken)
                 saved.append(str(path))
 
-            time.sleep(CRAWL_DELAY)
+            time.sleep(pause)
 
     print(f"\n{'─'*60}")
     print("Crawl complete.")
     print(f"  Pages visited : {len(visited)}")
     print(f"  Pages saved   : {len(saved)}")
     print(f"  Failed        : {len(failed)}")
+    if refused:
+        print(f"  Left out      : {len(refused)}, by the site's own rules. If its owner lets you collect it, add --with-permission")
     if failed:
         print("  Failed URLs:")
         for u in failed:
@@ -208,11 +217,16 @@ if __name__ == "__main__":
         default=0,
         help="Maximum number of pages to crawl (0 = unlimited)",
     )
+    parser.add_argument(
+        "--with-permission",
+        action="store_true",
+        help="The site is yours, or its owner lets you collect it, so leave its rules for programs aside",
+    )
     args = parser.parse_args()
 
     place = urlparse(args.url)
     # e.g. /some/repo -> some__repo, and a whole site gets its own name
     out_dir = folder_for(args.out, slugify(place.path) if place.path.strip("/") else slugify(place.netloc))
-    crawl(root=args.url, out_dir=out_dir, dry_run=args.dry_run, max_pages=args.max_pages)
+    crawl(root=args.url, out_dir=out_dir, dry_run=args.dry_run, max_pages=args.max_pages, with_permission=args.with_permission)
     if not args.dry_run:
         print(next_step(out_dir))
