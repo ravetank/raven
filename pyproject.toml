@@ -6,21 +6,18 @@ readme = "README.md"
 requires-python = ">=3.11.5"
 dependencies = [
     "beautifulsoup4>=4.14.3",
-    "chromadb>=1.5.9",
     # Docling without the parts Raven doesn't use, such as speech
     "docling-slim[convert-core,feat-ocr-rapidocr-onnx,format-pdf,models-local]>=2.159.2",
     "fastapi>=0.136.3",
     "filelock>=4.3.0",
     "httpx>=0.28.1",
-    "llama-index>=0.14.22",
-    "llama-index-embeddings-ollama>=0.9.0",
-    "llama-index-vector-stores-chroma>=0.5.5",
     "markdownify>=1.2.2",
+    "lancedb>=0.42.1",
     "numpy>=2.4.6",
     "nvidia-cudnn-cu12>=9.1.0.70",
-    "rank-bm25>=0.2.2",
+    "pyarrow>=21.0.0",
+    "pypdfium2>=5.0.0",
     "sentence-transformers>=5.5.1",
-    "tiktoken>=0.13.0",
     "torch>=2.10.0",
     "torchvision>=0.25.0",
     "transformers>=5.27.1",
@@ -28,9 +25,13 @@ dependencies = [
 ]
 
 [dependency-groups]
-# For preparing the benchmark: test pages are drawn with reportlab, and some documents are packed with zstd
+# For the benchmark: test pages are drawn with reportlab, some documents are packed with zstd, and
+# the small embedder for a rehearsal runs on the other three
 benchmark = [
+    "huggingface-hub>=1.0.0",
+    "onnxruntime>=1.20.0",
     "reportlab>=5.2.0",
+    "tokenizers>=0.21.0",
     "zstandard>=0.25.0",
 ]
 dev = [
@@ -44,9 +45,6 @@ dev = [
 [tool.uv]
 # Raven runs from its folder; it is not built as an installable package yet.
 package = false
-# NLTK, which splits long passages, refuses to read files that are hard links,
-# and hard links are how uv installs packages by default on Linux.
-link-mode = "copy"
 
 # CUDA 12.6 builds are the last that still run on older cards, such as the GTX 10 series.
 [[tool.uv.index]]
