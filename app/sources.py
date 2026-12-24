@@ -55,6 +55,25 @@ def with_citations(sources: list[dict], citations: list[Citation]) -> list[dict]
     ]
 
 
+def as_annotations(answer: str, citations: list[dict], sources: list[dict]) -> list[dict]:
+    """
+    The citations as OpenAI sends those of a web search, with the place of each
+    mark in the answer. Open WebUI and others show them under the answer.
+    """
+    titles, found, after = {source["number"]: source["title"] for source in sources}, [], 0
+    for citation in citations:
+        number, url = citation["number"], citation["url"]
+        places = [(at, at + len(mark)) for mark in (f"[\\[{number}\\]]({url})", f"[\\[{number}\\]](<{url}>)", f"[{number}]")
+                  if (at := answer.find(mark, after)) >= 0]
+        if not places:
+            continue
+        start, after = min(places)
+        found.append({"type": "url_citation", "url_citation": {
+            "start_index": start, "end_index": after, "url": url,
+            "title": ", ".join(part for part in (titles.get(number, ""), citation["place"]) if part)}})
+    return found
+
+
 def as_text(sources: list[dict]) -> str:
     """The list as Markdown, to go at the end of an answer: what it cites, or else what was read for it."""
     if not sources:

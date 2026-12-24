@@ -197,6 +197,19 @@ def test_a_streamed_answer_cites_as_a_whole_one_does(filled, linked):
     assert last["sources"] == whole["sources"] and [s["cited"] for s in last["sources"]].count(True) == 1
     assert bool(re.search(r"\[\\\[1\\\]\]\(", stream_text(streamed))) is linked
 
+    message = whole["choices"][0]["message"]
+    assert last["choices"][0]["delta"]["annotations"] == message["annotations"], "as OpenAI sends those of a web search"
+    marks = [message["content"][each["url_citation"]["start_index"]:each["url_citation"]["end_index"]] for each in message["annotations"]]
+    assert len(marks) == 2 and all((mark == "[1]") is not linked and mark.startswith("[") and mark[-1] in ")]" for mark in marks)
+    assert [each["url_citation"]["url"] for each in message["annotations"]] == [each["url"] for each in whole["citations"]]
+    assert all(each["type"] == "url_citation" and each["url_citation"]["title"] for each in message["annotations"])
+
+
+def test_an_answer_without_citations_has_no_annotations(filled):
+    filled.model.answer = "The documents don't say."
+    assert "annotations" not in filled.ask("what activates a lorebook entry").json()["choices"][0]["message"]
+    assert not any("annotations" in event["choices"][0]["delta"] for event in stream_events(filled.ask("what activates it", stream=True)))
+
 
 # ── opening documents ──────────────────────────────────────────────────────────
 

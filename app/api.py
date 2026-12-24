@@ -298,8 +298,10 @@ class _Events:
         self.same = {"id": f"chatcmpl-{uuid.uuid4().hex}", "object": "chat.completion.chunk", "created": int(time.time()), "model": model}
         self.begun = False
 
-    def words(self, content: str, finish_reason: str | None = None, **extra) -> str:
-        delta = {"content": content} if content else {}
+    def words(self, content: str, finish_reason: str | None = None, annotations: list[dict] | None = None, **extra) -> str:
+        delta: dict = {"content": content} if content else {}
+        if annotations:
+            delta["annotations"] = annotations
         if not self.begun:
             delta, self.begun = {"role": "assistant", **delta}, True
         return self._event(choices=[{"index": 0, "delta": delta, "finish_reason": finish_reason}], **extra)
@@ -336,19 +338,21 @@ async def _stream_response(answer, pieces, first: str, model: str, list_sources:
     it is sent as an error event, and the answer is never marked complete. When
     the reader leaves, the model is told to stop.
     """
-    events = _Events(model)
+    events, said = _Events(model), ""
     try:
         piece = first
         while piece is not _END:
             if piece:
+                said += piece
                 yield events.words(piece)
             piece = await run_in_threadpool(next, pieces, _END)
         checked = await run_in_threadpool(answer.check) if check and answer.finish_reason == "stop" else Check()
         if list_sources and answer.sources:
             yield events.words(sources.weak_as_text(checked) + sources.as_text(answer.sources))
+        cited = [citation.as_data() for citation in answer.citations]
         yield events.words(
-            "", finish_reason=answer.finish_reason, sources=answer.sources,
-            citations=[citation.as_data() for citation in answer.citations], steps=[asdict(step) for step in answer.steps],
+            "", finish_reason=answer.finish_reason, sources=answer.sources, citations=cited,
+            annotations=sources.as_annotations(said, cited, answer.sources), steps=[asdict(step) for step in answer.steps],
             check=checked.as_data(),
         )
         if count:
@@ -426,6 +430,7 @@ def chat_completions(request: ChatCompletionRequest):
         )
 
     result = QueryEngine(collection).query_with_sources(**asked, checked=check)
+    annotations = sources.as_annotations(result["answer"], result["citations"], result["sources"])
     return {
         "id": f"chatcmpl-{uuid.uuid4().hex}",
         "object": "chat.completion",
@@ -439,6 +444,7 @@ def chat_completions(request: ChatCompletionRequest):
                     "content": result["answer"] + (
                         sources.weak_as_text(result["check"]) + sources.as_text(result["sources"]) if list_sources else ""
                     ),
+                    **({"annotations": annotations} if annotations else {}),
                 },
                 "finish_reason": result["finish_reason"],
             }

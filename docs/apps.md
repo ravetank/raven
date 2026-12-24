@@ -63,7 +63,7 @@ A question can hold these beside the usual ones:
 | `"list_sources": false` | plain numbers, and no list under the answer |
 | `"rerank": false` | leave the reranker out |
 
-The reply also has `citations` (`number`, `sentence`, `quote`, `url`, `place`, and `added` for one that Raven found because the model named none), `sources` (`number`, `title`, `url`, `place`, `cited`, `score`, `excerpt`, `passages`) and `steps`, with what was searched for. In a stream they come with the last event.
+The reply also has `citations` (`number`, `sentence`, `quote`, `url`, `place`, and `added` for one that Raven found because the model named none), `sources` (`number`, `title`, `url`, `place`, `cited`, `score`, `excerpt`, `passages`) and `steps`, with what was searched for. In a stream they come with the last event. The citations also come as OpenAI sends those of a web search, as `annotations` of the message, which is what Open WebUI and other apps show under an answer.
 
 ```bash
 curl http://localhost:8765/v1/search -H "Content-Type: application/json" -d '{"query": "save a scene", "collection": "synths"}'
