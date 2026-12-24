@@ -78,6 +78,19 @@ uv run python -m benchmark compare benchmark/scores/latest.json data/benchmark/s
 
 `--set` changes any setting that affects the search, for this run only.
 
+## The order of what was found
+
+Three judges decide it: the reranker, how close a passage is in meaning, and how well its words match. The weights of the last two, `MEANING_WEIGHT` and `WORDS_WEIGHT`, were found on these questions, each collection judged with weights from the other nine. On December 24, 2026, all 242 questions with an answer, on a processor:
+
+| | The reranker alone | All three |
+|---|---|---|
+| Right passage in the top 10, right collection | 92.1 | 93.8 |
+| In what the model reads, right collection | 93.4 | 95.5 |
+| Right passage in the top 10, everything at once | 91.7 | 92.1 |
+| In what the model reads, everything at once | 93.8 | 94.6 |
+
+The likely range of each score is about 3 points either way, so this is a small gain that shows in every row, and not a proven one in each. Tuning notes and logs are the weak spot when everything is searched at once: 60 of 100, because many of those files say almost the same.
+
 ## Comparing where passages are kept
 
 `stores.py` gives several databases the same 100,000 made-up passages and 200 questions. This was measured on December 24, 2026 on one of GitHub's computers with 4 processor cores and no graphics card:
