@@ -247,6 +247,7 @@ def test_a_server_is_asked_for_each_part(choose):
     reader.client = httpx.Client(transport=httpx.MockTransport(answer), headers=reader.client.headers)
     parts = [(Image.new("RGB", (30, 20)), reading.TEXT, 70), (Image.new("RGB", (30, 20)), reading.TABLE, 90)]
     assert reader.read(parts) == ["read it", "read it"]
+    seen.sort(key=lambda request: json.loads(request.content)["max_tokens"])  # they are sent at the same time
     body = json.loads(seen[1].content)
     assert str(seen[1].url) == "http://localhost:8080/v1/chat/completions"
     assert seen[1].headers["authorization"] == "Bearer secret"
