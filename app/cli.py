@@ -28,6 +28,7 @@ ALSO = {  # commands with options of their own
     "plugins": ("batch_scraper", "collect the pages and discussions of OBS plugins"),
     "ingest": ("app.ingest", "make what was collected searchable"),
     "facts": ("app.facts", "collect facts, to connect them between documents"),
+    "assistant": ("app.assistants", "pass an AI assistant's questions on to the Raven that is running (MCP)"),
     "tune": ("app.tuning", "find the best search settings for a collection"),
 }
 

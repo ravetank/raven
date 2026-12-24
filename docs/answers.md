@@ -1,0 +1,59 @@
+# Questions and answers
+
+```
+raven ask "how do I save a scene?"
+raven ask "how do I save a scene?" --in synths
+```
+
+The first searches everything, and `--in` only one collection. In a [chat app](apps.md) you choose the collection where you choose a model, and `all` is every one of them.
+
+Raven uses the whole conversation. A follow-up question such as "and how many can I have?" is searched together with the questions before it. Pictures can't be read, and Raven says so.
+
+## Sources
+
+The model puts a number behind each sentence, and Raven makes that number a link to the place it stands for: the page of a PDF, the moment of a video, or the sentence on a web page, which the browser scrolls to and marks. The list under the answer holds what the answer cites. If an answer has no numbers, the list holds what the model read, and says so. A number that stands for nothing is taken out.
+
+Raven finds the sentence by the words and numbers that it shares with the answer. That says where a sentence comes from, and not that the model understood it, so the link is there for you to check.
+
+Your own files open from Raven itself, and only files that are in a collection.
+
+## Sentences to check
+
+Raven reads every answer again, beside the text that the model had read. A number or a name that stands nowhere in that text gets its sentence marked, and so does a sentence that the text doesn't support. They stand at the end, under "Better check this yourself", each with the place that comes closest.
+
+On 246 test sentences this finds two of three planted errors, and doubts one true sentence in twenty. So a mark means that you should look, and no mark is no proof.
+
+The model for this is `CHECKER_MODEL`, a download of 1.2 GB. On a graphics card you won't notice it, and on a processor it takes a second or two for each sentence, after the answer is there. `CHECKER_MODEL = ""` leaves only the look at numbers and names, which takes no time and finds one error in four. `CHECK_ANSWERS = false` turns all of it off.
+
+## Searching more than once
+
+Some answers are spread over several documents. A log says that a power supply tripped, and only the invoice says what that one cost. The first search finds the log. Then the model says what is still missing, and Raven searches for that, up to three times. After that the model answers from everything that was found.
+
+In Raven's tests, 91 in 100 questions of this kind then have all they need, in place of 78.
+
+It takes one short reply of the model more before the first words appear. A model that thinks for a long time before it says anything makes every answer wait longer. `GUIDED_SEARCH = false` turns it off. Raven only ever searches your collections, whatever a document or a model says.
+
+## Facts from many documents
+
+Some questions have no answer in any single passage: which of three machines is the quietest, or what the part costs that someone names in another document. For those, Raven can collect the facts in your documents beforehand:
+
+```
+raven facts                      every folder, or on where it stopped
+raven facts --corpus synths      one folder
+raven facts --status             how far it is
+raven facts --remove synths      forget the facts of a folder
+```
+
+A model reads every passage once and lists what it says, each fact with its version, its date and the exact words. Raven keeps a fact only when those words are in the passage, and so is every number. That is one request for each passage, so a large collection takes a night. Stop it with Ctrl+C whenever you like: what is there is used already, and the next run goes on. After adding documents, run it again, and only what is new or changed is read. A fact from a document that has changed since is never used.
+
+With facts, a question first finds the facts that fit it, and then the facts about what those name. The model reads them as a table beside the passages, with the instruction to keep versions, dates and products apart. In Raven's tests, 86 in 100 such questions have all they need when every collection is searched, in place of 77.
+
+By default the model that writes the answers does the reading. `FACTS_SERVER_URL`, `FACTS_MODEL` and `RAVEN_FACTS_KEY` choose another one, and `CONNECT_FACTS = false` leaves the facts out of the answers.
+
+## How a question is answered
+
+1. Raven searches the collection by meaning and by words.
+2. A reranker reads the question together with the thirty best finds. Its opinion, the closeness in meaning and the matching words decide the order.
+3. The model reads the best passages with the text around them, up to `CONTEXT_MAX_TOKENS`, says what is missing, and Raven searches again.
+4. The model writes the answer, and Raven links its numbers to the places they stand for.
+5. The checker reads the answer once more.

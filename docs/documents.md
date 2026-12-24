@@ -84,13 +84,14 @@ raven facts --status
 
 Raven can collect the facts in your documents beforehand, for questions that no single passage answers. [Questions and answers](answers.md#facts-from-many-documents) says what that brings and what it takes.
 
-## What there is
+## What there is, and removing it
 
 ```
 raven collections
+raven remove some_channel
 ```
 
-To remove a collection, delete its folder under `raw` in Raven's data folder and run `raven ingest`.
+`raven remove` says what will go, and asks first: the collection, and Raven's own copy of its documents. Your own files stay as they are. What Raven collected from the web would have to be collected again, so `--keep-documents` leaves the copy there, and `raven ingest` brings the collection back.
 
 ## How a document is taken in
 

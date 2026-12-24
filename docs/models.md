@@ -1,0 +1,66 @@
+# Models
+
+Raven uses several small models beside the one that writes, and you can replace each of them.
+
+| What it does | Setting | Usually |
+|---|---|---|
+| Searches by meaning (embedder) | `EMBED_MODEL` | `embeddinggemma-2:270m`, in Ollama |
+| Sorts what was found (reranker) | `RERANKER_MODEL` | `hindsight-ai/hs-rerank-1`, inside Raven |
+| Writes the answers | `ANSWER_MODEL` | the one that you choose, on its server |
+| Checks the answers | `CHECKER_MODEL` | `Horizon-Labs/hallucination-guard-base`, inside Raven |
+| Reads scanned pages | `SCAN_MODEL` | `PaddlePaddle/PaddleOCR-VL-1.8`, inside Raven |
+| Collects facts | `FACTS_MODEL` | the one that writes |
+| Plans research | `RESEARCH_MODEL` | the one that writes |
+
+[Settings](settings.md) explains each, with its server, key and options.
+
+## The model that writes
+
+This one matters most. Larger models answer better, and one that fits in the memory of your graphics card is many times faster. `raven setup` suggests one for your card when you have none yet:
+
+| Memory of the card | Model |
+|---|---|
+| 22 GB or more | `qwen3.8:27b` |
+| 8 GB or more | `qwen3.5:9b` |
+| 5 GB or more | `qwen3.5:4b` |
+| less, or no card | `qwen3.5:2b` |
+
+Any server that speaks the OpenAI language can run it, and so can Claude. Set `ANSWER_SERVER_URL` and `ANSWER_MODEL`, and restart Raven:
+
+| Server | `ANSWER_SERVER_URL` | `ANSWER_MODEL` |
+|---|---|---|
+| Ollama | `http://localhost:11434/v1` | a name from `ollama list` |
+| TabbyAPI | `http://localhost:5000/v1` | empty, it uses the loaded model |
+| LM Studio | `http://localhost:1234/v1` | a name from its model list |
+| llama.cpp | `http://localhost:8080/v1` | empty, it uses the loaded model |
+| vLLM | `http://localhost:8000/v1` | empty, or the name it was started with |
+| OpenAI | `https://api.openai.com/v1` | a model of your account |
+| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | a model of your account |
+| OpenRouter | `https://openrouter.ai/api/v1` | a name from its model list |
+| Claude | `https://api.anthropic.com` | a model of your account |
+
+Put your key in the environment as `RAVEN_ANSWER_KEY`, or in your settings. A service on the internet gets your questions and the passages that fit them. `raven status` says so.
+
+**How much it reads at once.** Raven gives the model up to 8,000 tokens of documents and 4,000 of the conversation, so it should be able to read 16,000 or more at once. `raven setup` sees to that in Ollama. In other programs, set the context length there. When a server says that it was too much, Raven gives the model half as much and goes on.
+
+When a model turns down an option, such as a temperature, Raven asks again without it. Thinking that a model puts in front of its answer is left out.
+
+## Another embedder or reranker
+
+After a change of `EMBED_MODEL`, fetch the model and read every folder again, because the vectors of two embedders can't be compared:
+
+```
+ollama pull bge-m3
+raven set EMBED_MODEL bge-m3
+raven ingest
+```
+
+The old vectors keep working if you set the old model back before that.
+
+A reranker from [Hugging Face](https://huggingface.co/models?pipeline_tag=text-ranking) needs nothing but its name. It is downloaded at the first question:
+
+```
+raven set RERANKER_MODEL Horizon-Labs/multilingual-reranker-base
+```
+
+That one put the right passage first more often in Raven's tests, and takes about eight times as long. [benchmark/README.md](../benchmark/README.md) compares the ones that were tried.

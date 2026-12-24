@@ -1,0 +1,57 @@
+# When something doesn't work
+
+Begin with `raven status`. It checks everything that an answer needs, and says what is wrong. What Raven did last is in the file `raven.log` in its data folder.
+
+## The computer doesn't know the command raven
+
+Open a new terminal. The installer told your computer about the command, and terminals that were open before don't know it yet.
+
+## The model server isn't answering
+
+The program that runs your models isn't there. Start Ollama, TabbyAPI or whichever you use, and run `raven setup` again if you changed programs. `raven set ANSWER_SERVER_URL` shows where Raven looks.
+
+## The model reached its length limit before it wrote an answer
+
+Some models think before they answer, and used up the length of the answer for that. Raise `MAX_NEW_TOKENS`, or turn thinking off:
+
+```toml
+ANSWER_OPTIONS = { reasoning_effort = "none" }
+```
+
+## More than this model may read at once
+
+Give the model a longer context in its program. For Ollama, `raven setup` does that. Otherwise lower `CONTEXT_MAX_TOKENS` and `HISTORY_MAX_TOKENS`.
+
+## Answers take very long
+
+- **The model doesn't fit in the memory of the graphics card,** so a part of it runs on the processor. `ollama ps` shows how much. Take a smaller model.
+- **There is no graphics card.** Then lower `CONTEXT_MAX_TOKENS` to 4000, so that the model has less to read, and set `GUIDED_SEARCH = false`.
+- **The first question after a start** also loads the models.
+
+## These folders were read with another embedder
+
+Vectors of two embedders can't be compared, so Raven doesn't search a mix. Run `raven ingest` to read every folder again, or set the old `EMBED_MODEL` back.
+
+## An app says that Raven needs its key
+
+The app isn't on this computer, runs in a container, or uses a network address where `localhost` would do. Give it the key from the file `api_key` in Raven's data folder.
+
+## An app doesn't show my collections
+
+Refresh its list of models. If it stays empty, open `http://localhost:8765/v1/models` in a browser. If that doesn't answer, Raven isn't running: `raven start`.
+
+## Windows warns about the installer
+
+Windows doesn't know programs that few people have downloaded. The warning says who made it, or that nobody signed it. If you got it from the place where Raven is published, choose More info, and Run anyway.
+
+## A scan was read wrongly
+
+Set `SCAN_DPI` to 300 for small print, and add the folder again after changing the file. Pages whose numbers the two readers saw differently are named when they are read.
+
+## YouTube videos can't be collected
+
+Update yt-dlp. YouTube changes often, and only its newest version keeps up.
+
+## Raven names a line in settings.toml and doesn't start
+
+The message says what the line should be. Correct it, or take it out to go back to the usual value.
