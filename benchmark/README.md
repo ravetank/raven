@@ -95,6 +95,37 @@ LanceDB does both kinds of search, and changes a whole folder in one step that i
 ```
 uv run python -m benchmark.stores lancedb
 
+## Comparing rerankers
+
+`python -m benchmark.rerankers` lets every reranker sort the same passages for the same questions, and the GitHub workflow "Compare rerankers" does so on a processor. The figures say how often the right passage is the first, among the first three and among the first ten, for the 202 of the first 247 questions that have an answer in the documents. The time is for the 20 passages of one question.
+
+| Reranker | First | Of 3 | Of 10 | Time | Licence |
+|---|---|---|---|---|---|
+| hs-rerank-1, Raven's own | 61.9 | 87.6 | 97.0 | 0.7 s | MIT |
+| Horizon multilingual base | 66.8 | 88.1 | 96.5 | 5.7 s | Apache 2.0 |
+| Horizon multilingual small | 64.9 | 85.1 | 96.0 | 3.4 s | Apache 2.0 |
+| LateOn, English only | 60.4 | 84.2 | 96.0 | 3.9 s | Apache 2.0 |
+| MiniLM, used before | 59.4 | 86.1 | 95.0 | 0.5 s | Apache 2.0 |
+| None | 54.0 | 76.7 | 93.1 | | |
+
+The model reads the best ten, so that column counts most, and there the first three are equal within what 202 questions can tell. hs-rerank-1 is quick even without a graphics card and reads eight languages. On a graphics card, Horizon's base model is worth a try: set `RERANKER_MODEL = "Horizon-Labs/multilingual-reranker-base"`.
+
+## Comparing embedders
+
+The GitHub workflow "Compare embedders" asks all questions with one embedder after another, on a processor. The figures are for the 202 of the first 247 questions that have an answer in the documents: how often the right passage is among the first ten, in the right collection. The last column counts what the model gets to read, also after reranking with MiniLM.
+
+| Embedder | Search alone | After reranking | What the model reads | Licence |
+|---|---|---|---|---|
+| EmbeddingGemma 2 (270 million weights for text), Raven's own | 95.0 | 96.0 | 99.5 | Apache 2.0 |
+| DenseOn, English only | 94.6 | 96.5 | 99.0 | Apache 2.0 |
+| Harrier 270m | 92.6 | 95.5 | 98.5 | MIT |
+| bge-m3 | 94.1 | 96.0 | 98.5 | MIT |
+| Granite embedding 311m | 93.1 | 95.5 | 98.0 | Apache 2.0 |
+| Granite embedding 97m | 94.6 | 95.0 | 97.0 | Apache 2.0 |
+| Qwen3 Embedding 0.6B, used before | 95.0 | 95.5 | 99.0 | Apache 2.0 |
+
+With 202 questions, a difference below about three points can be chance. So the choice also counts what else an embedder brings: EmbeddingGemma 2 is small enough for any PC, knows over 100 languages, reads 8,192 tokens and may be sold with Raven. The bigger embedders that need a graphics card are still to be measured.
+
 ## Comparing page readers
 
 `pages.py` makes manuals whose every word is known, prints them to pictures that look like a clean scan, a poor scan and a photo from a phone, and counts what comes back. This was measured on December 24, 2026 on GitHub's computers with 4 processor cores and no graphics card. Each cell holds the sentences, the numbers and the table rows that came through whole, in percent:
