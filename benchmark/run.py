@@ -31,7 +31,7 @@ NOT_SCORED = {
     "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "ANSWER_SERVER_URL", "ANSWER_API_KEY",
     "ANSWER_MODEL", "MODEL_TIMEOUT", "RERANKER_DEVICE", "LIST_SOURCES",
     "SCAN_SERVER_URL", "SCAN_API_KEY", "READING_DEVICE", "EMBED_SERVER_URL", "EMBED_API_KEY",
-    "RERANKER_SERVER_URL", "RERANKER_API_KEY", "PUBLIC_ADDRESS", "FACTS_SERVER_URL", "FACTS_API_KEY", "FACTS_AT_ONCE",
+    "RERANKER_SERVER_URL", "RERANKER_API_KEY", "PUBLIC_ADDRESS", "FACTS_SERVER_URL", "FACTS_API_KEY",
 }
 
 JUDGE = """You compare a reply with the known right answer to a question. Reply with one word.
@@ -81,17 +81,18 @@ def _commit() -> str:
     return done.stdout.strip()
 
 
-def set_up(changes: list[str]) -> dict[str, object]:
+def set_up(changes: list[str], also: tuple[str, ...] = ()) -> dict[str, object]:
     """
     Point Raven at the benchmark's own data folder and apply the settings under
     test, given as NAME=value. This has to happen before Raven is loaded.
+    `also` names settings that may change although no score depends on them.
     """
     if loaded := [name for name in ("app.store", "app.ingest", "app.retriever") if name in sys.modules]:
         raise RuntimeError(f"Raven is already loaded with its own data folder: {', '.join(loaded)}")
     applied: dict[str, object] = {}
     for change in changes:
         name, _, value = change.partition("=")
-        if not hasattr(settings, name) or name in NOT_SCORED:
+        if not hasattr(settings, name) or name in NOT_SCORED - set(also):
             raise SystemExit(f"There is no setting '{name}' that the benchmark can change")
         old = getattr(settings, name)
         if isinstance(old, bool):
@@ -112,6 +113,15 @@ def set_up(changes: list[str]) -> dict[str, object]:
     return applied
 
 
+def _embed_with(embedder) -> None:
+    """Put another embedder in the place of Raven's own."""
+    import app.facts
+    import app.ingest
+    import app.retriever
+
+    app.facts.get_embedder = app.ingest.get_embedder = app.retriever.get_embedder = lambda: embedder
+
+
 def use_small_embedder() -> None:
     """
     Search with a small embedder that runs on the processor, for a computer
@@ -122,8 +132,6 @@ def use_small_embedder() -> None:
     from huggingface_hub import hf_hub_download
     from tokenizers import Tokenizer
 
-    import app.ingest
-    import app.retriever
     from app.embedder import Embedder
 
     name = "sentence-transformers/all-MiniLM-L6-v2"
@@ -140,7 +148,7 @@ def use_small_embedder() -> None:
             sums = (words * mask[..., None]).sum(1)
             return (sums / np.linalg.norm(sums, axis=1, keepdims=True)).tolist()
 
-    app.ingest.get_embedder = app.retriever.get_embedder = lambda: Small(name)
+    _embed_with(Small(name))
 
 
 def use_embedder_here(name: str) -> None:
@@ -150,8 +158,6 @@ def use_embedder_here(name: str) -> None:
     """
     from sentence_transformers import SentenceTransformer
 
-    import app.ingest
-    import app.retriever
     from app.embedder import Embedder
 
     model = SentenceTransformer(name, model_kwargs={"dtype": "float32"})
@@ -166,7 +172,7 @@ def use_embedder_here(name: str) -> None:
                 known.update(zip(new, vectors.tolist(), strict=True))
             return [known[text] for text in texts]
 
-    app.ingest.get_embedder = app.retriever.get_embedder = lambda: Here(name)
+    _embed_with(Here(name))
 
 
 def build(collections: list[str]) -> dict[str, int]:
@@ -179,6 +185,27 @@ def build(collections: list[str]) -> dict[str, int]:
         sizes[name] = ingest_corpus(folder, f"benchmark_{name}")
         sizes["everything"] = ingest_corpus(folder, TOGETHER)
     return sizes
+
+
+def collect_facts(collections: list[str], files: list[Path]) -> dict[str, int]:
+    """
+    Let a model read every passage for facts, or take in what one read earlier.
+    Returns the number of facts in each collection.
+    """
+    from app import facts, store
+
+    for file in files:
+        for folder, read in json.loads(file.read_text("utf-8")).items():
+            for mark, items in read.items():
+                store.keep_read(folder, mark, items)
+    return {name: facts.build(name).facts for name in collections}
+
+
+def save_facts(collections: list[str], path: Path) -> None:
+    """Everything that a model listed, so that another computer can use it."""
+    from app import store
+
+    save({name: store.read_for_facts(name) for name in collections}, path)
 
 
 def ranks(question: Question, passages: list) -> list[int | None]:
@@ -257,6 +284,7 @@ def ask_all(questions: list[Question], rerank: bool, answers: bool) -> tuple[dic
 
 def run(
     questions: list[Question], changes: list[str], rehearse: bool, rerank: bool, answers: bool, embedder: str = "",
+    facts: list[Path] | None = None,
 ) -> dict:
     """Prepare the collections, ask everything and score it."""
     applied = set_up(changes)
@@ -270,7 +298,9 @@ def run(
     if embedder:
         rehearsal.append(f"{embedder} ran inside the benchmark in place of Raven's own embedder")
         use_embedder_here(embedder)
-    sizes = build(list(dict.fromkeys(q.collection for q in questions)))
+    collections = list(dict.fromkeys(q.collection for q in questions))
+    sizes = build(collections)
+    known = {} if facts is None else collect_facts(collections, facts)
     results, times = ask_all(questions, rerank, answers)
     times.sort()
     made = {
@@ -284,6 +314,7 @@ def run(
         "settings": scored_settings(),
         "model": loaded_model() if answers else "",
         "passages": sizes,
+        "facts": known,
         "search_ms": {"middle": round(times[len(times) // 2]), "slowest_5_percent": round(times[int(len(times) * 0.95)])},
         "results": results,
     }

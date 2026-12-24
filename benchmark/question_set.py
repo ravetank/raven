@@ -32,6 +32,7 @@ USES = {  # which kind of use each collection stands for
     "radio": "gear manuals",
     "science-kit": "gear manuals",
     "synths": "gear manuals",
+    "overclocking": "tuning notes and logs",
     "backups": "software documents",
     "music-library": "software documents",
     "papers": "research papers",

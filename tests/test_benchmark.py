@@ -365,7 +365,7 @@ def test_no_key_or_address_goes_into_a_score():
 def test_a_batch_goes_round_the_collections_and_skips_what_is_checked():
     first = review.batch(QUESTIONS, {}, 20)
     assert len({q.id for q in first}) == 20
-    assert len({q.collection for q in first}) == 9
+    assert len({q.collection for q in first}) == 10
     assert 3 <= sum(not q.answerable for q in first) <= 6
     checked = {q.id: {"verdict": "right", "mark": q.mark} for q in first}
     assert not {q.id for q in first} & {q.id for q in review.batch(QUESTIONS, checked, 20)}

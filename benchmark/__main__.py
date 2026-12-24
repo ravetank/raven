@@ -5,6 +5,7 @@ Raven's benchmark.
     uv run python -m benchmark check              see whether the questions are in order
     uv run python -m benchmark run                ask every question and score the search
     uv run python -m benchmark run --answers      also score the answers, which needs the model server
+    uv run python -m benchmark run --facts        let the model connect facts from many documents too
     uv run python -m benchmark links              see whether citations open the right place
     uv run python -m benchmark compare A B        two saved scores side by side
     uv run python -m benchmark baseline           make the last score the one to beat
@@ -78,11 +79,11 @@ def ask(args) -> int:
         print("\n".join(found[:20]))
         print("The questions and documents don't fit together. Run `python -m benchmark prepare` first.")
         return 1
-    made = run.run(questions, args.set, args.rehearse, not args.no_rerank, args.answers, args.embedder)
+    made = run.run(questions, args.set, args.rehearse, not args.no_rerank, args.answers, args.embedder, args.facts)
     _show_scores(made)
     _missed(made, questions)
     # A part of the questions, or other settings, isn't Raven's score
-    whole = not args.only and not args.set and not args.embedder
+    whole = not args.only and not args.set and not args.embedder and args.facts is None
     path = Path(args.save) if args.save else LATEST if whole else materials.HOME / "runs" / "last.json"
     if questions_of_yours := [q.id for q in questions if q.use == "your own collections"]:
         # Replies may quote private documents, and scores go to GitHub
@@ -91,6 +92,18 @@ def ask(args) -> int:
             made["results"][name].pop("doubts", None)
     run.save(made, path)
     print(f"\nSaved in {path}")
+    return 0
+
+
+def collect(args) -> int:
+    run.set_up(args.set, also=("FACTS_SERVER_URL", "MODEL_TIMEOUT"))
+    if args.rehearse:
+        run.use_small_embedder()
+    names = args.only or list(materials.documents())
+    run.build(names)
+    counts = run.collect_facts(names, [])
+    run.save_facts(names, args.save)
+    print(f"{sum(counts.values())} facts from {len(counts)} collections are in {args.save}")
     return 0
 
 
@@ -185,7 +198,14 @@ def main(arguments: list[str] | None = None) -> int:
     p.add_argument("--save", metavar="FILE", help="where to save the score")
     p.add_argument("--rehearse", action="store_true", help="use a small embedder, for a PC without Ollama")
     p.add_argument("--embedder", default="", metavar="NAME", help="try an embedder from Hugging Face, inside this program")
+    p.add_argument("--facts", nargs="*", type=Path, metavar="FILE",
+                   help="connect facts too. The model reads the documents first, or give files that `facts` saved")
     p.add_argument("--no-rerank", action="store_true", help="leave out the reranker")
+    p = command("facts", collect, "let the model read the documents for facts, and save what it finds")
+    p.add_argument("--only", nargs="+", metavar="COLLECTION", help="only these collections")
+    p.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="another setting, such as FACTS_MODEL")
+    p.add_argument("--rehearse", action="store_true", help="use a small embedder, for a PC without Ollama")
+    p.add_argument("--save", type=Path, required=True, metavar="FILE", help="where to put it")
     command("links", follow, "follow a citation for every answer and see whether it opens the right place")
     p = command("compare", compare, "two saved scores side by side")
     p.add_argument("before")

@@ -1,0 +1,496 @@
+collection = "overclocking"
+
+[[question]]
+id = "overclocking-01"
+kind = "several"
+ask = "Why did COLDBOX stop with code 55 on 22 February, and which BIOS put it right for good?"
+answer = "BIOS 1.30 doesn't start with 1T above DDR4-3400. Version 1.41 fixed that."
+facts = ["1.30", "1.41"]
+proof = [
+    ["log-2025-spring.md", "DDR4-3600 CL14 1T no longer starts, code 55"],
+    ["kestrel-bios-notes.md", "Command rate 1T works again above DDR4-3400"],
+]
+
+[[question]]
+id = "overclocking-02"
+kind = "several"
+ask = "ANVIL got too much core voltage in August. How much too much, and which update ended it?"
+answer = "40 mV after sleep. BIOS 2.00 ended it."
+facts = ["40|0.04", "2.00"]
+proof = [
+    ["log-2025-autumn.md", "After sleep the core voltage reads 1.36 V in place of 1.32 V"],
+    ["kestrel-bios-notes.md", "The core voltage after sleep is right again"],
+]
+
+[[question]]
+id = "overclocking-03"
+kind = "several"
+ask = "Is the cache voltage that ANVIL runs now inside what the processor's maker allows for daily use?"
+answer = "Yes. It runs 1.22 V, and the limit for the Orrin 7 6850 is 1.25 V."
+facts = ["1.22", "1.25"]
+proof = [
+    ["rig-anvil.md", "Cache 3.9 GHz at 1.22 V"],
+    ["orrin-processors.md", "| Highest cache voltage for daily use | 1.30 V | 1.25 V |"],
+]
+
+[[question]]
+id = "overclocking-04"
+kind = "several"
+ask = "Could I use COLDBOX's ICE profile every day, going by the cache voltage?"
+answer = "No. ICE has the cache at 1.38 V, and the Orrin 9 6980 should stay at or under 1.30 V for daily use."
+facts = ["1.38", "1.30|1.3"]
+proof = [
+    ["rig-coldbox.md", "cache 4.2 GHz at 1.38 V"],
+    ["orrin-processors.md", "| Highest cache voltage for daily use | 1.30 V | 1.25 V |"],
+]
+
+[[question]]
+id = "overclocking-05"
+kind = "several"
+ask = "Which paste was on the processor when the April trial went wrong, and down to what temperature is it meant to work?"
+answer = "Ember 9, which works down to -40 °C. The pot was at -58 °C."
+facts = ["Ember 9", "40"]
+proof = [
+    ["log-2025-spring.md", "The paste was Ember 9"],
+    ["cooling.md", "| Ember 9 | -40 °C |"],
+]
+
+[[question]]
+id = "overclocking-06"
+kind = "several"
+ask = "What did the paste cost that was used in stage 1 of the Frostline Cup?"
+answer = "21. It was Nightjar X."
+facts = ["21", "Nightjar X"]
+proof = [
+    ["log-2025-spring.md", "this time with Nightjar X"],
+    ["shopping-and-loans.md", "10 April 2025: Nightjar X, 21"],
+]
+
+[[question]]
+id = "overclocking-07"
+kind = "several"
+ask = "Who has the memory kit that got 58.4 ns, and when does it come back?"
+answer = "Wren has the Slate 3600, until the end of January 2026."
+facts = ["Wren", "January"]
+proof = [
+    ["log-2024.md", "DDR4-3600 CL14 1T at 1.58 V. Latency 58.4 ns"],
+    ["memory-kits.md", "The Slate 3600 was in COLDBOX until 8 September 2025. Since then Wren has it on loan"],
+    ["shopping-and-loans.md", "Back by the end of January 2026"],
+]
+
+[[question]]
+id = "overclocking-08"
+kind = "several"
+ask = "How many points did Rook have after all three stages of the Frostline Cup?"
+answer = "72: 40 for stage 1, 32 for stage 2 and none for stage 3."
+facts = ["72"]
+proof = [
+    ["frostline-cup-2025-rules.md", "The best result in a stage earns 50 points, the second 40, the third 32"],
+    ["frostline-cup-2025-results.md", "2. Rook, 2,231"],
+    ["frostline-cup-2025-results.md", "Rook, 55.9 ns"],
+    ["frostline-cup-2025-results.md", "Rook's DDR4-4266 was left out"],
+]
+
+[[question]]
+id = "overclocking-09"
+kind = "several"
+ask = "Why didn't Rook's stage 3 result count, and which rule is that?"
+answer = "The screenshot didn't show the memory tab. Every result needs the processor tab, the memory tab and the wallpaper."
+facts = ["memory tab"]
+proof = [
+    ["frostline-cup-2025-results.md", "the screenshot doesn't show the memory tab"],
+    ["frostline-cup-2025-rules.md", "one screenshot with the processor tab, the memory tab and the contest wallpaper"],
+]
+
+[[question]]
+id = "overclocking-10"
+kind = "several"
+ask = "Until when could Rook have protested against the stage 3 results?"
+answer = "Until 5 November 2025, 48 hours after they were published on 3 November."
+facts = ["5 November|November 5"]
+proof = [
+    ["frostline-cup-2025-results.md", "Stage 3, published 3 November 2025"],
+    ["frostline-cup-2025-rules.md", "within 48 hours after the results of a stage are published"],
+]
+
+[[question]]
+id = "overclocking-11"
+kind = "several"
+ask = "Was the memory voltage in stage 2 still allowed?"
+answer = "Yes, just. It ran at 1.60 V, and the limit was 1.60 V."
+facts = ["1.60|1.6"]
+proof = [
+    ["log-2025-autumn.md", "DDR4-3600 CL13 1T at 1.60 V"],
+    ["frostline-cup-2025-rules.md", "DIMM voltage up to 1.60 V"],
+]
+
+[[question]]
+id = "overclocking-12"
+kind = "several"
+ask = "Could COLDBOX's WATER profile have been used for stage 2 of the cup with its memory voltage?"
+answer = "Yes. The profile has the memory at 1.55 V and up to 1.60 V was allowed."
+facts = ["1.55", "1.60|1.6"]
+proof = [
+    ["rig-coldbox.md", "memory DDR4-4000 CL16 2T at 1.55 V"],
+    ["frostline-cup-2025-rules.md", "DIMM voltage up to 1.60 V"],
+]
+
+[[question]]
+id = "overclocking-13"
+kind = "several"
+ask = "Does the WATER profile draw more than the 360 loop can take away?"
+answer = "No. Ten cores at 4.4 GHz and 1.35 V draw about 330 W, and the loop takes 360 W."
+facts = ["330", "360"]
+proof = [
+    ["rig-coldbox.md", "WATER: cores 4.4 GHz at 1.35 V"],
+    ["orrin-processors.md", "ten cores at 4.4 GHz and 1.35 V draw about 330 W"],
+    ["cooling.md", "The 360 loop takes 360 W"],
+]
+
+[[question]]
+id = "overclocking-14"
+kind = "several"
+ask = "Does the WATER profile need both processor connectors on the board?"
+answer = "Yes. It draws about 330 W, and one connector is enough only up to 300 W."
+facts = ["330", "300"]
+proof = [
+    ["orrin-processors.md", "ten cores at 4.4 GHz and 1.35 V draw about 330 W"],
+    ["kestrel-manual.md", "One of them is enough up to 300 W"],
+]
+
+[[question]]
+id = "overclocking-15"
+kind = "several"
+ask = "If I moved COLDBOX's processor with the WATER profile to ANVIL, what would the power supply lack?"
+answer = "A second processor cable. The Boreal 750 has one, which carries 300 W, and the profile draws about 330 W."
+facts = ["cable", "300"]
+proof = [
+    ["power-supplies.md", "| Processor cables | 1 | 2 |"],
+    ["power-supplies.md", "One processor cable carries 300 W at most"],
+    ["orrin-processors.md", "ten cores at 4.4 GHz and 1.35 V draw about 330 W"],
+]
+
+[[question]]
+id = "overclocking-16"
+kind = "several"
+ask = "Is one cable enough for the graphics card the way it is set in ANVIL now?"
+answer = "No. It is on FAST, which allows 450 W, and one cable carries 225 W. Use two."
+facts = ["450", "225"]
+proof = [
+    ["tarn-r90.md", "FAST, core 120 MHz above normal"],
+    ["tarn-r90.md", "FAST allows 450 W"],
+    ["power-supplies.md", "One graphics cable carries 225 W at most"],
+]
+
+[[question]]
+id = "overclocking-17"
+kind = "several"
+ask = "On 18 May the bench processor went out with code 00. What caused that?"
+answer = "It was too cold. The pot was at -118 °C, and the Orrin 9 6980 needs at least -115 °C to start."
+facts = ["118", "115"]
+proof = [
+    ["log-2025-spring.md", "It ended with code 00 at -118 °C"],
+    ["orrin-processors.md", "The Orrin 9 6980 needs at least -115 °C to start"],
+]
+
+[[question]]
+id = "overclocking-18"
+kind = "several"
+ask = "Would ANVIL's processor also have stopped starting at -118 degrees?"
+answer = "No. The Orrin 7 6850 starts down to -190 °C."
+facts = ["190"]
+proof = [
+    ["rig-anvil.md", "Processor: Orrin 7 6850"],
+    ["orrin-processors.md", "The Orrin 7 6850 starts at any temperature down to -190 °C"],
+]
+
+[[question]]
+id = "overclocking-19"
+kind = "several"
+ask = "Dry ice doesn't get to -118 degrees. What would I need for that, and what does the smallest order cost?"
+answer = "Liquid nitrogen. At least 25 litres at 3.20, so 80."
+facts = ["nitrogen", "80"]
+proof = [
+    ["cooling.md", "For anything colder I need liquid nitrogen"],
+    ["shopping-and-loans.md", "3.20 for a litre, and at least 25 litres"],
+]
+
+[[question]]
+id = "overclocking-20"
+kind = "several"
+ask = "Would the 4.5 GHz setting from October 2024 have counted as stable under the old rule? And under the new one?"
+answer = "Under the old rule yes, because it held for 41 minutes and 30 were enough. Under the new one no, because it takes 60 minutes."
+facts = ["41", "30", "60"]
+proof = [
+    ["log-2024.md", "at 1.38 V after 41 minutes"],
+    ["stability-tests.md", "Before 2025 I only ran the Cairn loop for 30 minutes"],
+    ["stability-tests.md", "Cairn loop for 60 minutes"],
+]
+
+[[question]]
+id = "overclocking-21"
+kind = "several"
+ask = "How far was ANVIL's hottest core from slowing down when I tried 4.5 GHz?"
+answer = "1 degree. It was at 93 °C, and the Orrin 7 6850 slows down at 94 °C."
+facts = ["93", "94"]
+proof = [
+    ["log-2024.md", "The hottest core was at 93 °C"],
+    ["orrin-processors.md", "| Slows down at | 98 °C | 94 °C |"],
+]
+
+[[question]]
+id = "overclocking-22"
+kind = "several"
+ask = "Which board revision does ANVIL have, and what is the fastest memory it can use?"
+answer = "Revision 1, so DDR4-3600."
+facts = ["1", "3600"]
+proof = [
+    ["rig-anvil.md", "Varn Kestrel X90, revision 1"],
+    ["kestrel-bios-notes.md", "Revision 1 boards stay at DDR4-3600"],
+]
+
+[[question]]
+id = "overclocking-23"
+kind = "several"
+ask = "Can I put the Slate 4000 into ANVIL and run it at its rated speed?"
+answer = "No. ANVIL has a revision 1 board, which stops at DDR4-3600."
+facts = ["3600", "revision 1|revision-1|first revision"]
+proof = [
+    ["rig-anvil.md", "Varn Kestrel X90, revision 1"],
+    ["kestrel-bios-notes.md", "Revision 1 boards stay at DDR4-3600"],
+    ["memory-kits.md", "DDR4-4000 CL19, 1.35 V"],
+]
+
+[[question]]
+id = "overclocking-24"
+kind = "several"
+ask = "Why couldn't I test the Slate 3600 at its rated speed on the first day of the new board?"
+answer = "BIOS 1.10 stops at DDR4-3400. Version 1.22 came on 22 November 2024."
+facts = ["3400", "1.10|1.22"]
+proof = [
+    ["log-2024.md", "BIOS 1.10 stops at DDR4-3400"],
+    ["kestrel-bios-notes.md", "1.22, 22 November 2024"],
+    ["memory-kits.md", "DDR4-3600 CL16, 1.35 V"],
+]
+
+[[question]]
+id = "overclocking-25"
+kind = "several"
+ask = "Can ANVIL still go back to BIOS 1.22 if it has to? And COLDBOX?"
+answer = "ANVIL can't: it has 2.00, which goes back no further than 1.41. COLDBOX can: it is on 1.41."
+facts = ["ANVIL", "COLDBOX", "1.41"]
+proof = [
+    ["rig-anvil.md", "BIOS 2.00 Cores 4.4 GHz at 1.30 V"],
+    ["kestrel-bios-notes.md", "After this version the board can't go back to one older than 1.41"],
+    ["rig-coldbox.md", "It stays on 1.41"],
+]
+
+[[question]]
+id = "overclocking-26"
+kind = "several"
+ask = "How much did the change of BIOS and the return to command rate 1T gain in latency between February and July 2025?"
+answer = "3.6 ns, from 61.9 to 58.3."
+facts = ["61.9", "58.3"]
+proof = [
+    ["log-2025-spring.md", "the latency went from 58.4 to 61.9 ns"],
+    ["log-2025-autumn.md", "COLDBOX starts at DDR4-3600 CL14 1T again: 58.3 ns"],
+]
+
+[[question]]
+id = "overclocking-27"
+kind = "several"
+ask = "Which of the two kits with Moro B chips gave the better latency on the bench machine in 2025, and how much better?"
+answer = "The Slate 3600, with 55.9 ns against 56.6 ns, so 0.7 ns."
+facts = ["3600", "55.9", "56.6"]
+proof = [
+    ["log-2025-autumn.md", "Latency 55.9 ns"],
+    ["log-2025-autumn.md", "DDR4-4000 CL16 2T at 1.55 V. Latency 56.6 ns"],
+    ["memory-kits.md", "| Slate 4000 | 4 x 8 GB | Moro B |"],
+]
+
+[[question]]
+id = "overclocking-28"
+kind = "several"
+ask = "The memory test in December 2024 gave errors. Which chips were those, and at what temperature do they start to?"
+answer = "Kyo D, which gives errors above 50 °C. The modules were at 53 °C."
+facts = ["Kyo D", "50"]
+proof = [
+    ["log-2024.md", "The modules were at 53 °C"],
+    ["memory-kits.md", "The Pell 3200 has been in ANVIL since 24 August 2024"],
+    ["memory-kits.md", "It gives errors above 50 °C"],
+]
+
+[[question]]
+id = "overclocking-29"
+kind = "several"
+ask = "Is the fan above ANVIL's memory still under warranty in June 2026?"
+answer = "Yes, until 28 December 2026."
+facts = ["December 2026"]
+proof = [
+    ["log-2024.md", "New fan, no errors"],
+    ["cooling.md", "replaced on 28 December 2024. It has a warranty of two years"],
+]
+
+[[question]]
+id = "overclocking-30"
+kind = "several"
+ask = "Moth said 1.35 V on the cache is fine. Is that still what people say?"
+answer = "No. In January 2025 Moth took it back, because the processor had worn, and Varn's support says 1.25 V or below for the 6850."
+facts = ["1.25", "Moth|took it back|worn|no longer"]
+proof = [
+    ["forum-cache-voltage.md", "I have to take back what I wrote"],
+    ["forum-cache-voltage.md", "On the 6850, stay at 1.25 V or below"],
+]
+
+[[question]]
+id = "overclocking-31"
+kind = "several"
+ask = "What is second prize in the cup, and do I have to wait for the one I ordered myself?"
+answer = "A Kettle mk3. Rook's own comes in February 2026."
+facts = ["mk3", "February"]
+proof = [
+    ["frostline-cup-2025-rules.md", "Second and third place win a Kettle mk3"],
+    ["shopping-and-loans.md", "Kettle mk3, 240, ordered. Comes in February 2026"],
+]
+
+[[question]]
+id = "overclocking-32"
+kind = "several"
+ask = "Who won the cup over all three stages, and with how many points?"
+answer = "Halden_K, with 140: 50, 40 and 50."
+facts = ["Halden_K", "140"]
+proof = [
+    ["frostline-cup-2025-results.md", "1. Halden_K, 2,318"],
+    ["frostline-cup-2025-results.md", "Halden_K, 55.2 ns"],
+    ["frostline-cup-2025-results.md", "1. Halden_K, DDR4-4400"],
+    ["frostline-cup-2025-rules.md", "The best result in a stage earns 50 points"],
+]
+
+[[question]]
+id = "overclocking-33"
+kind = "several"
+ask = "What processor voltage did the pot run need, and why was the LN2 switch not needed for it?"
+answer = "1.52 V. Without the switch the limit is 1.70 V."
+facts = ["1.52", "1.70|1.7"]
+proof = [
+    ["log-2025-spring.md", "Cores 5.1 GHz at 1.52 V"],
+    ["kestrel-manual.md", "raises the limits of the core voltage from 1.70 V to 1.95 V"],
+]
+
+[[question]]
+id = "overclocking-34"
+kind = "several"
+ask = "Which protection was off during my stage 1 run?"
+answer = "The overheating protection, because the LN2 switch was on."
+facts = ["overheat"]
+proof = [
+    ["log-2025-spring.md", "The switch LN2 was on"],
+    ["kestrel-manual.md", "turns off the overheating protection"],
+]
+
+[[question]]
+id = "overclocking-35"
+kind = "several"
+ask = "How much money went into the three memory kits, and which one gave the fastest memory speed?"
+answer = "755 in all. The Slate 4000 gave DDR4-4266."
+facts = ["755", "4000"]
+proof = [
+    ["memory-kits.md", "2 April 2024 | 310"],
+    ["memory-kits.md", "17 August 2024 | 265"],
+    ["memory-kits.md", "1 September 2025 | 180"],
+    ["log-2025-autumn.md", "DDR4-4266 CL17 2T at 1.62 V"],
+]
+
+[[question]]
+id = "overclocking-36"
+kind = "several"
+ask = "Which memory kit did I use in stage 3, and who sold it to me?"
+answer = "The Slate 4000, from Tamsin."
+facts = ["Slate 4000|SL-4410", "Tamsin"]
+proof = [
+    ["log-2025-autumn.md", "Frostline Cup, stage 3. DDR4-4266"],
+    ["memory-kits.md", "The Slate 4000 has been in COLDBOX since 9 September 2025"],
+    ["memory-kits.md", "180, used, from Tamsin"],
+]
+
+[[question]]
+id = "overclocking-37"
+kind = "several"
+ask = "Is ANVIL's current setting allowed as a daily setting under my own rule?"
+answer = "Yes. On 6 December 2025 it passed all three tests."
+facts = ["three|3"]
+proof = [
+    ["log-2025-autumn.md", "All three tests passed"],
+    ["stability-tests.md", "A setting for daily use has to pass all three"],
+]
+
+[[question]]
+id = "overclocking-38"
+kind = "several"
+ask = "How much cooler is ANVIL's hottest core now than when I first measured 4.4 GHz?"
+answer = "5 degrees: 79 °C now, 84 °C in October 2024."
+facts = ["79", "84"]
+proof = [
+    ["log-2024.md", "Hottest core 84 °C"],
+    ["log-2025-autumn.md", "Hottest core 79 °C"],
+]
+
+[[question]]
+id = "overclocking-39"
+kind = "several"
+ask = "Up to when can I still buy a second board like COLDBOX's new, and what am I willing to pay?"
+answer = "Until March 2026, up to 250."
+facts = ["March 2026", "250"]
+proof = [
+    ["shopping-and-loans.md", "Osk says the last ones are sold in March 2026"],
+    ["shopping-and-loans.md", "A second Kestrel X90, revision 2, up to 250"],
+    ["rig-coldbox.md", "Varn Kestrel X90, revision 2"],
+]
+
+[[question]]
+id = "overclocking-40"
+kind = "several"
+ask = "How long will the power supply of each machine still be under warranty?"
+answer = "ANVIL's Boreal 750 until May 2031, COLDBOX's Boreal 1200 until October 2034."
+facts = ["2031", "2034"]
+proof = [
+    ["power-supplies.md", "| Bought | May 2024 | October 2024 |"],
+    ["power-supplies.md", "| Warranty | 7 years | 10 years |"],
+    ["rig-anvil.md", "Power supply: Boreal 750"],
+    ["rig-coldbox.md", "Power supply: Boreal 1200"],
+]
+
+[[question]]
+id = "overclocking-41"
+kind = "none"
+ask = "What is the highest cache speed ANVIL reached under dry ice?"
+answer = "ANVIL was never cooled with dry ice in these notes."
+near = [["rig-coldbox.md", "cache 4.2 GHz at 1.38 V"]]
+
+[[question]]
+id = "overclocking-42"
+kind = "none"
+ask = "Which memory timings did Tamsin use for the 54.8 ns in stage 2?"
+answer = "The results only give the latency."
+near = [["frostline-cup-2025-results.md", "Tamsin, 54.8 ns"]]
+
+[[question]]
+id = "overclocking-43"
+kind = "none"
+ask = "How long is the warranty on the Kestrel X90 board?"
+answer = "No document says so."
+near = [["power-supplies.md", "| Warranty | 7 years | 10 years |"]]
+
+[[question]]
+id = "overclocking-44"
+kind = "none"
+ask = "What voltage does the Slate 4000 need for DDR4-4000 with command rate 1T?"
+answer = "It doesn't start with 1T at any voltage that was tried."
+near = [["log-2025-autumn.md", "With 1T it stops at code 55, whatever the voltage"]]
+
+[[question]]
+id = "overclocking-45"
+kind = "none"
+ask = "How many points did Rook get in the Frostline Cup of 2024?"
+answer = "The notes only cover the cup of 2025."
+near = [["frostline-cup-2025-results.md", "2. Rook, 2,231"]]

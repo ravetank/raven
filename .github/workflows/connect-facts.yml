@@ -1,0 +1,92 @@
+name: Connect facts
+
+# Does it help to collect facts beforehand and lead from one document to the
+# next? A small model reads the written collections for facts, and then every
+# question is asked with and without them.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/connected-facts]
+    paths: [app/facts.py, benchmark/questions/**, benchmark/documents/**, .github/workflows/connect-facts.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connect-facts-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HF: https://huggingface.co
+  MODEL: qwen3.5-4b
+
+jobs:
+  read:
+    name: Read ${{ matrix.collection }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    outputs:
+      overclocking: ${{ steps.found.outputs.overclocking }}
+      household: ${{ steps.found.outputs.household }}
+      workshop: ${{ steps.found.outputs.workshop }}
+      synths: ${{ steps.found.outputs.synths }}
+      videos: ${{ steps.found.outputs.videos }}
+    strategy:
+      fail-fast: false
+      matrix:
+        collection: [overclocking, household, workshop, synths, videos]
+    env:
+      COLLECTION: ${{ matrix.collection }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &install
+        name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Start the model
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet llama.cpp
+          curl -sSfL --retry 3 -o model.gguf "$HF/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf"
+          nohup llama-server -m model.gguf --port 8080 -c 24576 -np 2 --reasoning-budget 0 > model.log 2>&1 &
+          curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
+      - name: Read it for facts
+        run: >
+          uv run --no-sync python -m benchmark prepare --only "$COLLECTION" --without-models &&
+          uv run --no-sync python -m benchmark facts --only "$COLLECTION" --rehearse --save facts.json
+          --set FACTS_SERVER_URL=http://127.0.0.1:8080/v1 --set FACTS_MODEL="$MODEL" --set FACTS_AT_ONCE=2 --set MODEL_TIMEOUT=1200
+      - name: What it found
+        id: found
+        if: always()
+        run: |
+          tail -n 5 model.log
+          packed="$(gzip -9c facts.json | base64 -w0)"
+          echo "facts $packed"
+          echo "$COLLECTION=$packed" >> "$GITHUB_OUTPUT"
+
+  ask:
+    name: Ask with and without facts
+    needs: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *install
+      - name: Ask
+        env:
+          FOUND: ${{ toJSON(needs.read.outputs) }}
+        run: |
+          names="overclocking household workshop synths videos"
+          for name in $names; do echo "$FOUND" | jq -r ".$name" | base64 -d | gunzip > "facts-$name.json"; done
+          uv run --no-sync python -m benchmark prepare --only $names --without-models
+          uv run --no-sync python -m benchmark run --only $names --rehearse --set CONNECT_FACTS=False --save without.json
+          uv run --no-sync python -m benchmark run --only $names --rehearse --set FACTS_MODEL="$MODEL" --facts facts-*.json --save with.json
+          uv run --no-sync python -m benchmark compare without.json with.json --questions
+      - name: Every result, to compare later
+        run: for f in without with; do echo "$f $(gzip -9c $f.json | base64 -w0)"; done

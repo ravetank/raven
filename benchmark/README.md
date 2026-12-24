@@ -4,7 +4,7 @@ A fixed set of questions that shows whether a change made Raven better or worse.
 
 ## What is in it
 
-247 questions over nine collections and five kinds of use. 45 of them can't be answered from the documents, and Raven should say so.
+292 questions over ten collections and six kinds of use. 50 of them can't be answered from the documents, and Raven should say so.
 
 | Collection | Kind of use | Documents |
 |---|---|---|
@@ -16,6 +16,7 @@ A fixed set of questions that shows whether a change made Raven better or worse.
 | `papers` | research papers | 19 short papers that come with Python packages, as text |
 | `household` | household and work paperwork | written for this benchmark: a family's agreements, bills, manuals and letters |
 | `workshop` | household and work paperwork | written for this benchmark: a small joinery's invoices, minutes and rules |
+| `overclocking` | tuning notes and logs | written for this benchmark: two machines, a board's BIOS versions, bench logs, a contest and a forum thread. Most answers need two or three documents |
 | `videos` | video | written for this benchmark: captions of 14 videos, most of them the way automatic captions look |
 
 The people, companies and products in the written documents are invented. That is on purpose: a model can't know the answers from its training, so only a search can find them.
@@ -115,6 +116,14 @@ uv run python -m benchmark.pages make pages
 uv run python -m benchmark.pages read pages --reader raven-built-in
 uv run python -m benchmark.pages score pages
 ```
+
+## Facts from many documents
+
+```
+uv run python -m benchmark run --facts
+```
+
+Before it asks, this lets the model on the model server read every document for facts, as `python -m app.facts` does. Compare it with a run without `--facts`. The questions of the kind `several` are the ones it is meant for, and the others show whether it does harm. `python -m benchmark facts` only reads, and saves what the model listed, so that another computer can use it: `run --facts FILE`.
 
 ## Checking the citations
 
