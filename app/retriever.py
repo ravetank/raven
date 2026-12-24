@@ -18,7 +18,7 @@ from config.settings import (
 from app import facts
 from app.embedder import get_embedder
 from app.reranker import get_reranker
-from app.store import Collection, Passage
+from app.store import EVERYTHING, Collection, Passage
 
 
 # ── Reciprocal Rank Fusion ─────────────────────────────────────────────────────
@@ -122,7 +122,7 @@ class HybridRetriever:
 if __name__ == "__main__":
     query = " ".join(sys.argv[1:]) or "how does the lorebook system work?"
     print(f"\nQuery: {query}\n{'─'*60}")
-    for i, passage in enumerate(HybridRetriever(collection_name=DEFAULT_COLLECTION).retrieve(query), 1):
+    for i, passage in enumerate(HybridRetriever(collection_name=DEFAULT_COLLECTION or EVERYTHING).retrieve(query), 1):
         print(f"\n[{i}] {passage.details.get('title') or passage.file} (score: {passage.score:.4f})")
         print(f"     {passage.details.get('url', '')}")
         print(f"     {passage.text[:200].strip()}...")

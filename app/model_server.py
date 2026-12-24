@@ -33,6 +33,7 @@ log = logging.getLogger("raven")
 
 CONNECT_TIMEOUT = 5  # seconds
 ALWAYS_SENT = {"model", "messages", "stream"}
+NOT_A_WRITER = re.compile(r"embed|rerank|bge-|minilm|whisper|tts", re.I)
 
 
 @dataclass
@@ -67,7 +68,7 @@ class Heard:
 def not_answering(server: Server) -> RavenError:
     return RavenError(
         f"The model server at {server.url} isn't answering. Start it, or correct "
-        f"{server.name}_SERVER_URL in config/settings.py.",
+        f"{server.name}_SERVER_URL in settings.toml.",
         status=503, code="model_server_down",
     )
 
@@ -75,7 +76,7 @@ def not_answering(server: Server) -> RavenError:
 def too_slow() -> RavenError:
     return RavenError(
         f"The model server took longer than {MODEL_TIMEOUT:g} seconds to answer. It may still be "
-        "loading a model. Try again, or raise MODEL_TIMEOUT in config/settings.py.",
+        "loading a model. Try again, or raise MODEL_TIMEOUT in settings.toml.",
         status=504, code="model_server_slow",
     )
 
@@ -91,7 +92,7 @@ def _no_words(finish_reason: str | None) -> RavenError:
     if finish_reason == "length":
         return RavenError(
             "The model reached its length limit before it wrote an answer. Raise the length limit in the "
-            "chat app, or MAX_NEW_TOKENS in config/settings.py.",
+            "chat app, or MAX_NEW_TOKENS in settings.toml.",
             status=502, code="answer_empty",
         )
     return RavenError(
@@ -122,13 +123,13 @@ def refused(server: Server, status: int, body: str) -> RavenError:
     if status in (401, 403):
         return RavenError(
             f"The model server rejected Raven's key. Put the right one in the environment as RAVEN_{server.name}_KEY, "
-            f"or in config/settings.py as {server.name}_API_KEY. It said: {said}",
+            f"or in settings.toml as {server.name}_API_KEY. It said: {said}",
             status=502, code="model_server_key",
         )
     if status == 404:
         return RavenError(
             f"The model server doesn't know the model '{server.model}', or its address is wrong. Correct "
-            f"{server.name}_MODEL or {server.name}_SERVER_URL in config/settings.py. It said: {said}",
+            f"{server.name}_MODEL or {server.name}_SERVER_URL in settings.toml. It said: {said}",
             status=502, code="model_missing",
         )
     if status in (402, 429):
@@ -177,7 +178,33 @@ def _learn(server: Server, status: int, reply: str, body: dict) -> bool:
 
 
 def _client(server: Server) -> httpx.Client:
-    return httpx.Client(timeout=httpx.Timeout(MODEL_TIMEOUT, connect=CONNECT_TIMEOUT), headers=_headers(server))
+    client = httpx.Client(timeout=httpx.Timeout(MODEL_TIMEOUT, connect=CONNECT_TIMEOUT), headers=_headers(server))
+    if not server.model:
+        try:
+            server.model = first_model(server, client)
+        except BaseException:
+            client.close()
+            raise
+    return client
+
+
+def first_model(server: Server, client: httpx.Client) -> str:
+    """The first model that a server lists and that can write, for when none is named. Empty when it doesn't list them."""
+    reply = client.get(f"{server.url}/models")
+    try:
+        listed = [str(each["id"]) for each in reply.json()["data"]] if reply.is_success else None
+    except (ValueError, LookupError, TypeError):
+        listed = None
+    if listed is None:
+        return ""  # asking it a question will show what is wrong
+    able = [name for name in listed if not NOT_A_WRITER.search(name)]
+    if not able:
+        raise RavenError(
+            f"The model server at {server.url} has no model that writes answers yet. Load one there, such as with "
+            "'ollama pull qwen3.5:4b' for Ollama.", status=503, code="model_missing",
+        )
+    log.info("%s_MODEL is empty, so Raven uses the first one the server lists: %s", server.name, able[0])
+    return able[0]
 
 
 def check(server: Server = ANSWERS) -> str | None:

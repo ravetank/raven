@@ -1,9 +1,19 @@
+"""
+config/settings.py
+What Raven can be told, with the usual values. Don't change them here, because
+a new version of Raven replaces this file. Your own values go in settings.toml
+in the data folder, one to a line, such as ANSWER_MODEL = "qwen3".
+"""
+
 import os
 from pathlib import Path
 
+from config import own
+
 # ── Paths ──────────────────────────────────────────────────────────────────────
 BASE_DIR        = Path(__file__).resolve().parent.parent
-DATA_DIR        = BASE_DIR / "data"
+# Your documents, collections and settings. An installed Raven keeps them outside its own folder
+DATA_DIR        = Path(os.environ.get("RAVEN_HOME") or BASE_DIR / "data").resolve()
 RAW_DIR         = DATA_DIR / "raw"
 
 # ── Embedder: turns text into numbers that say what it means ───────────────────
@@ -22,7 +32,7 @@ EMBED_TEXT_FORMAT     = ""
 # ── Reranker: reads the question with each passage found, and sorts them ───────
 RERANKER_MODEL      = "hindsight-ai/hs-rerank-1"   # empty leaves it out
 RERANKER_MAX_LENGTH = 1024      # tokens of the question and the passage together. A model that reads less gets less
-RERANKER_DEVICE     = "cuda:1"  # empty means the graphics card with the most room, "cpu" the processor
+RERANKER_DEVICE     = ""        # empty means the graphics card with the most room, such as "cuda:1", and "cpu" the processor
 # A server with a rerank address, such as "http://localhost:8080/v1" for llama.cpp.
 # Empty means that Raven runs the reranker itself.
 RERANKER_SERVER_URL = ""
@@ -42,10 +52,12 @@ CHECKER_LIMIT       = 0.07      # from 0 to 1. Higher marks more sentences, and 
 #   OpenAI   "https://api.openai.com/v1"     Gemini    "https://generativelanguage.googleapis.com/v1beta/openai"
 #   Claude   "https://api.anthropic.com"     OpenRouter "https://openrouter.ai/api/v1"
 # A service on the internet gets your questions and the passages that fit them.
-ANSWER_SERVER_URL   = "http://172.23.64.1:5000/v1"
-# Keep a real key in the environment as RAVEN_ANSWER_KEY. This is the one TabbyAPI starts with.
-ANSWER_API_KEY      = os.environ.get("RAVEN_ANSWER_KEY", "TabbyAdminKey")
-ANSWER_MODEL        = "mistral-small"   # TabbyAPI and llama.cpp serve what is loaded, whatever stands here
+ANSWER_SERVER_URL   = "http://localhost:11434/v1"
+# Better kept in the environment as RAVEN_ANSWER_KEY
+ANSWER_API_KEY      = os.environ.get("RAVEN_ANSWER_KEY", "")
+# The model's name on that server. Empty means the first one it lists, which is right for
+# TabbyAPI, llama.cpp and vLLM, because they serve the one that is loaded.
+ANSWER_MODEL        = ""
 ANSWER_OPTIONS      = {}                # anything else the server takes, such as {"reasoning_effort": "low"}
 
 # ── Reading PDFs and pictures ──────────────────────────────────────────────────
@@ -63,7 +75,8 @@ SCAN_API_KEY        = os.environ.get("RAVEN_SCAN_KEY", "")
 READING_DEVICE      = os.environ.get("TORCH_DEVICE", "")
 
 # ── Collections ────────────────────────────────────────────────────────────────
-DEFAULT_COLLECTION  = "risuai_docs"
+# The collection for a question that names none. Empty means all of them together
+DEFAULT_COLLECTION  = ""
 
 # ── Retrieval ──────────────────────────────────────────────────────────────────
 DENSE_TOP_K         = 20    # candidates from vector search
@@ -129,8 +142,7 @@ RESEARCH_MODEL_PRICE = (0.0, 0.0)
 API_HOST            = os.environ.get("RAVEN_HOST", "127.0.0.1")
 API_PORT            = 8765          # chosen to avoid conflicts with TabbyAPI/Ollama
 # Your own key, which is then always asked for. Without one, Raven makes a key for the
-# network and keeps it in data/api_key. Set RAVEN_API_KEY rather than writing it here,
-# because this file goes to GitHub.
+# network and keeps it in data/api_key. Set RAVEN_API_KEY rather than writing it down.
 API_KEY             = os.environ.get("RAVEN_API_KEY", "")
 # How other devices reach Raven, such as "http://192.168.1.20:8765". Links to your own
 # documents start with it. Empty means that they are only opened on this computer.
@@ -168,3 +180,9 @@ Answer questions based on the provided context excerpts. When answering:
 - If the context does not contain enough information to answer fully, say so \
 explicitly and indicate what additional documentation would be needed.
 - Do not hallucinate. If you do not know, say so."""
+
+OWN_FILE            = DATA_DIR / "settings.toml"
+try:
+    own.apply(globals(), OWN_FILE)
+except own.WrongSetting as wrong:
+    raise SystemExit(str(wrong)) from None

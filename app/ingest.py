@@ -59,7 +59,7 @@ def collection_for(corpus: str) -> str:
     name = corpus.lower().replace("-", "_")
     # map known corpus dirs to friendly names
     if "risuai" in name or "kwaroran" in name:
-        return DEFAULT_COLLECTION
+        return DEFAULT_COLLECTION or "risuai_docs"
     return name
 
 
@@ -240,7 +240,7 @@ def ingest_corpus(corpus_dir: Path, collection_name: str, reset: bool = False) -
     if not is_allowed(corpus_dir):
         raise RavenError(
             f"The folder '{corpus_dir.name}' is outside data/raw. To use it, "
-            "add the place it leads to to ALLOWED_FOLDERS in config/settings.py.", 403, "folder_not_allowed",
+            "add the place it leads to to ALLOWED_FOLDERS in settings.toml.", 403, "folder_not_allowed",
         )
     if collection_name == store.EVERYTHING:
         raise RavenError(

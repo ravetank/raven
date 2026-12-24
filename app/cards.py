@@ -26,7 +26,7 @@ def pick(wanted: str, what: str, setting: str) -> str:
     best = f"cuda:{max(room, key=room.get)}" if room else "cpu"
     if wanted:
         log.warning(
-            "%s is set to %s, but Raven sees %d graphics card(s). It runs on %s%s. Set %s in config/settings.py.",
+            "%s is set to %s, but Raven sees %d graphics card(s). It runs on %s%s. Set %s in settings.toml.",
             what, wanted, len(cards), "the processor" if best == "cpu" else best,
             ", which is slower" if best == "cpu" else "", setting,
         )

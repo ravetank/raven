@@ -75,7 +75,6 @@ jobs:
       - name: Install the locked packages
         run: |
           uv sync --locked --extra cpu
-          uv pip install --torch-backend cpu torch torchvision
       - name: Fetch the documents and read them
         run: uv run --no-sync python -m benchmark prepare
       - name: Check every question against them

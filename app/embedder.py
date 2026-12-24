@@ -6,7 +6,7 @@ language, and says clearly when it can't.
 Most embedders were trained with a few fixed words in front of a question, and
 some also in front of a passage. Leaving them out costs accuracy, and no server
 adds them by itself. Raven knows them for the usual models. For any other one
-they can be set in config/settings.py.
+they can be set in settings.toml.
 """
 
 import httpx
@@ -94,15 +94,15 @@ def _key() -> dict[str, str]:
 def _not_answering() -> RavenError:
     if EMBED_SERVER_URL:
         way_out = f"The embedding server isn't answering at {EMBED_SERVER_URL}, so Raven can't search. Start it, or " \
-                  "correct EMBED_SERVER_URL in config/settings.py."
+                  "correct EMBED_SERVER_URL in settings.toml."
     else:
         way_out = f"Ollama isn't answering at {OLLAMA_BASE_URL}, so Raven can't search. Start Ollama, or correct " \
-                  "OLLAMA_BASE_URL in config/settings.py."
+                  "OLLAMA_BASE_URL in settings.toml."
     return RavenError(way_out, status=503, code="embedder_down")
 
 
 def _missing(name: str) -> RavenError:
-    way_out = "Load it there, or correct EMBED_MODEL in config/settings.py." if EMBED_SERVER_URL else \
+    way_out = "Load it there, or correct EMBED_MODEL in settings.toml." if EMBED_SERVER_URL else \
         f"Get it with: ollama pull {name}"
     return RavenError(f"{_server()} doesn't have the model '{name}'. {way_out}", status=503, code="embedder_missing")
 

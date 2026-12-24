@@ -17,6 +17,9 @@ sys.path.insert(0, str(ROOT))
 for _name in ("NO_PROXY", "no_proxy"):
     os.environ[_name] = ",".join(filter(None, [os.environ.get(_name), "127.0.0.1", "localhost"]))
 
+# Never the settings and documents of whoever runs the tests
+os.environ["RAVEN_HOME"] = str(ROOT / "tests" / "no-data-here")
+
 from tests.fakes import FakeCrossEncoder, FakeModelServer, FakeOllama  # noqa: E402
 
 
@@ -128,6 +131,8 @@ def raven(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "OLLAMA_BASE_URL", ollama.url)
     monkeypatch.setattr(settings, "ANSWER_SERVER_URL", model.url + "/v1")
     monkeypatch.setattr(settings, "CHECKER_MODEL", "")
+    monkeypatch.setattr(settings, "DEFAULT_COLLECTION", "risuai_docs")
+    monkeypatch.setattr(settings, "ANSWER_MODEL", "mistral-small")
     yield Raven(data, ollama, model, monkeypatch)
     ollama.stop()
     model.stop()

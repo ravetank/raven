@@ -10,7 +10,7 @@ Usage:
 
 Text that is in a PDF is taken as it is. Pages that are only a picture are read
 from the picture. app/reading.py does the reading, and the settings that start
-with SCAN_ in config/settings.py choose who reads the scans.
+with SCAN_ in settings.toml choose who reads the scans.
 """
 
 import argparse

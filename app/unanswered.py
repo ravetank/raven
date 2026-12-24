@@ -3,7 +3,7 @@ app/unanswered.py
 Remembers the questions that a collection couldn't answer, on this computer
 only. They are the best sign of what is missing in it. A question counts as
 unanswered when nothing was found, or when the answer cites no document.
-REMEMBER_UNANSWERED in config/settings.py turns this off.
+REMEMBER_UNANSWERED in settings.toml turns this off.
 """
 
 import logging

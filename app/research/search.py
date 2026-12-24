@@ -147,12 +147,12 @@ def service() -> Service | None:
         return None
     if settings.SEARCH_SERVICE not in SERVICES:
         raise RavenError(f"Raven knows no search service called '{settings.SEARCH_SERVICE}'. Set SEARCH_SERVICE in "
-                         f"config/settings.py to one of these: {', '.join(SERVICES)}, or \"\" for none.", 500, "search_unknown")
+                         f"settings.toml to one of these: {', '.join(SERVICES)}, or \"\" for none.", 500, "search_unknown")
     chosen = SERVICES[settings.SEARCH_SERVICE]
     if chosen.needs_key and not settings.SEARCH_API_KEY:
         raise RavenError(f"{chosen.title} needs your key. Put it in the environment as RAVEN_SEARCH_KEY.", 500, "search_key")
     if chosen.name == "searxng" and not settings.SEARCH_SERVER_URL:
-        raise RavenError("Say where your SearXNG runs: SEARCH_SERVER_URL in config/settings.py.", 500, "search_unknown")
+        raise RavenError("Say where your SearXNG runs: SEARCH_SERVER_URL in settings.toml.", 500, "search_unknown")
     return chosen
 
 

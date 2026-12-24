@@ -31,7 +31,7 @@ from app.model_server import AnswerStream, complete
 from app.retriever import HybridRetriever
 from app.splitting import count_tokens
 from app.sources import as_data, as_text, with_citations
-from app.store import Passage
+from app.store import EVERYTHING, Passage
 
 
 NOTHING_FOUND = "No relevant documentation found for that query."
@@ -219,7 +219,7 @@ class QueryEngine:
             print(chunk, end="", flush=True)
     """
 
-    def __init__(self, collection_name: str = DEFAULT_COLLECTION):
+    def __init__(self, collection_name: str = DEFAULT_COLLECTION or EVERYTHING):
         self.retriever = HybridRetriever(collection_name=collection_name)
         self.collection_name = collection_name
 

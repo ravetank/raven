@@ -197,12 +197,12 @@ class Research:
         run.parent = parent
         if not run.starts and not service():
             raise RavenError("Raven has no way to search the web yet. Choose a search service with SEARCH_SERVICE in "
-                             "config/settings.py, or give it pages to start from.", 400, "no_search")
+                             "settings.toml, or give it pages to start from.", 400, "no_search")
         try:
             run._understood(*understand(request, run.purse))
         except LimitReached:
             raise RavenError(f"Your limit of ${run.purse.limit:.2f} is too small for even one search. Raise "
-                             "RESEARCH_LIMIT in config/settings.py.", 400, "limit_too_small") from None
+                             "RESEARCH_LIMIT in settings.toml.", 400, "limit_too_small") from None
         return run
 
     def answer(self, said: str) -> None:

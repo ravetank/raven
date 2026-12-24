@@ -3,7 +3,7 @@ app/offline.py
 Offline mode: Raven opens no connection to the internet, whatever the settings,
 a library or a document would have it do.
 
-Turn it on with OFFLINE in config/settings.py, or for one run with
+Turn it on with OFFLINE in settings.toml, or for one run with
 RAVEN_OFFLINE=1. Servers on this computer and its own network still work. The
 models have to be there already, so use Raven once before you turn it on.
 Models that a library loads by itself are told to stay offline, and anything
@@ -60,7 +60,7 @@ def why(error: BaseException | None) -> RavenError | None:
     while error:
         if getattr(error, "by_raven", False):
             return RavenError(
-                f"{error} Use a server on your own network, or turn offline mode off: OFFLINE in config/settings.py, "
+                f"{error} Use a server on your own network, or turn offline mode off: OFFLINE in settings.toml, "
                 "and RAVEN_OFFLINE in the environment.", status=503, code="offline",
             )
         error = error.__cause__ or error.__context__
@@ -71,11 +71,11 @@ def refuse(what: str) -> None:
     """The same for a request to the service."""
     if settings.OFFLINE:
         raise RavenError(f"{what} needs the internet, and Raven is offline. Turn offline mode off first: OFFLINE in "
-                         "config/settings.py, and RAVEN_OFFLINE in the environment.", status=503, code="offline")
+                         "settings.toml, and RAVEN_OFFLINE in the environment.", status=503, code="offline")
 
 
 def needs_the_internet(what: str) -> None:
     """Ends a program that has nothing to do offline, with the reason."""
     if settings.OFFLINE:
         sys.exit(f"✗ {what} fetches from the internet, and Raven is offline. Turn offline mode off first: "
-                 "OFFLINE in config/settings.py, and RAVEN_OFFLINE in the environment.")
+                 "OFFLINE in settings.toml, and RAVEN_OFFLINE in the environment.")

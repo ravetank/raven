@@ -61,7 +61,7 @@ class RerankerOnServer:
         except (httpx.HTTPError, httpx.InvalidURL) as error:
             raise offline.why(error) or RavenError(
                 f"The reranker's server isn't answering at {RERANKER_SERVER_URL}. Start it, or correct "
-                "RERANKER_SERVER_URL in config/settings.py. Without an address there, Raven runs the reranker itself.",
+                "RERANKER_SERVER_URL in settings.toml. Without an address there, Raven runs the reranker itself.",
                 status=503, code="reranker_unavailable",
             ) from error
         if reply.is_error:

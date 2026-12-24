@@ -184,7 +184,7 @@ def _pick_collection(request: "ChatCompletionRequest") -> str:
     if request.collection is not None:
         wanted = request.collection
     elif request.model in ("", ANSWER_MODEL):
-        wanted = DEFAULT_COLLECTION
+        wanted = DEFAULT_COLLECTION or store.EVERYTHING
     else:
         wanted = request.model
 

@@ -106,7 +106,7 @@ def _refusal(scope) -> RavenError | None:
     if origin and not (
         LOCAL_ORIGINS.fullmatch(origin) or origin in ALLOWED_ORIGINS or urlsplit(origin).netloc == headers.get("host")
     ):
-        log.warning("Refused a web page from %s. To let it in, add it to ALLOWED_ORIGINS in config/settings.py", origin)
+        log.warning("Refused a web page from %s. To let it in, add it to ALLOWED_ORIGINS in settings.toml", origin)
         return RavenError("This website may not use Raven.", 403, "origin_not_allowed")
 
     if scope["path"] == "/health" and not scope.get("query_string"):
