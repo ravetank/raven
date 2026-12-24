@@ -4,11 +4,12 @@ import json
 import re
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from benchmark import __main__ as command
-from benchmark import materials, review, run, scoring
+from benchmark import materials, rerankers, review, run, scoring
 from benchmark.question_set import (
     USES,
     Question,
@@ -521,3 +522,41 @@ def test_the_storage_comparison_measures_ravens_own(raven, monkeypatch):
     result = stores.measure("lancedb", stores.Passages(400), raven.data)
     assert result["meaning, right ones found, %"] == result["meaning in one folder, right ones found, %"] == 100
     assert result["words, ms"] > 0 and result["disk, MB"] > 0
+
+
+# ── the reranker comparison ───────────────────────────────────────────────────
+
+FOUND = [
+    {"id": "one", "ask": "the fuse", "parts": 1, "texts": ["a lamp", "the fuse"], "proves": [[], [0]]},
+    {"id": "two", "ask": "red lamp", "parts": 2, "texts": ["red lamp", "no", "the other half"], "proves": [[0], [], [1]]},
+]
+
+
+def test_a_place_counts_once_for_every_part_of_the_proof():
+    assert rerankers.places(FOUND[1], [2, 1, 0]) == [3, 1]
+    assert rerankers.places(FOUND[1], [0, 1]) == [1, None]
+
+
+def test_rerankers_are_compared_on_the_same_passages(monkeypatch, tmp_path, capsys):
+    class Stand:
+        def __init__(self, name, length):
+            self.name = name
+
+        def score(self, question, texts):
+            return [float(len(set(question.split()) & set(text.split()))) for text in texts]
+
+    monkeypatch.setattr(rerankers, "CrossEncoder", Stand)
+    monkeypatch.setattr(rerankers, "LateInteraction", Stand)
+    monkeypatch.setattr(rerankers, "candidates", lambda: list(FOUND))
+    rerankers.main(["stand-in", "some/LateOn", "--save", str(tmp_path / "scores.json")])
+    lines = {tuple(line.split()[:2]): line.split() for line in capsys.readouterr().out.splitlines() if line}
+    assert lines["no", "reranker"][-4:] == ["0.0", "100.0", "100.0", "2"]
+    assert lines["stand-in", "30"][-4:] == ["50.0", "100.0", "100.0", "2"]
+    assert json.loads((tmp_path / "scores.json").read_text())["some/LateOn"]["scores"]["one"] == [0, 2]
+
+
+def test_a_comparison_stops_when_the_time_is_up(monkeypatch):
+    monkeypatch.setattr(rerankers, "CrossEncoder", lambda name, length: SimpleNamespace(score=lambda q, t: [0.0] * len(t)))
+    clock = iter(range(0, 10_000, 40))
+    monkeypatch.setattr(rerankers.time, "perf_counter", lambda: next(clock))
+    assert len(rerankers.measure("stand-in", FOUND * 5, 512, 1)["scores"]) == 1

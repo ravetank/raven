@@ -1,0 +1,54 @@
+name: Compare rerankers
+
+# Every reranker sorts the same 30 passages for the benchmark's questions.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/reranker-choice]
+    paths: [benchmark/rerankers.py, .github/workflows/compare-rerankers.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-rerankers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sort:
+    name: ${{ matrix.model }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        length: [1024]
+        model:
+          - Qwen/Qwen3-Reranker-0.6B
+          - BAAI/bge-reranker-v2-m3
+          - mixedbread-ai/mxbai-rerank-base-v2
+          - ibm-granite/granite-embedding-reranker-english-r2
+          - Horizon-Labs/multilingual-reranker-base
+          - Horizon-Labs/multilingual-reranker-small
+          - hindsight-ai/hs-rerank-1
+          - lightonai/LateOn
+        include:
+          - { model: cross-encoder/ms-marco-MiniLM-L-6-v2, length: 512 }
+    env:
+      MODEL: ${{ matrix.model }}
+      LENGTH: ${{ matrix.length }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the locked packages, with PyTorch for the processor
+        run: |
+          pipx install "uv==0.11.32"
+          uv sync --locked --no-install-package torch --no-install-package torchvision $(uv export --frozen --no-emit-project --no-hashes --no-annotate -q | grep -oE '^(nvidia|cuda|triton)[a-z0-9-]*' | sort -u | sed 's/^/--no-install-package /')
+          uv pip install --torch-backend cpu torch torchvision
+      - name: Prepare the documents
+        run: uv run --no-sync python -m benchmark prepare
+      - name: Sort
+        run: uv run --no-sync python -m benchmark.rerankers "$MODEL" --length "$LENGTH" --save scores.json
+      - name: Every score, to compare later
+        run: echo "scores $(gzip -9c scores.json | base64 -w0)"
