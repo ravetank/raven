@@ -80,7 +80,7 @@ jobs:
           OLLAMA_CONTEXT_LENGTH=12288 nohup ollama serve > ollama.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:11434/api/version
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          ollama pull qwen3-embedding:0.6b > /dev/null 2>&1
+          ollama pull embeddinggemma-2:270m > /dev/null 2>&1
           ollama pull qwen3:1.7b > /dev/null 2>&1
           ollama list
       - name: From documents to answers
