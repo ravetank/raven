@@ -80,8 +80,6 @@ def fitted(said: object, wanted: dict) -> object:
         return {name: fitted(said[name], part) for name, part in wanted["properties"].items() if name in said}
     if kind == "array":
         return [fitted(each, wanted["items"]) for each in said if each is not None] if isinstance(said, list) else []
-    if kind == "integer" and isinstance(said, str):
-        return int(said) if said.strip().isdecimal() else 0
     return "" if said is None or isinstance(said, (list, dict)) else said
 
 
