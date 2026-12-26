@@ -571,8 +571,9 @@ def test_a_setting_is_checked_saved_reset_and_used(settings_page, changing):
     expect(page.get_by_text("starts again")).to_have_count(0, timeout=60000)
     expect(page.get_by_label("Passages sent with a question")).to_have_value("12")
     expect(page.get_by_text("new setting saved")).to_be_hidden()
-    page.get_by_role("button", name="Reset to 10").click()
-    expect(page.get_by_label("Passages sent with a question")).to_have_value("10")
+    page.get_by_role("button", name="Reset to 10").click()  # perhaps before the new start is over, and then it is kept after it
+    expect(page.get_by_label("Passages sent with a question")).to_have_value("10", timeout=60000)
+    expect(page.get_by_text("starts again")).to_have_count(0, timeout=60000)
     page.get_by_role("button", name="Use now").click()
     page.get_by_label("Passages sent with a question").fill("14")  # while the new start goes on
     page.get_by_label("Passages sent with a question").press("Enter")
