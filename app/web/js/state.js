@@ -2,7 +2,7 @@
 
 import { get } from './api.js';
 
-export const state = { name: document.title, collections: [], jobs: [], kinds: [], leaves: [], ready: true, here: true, remembers: true, version: '', run: '' };
+export const state = { name: document.title, collections: [], jobs: [], kinds: [], leaves: [], ready: true, here: true, remembers: true, version: '', run: '', starting: false };
 const listeners = new Set();
 let timer = 0;
 
