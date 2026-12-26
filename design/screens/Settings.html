@@ -29,7 +29,7 @@
       { name: 'Search service for research', says: 'It finds web pages. Your search words go to the one you pick, never your documents.', normal: 'Normally none, until you add a key.', choices: ['Tavily, 1,000 free a month', 'Brave', 'My own SearXNG', 'None, I give the links'] },
       { name: 'Instructions for the model', says: 'What Raven tells the model before each answer, such as the tone or the language.', normal: 'Normally short, with links to the sources.', choices: ['Raven’s own', 'Mine'] },
       { name: 'Updates', says: 'A new version keeps your collections, and you can go back to the one before.', normal: 'Normally Raven looks once a week, sends only its version number, and waits for your yes.', choices: ['Tell me and wait', 'Install at night', 'Never look'] },
-      { name: 'Colours', says: 'Light, dark, or the same as Windows.', normal: 'Normally the same as Windows.', choices: ['Same as Windows', 'Light', 'Dark'] },
+      { name: 'Colours', says: 'Dark, light, or the same as Windows.', normal: 'Normally dark.', choices: ['Dark', 'Light', 'Same as Windows'] },
     ];
     const shown = all.filter((one) => `${one.name} ${one.says}`.toLowerCase().includes(find.trim().toLowerCase()));
     return {

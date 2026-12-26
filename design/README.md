@@ -3,20 +3,29 @@
 These are drawings for approval, not the app. Nothing here runs in Raven.
 
 - `screens/`: the inside of each screen.
-- `look.css`: colours, type and shared parts, light and dark.
+- `look.css`: colours, type and shared parts. Dark is the look. `.light` changes it.
 - `screens.toml`: the order, sizes and titles.
 - `build.py`: puts them together as pages for a design canvas: `python design/build.py FOLDER`.
+- `contrast.py`: checks that every pair of colours can be read.
+
+## Dark, always
+
+Raven opens dark: on the first start, on a phone, in every window and explanation, whatever
+Windows is set to. Light exists only as a choice in Settings, for people who want it.
+Nothing lights up white while a page loads, and no explanation or selected row turns pale.
 
 ## The idea
 
 Raven proves its answers, so proof is what stands out. One colour, a highlighter yellow, marks
-the exact words behind an answer and is used for nothing else but the name and what plays
-them. Everything around it is quiet: deep aubergine for the menu and the main buttons, a pale ground, plain cards.
+the exact words behind an answer and is used for nothing else but the name, the number that
+opens them and what plays them. In the dark, marked words glow yellow on a deep olive stroke with a yellow line
+under them, so a long passage never becomes a bright block. Everything around it is quiet: near-black
+aubergine, cards one step lighter, and one soft pink for buttons and links.
 
 - **Type:** Atkinson Hyperlegible Next, drawn by the Braille Institute for people with low vision. It keeps 0 and O, and 1, l and I, apart, which matters for part numbers and versions. Its licence (SIL Open Font License) allows a sale.
 - **The name** sits on a highlighter stroke. Any name fits there, because the final one isn't chosen yet.
 - **Doubt has its own sign:** a dotted line under a sentence that goes further than its source. It never relies on colour alone.
-- **Contrast:** text has at least 5 to 1 against what is behind it, in both light and dark.
+- **Contrast:** text has at least 7 to 1 against what is behind it in the dark, and 5 to 1 in light. Edges, bars and focus rings have at least 3 to 1.
 
 - **Explanations have two layers.** One plain line is always there. A question mark opens the rest by mouse, keyboard or touch: what it changes, when to raise it and when to lower it.
 - **Settings have two sides.** Simple is for newcomers. Everything gives each job its own model, address and key, plus the numbers behind reading, searching and answering.

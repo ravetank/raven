@@ -5,7 +5,7 @@ made = "2026-12-24T00:30:00Z"
 x = -520
 y = 0
 w = 400
-text = "The documents, numbers and websites on these screens are invented. Every screen has a dark version: open it, then Tweaks, then dark."
+text = "The documents, numbers and websites on these screens are invented. Raven always opens dark. Light is a switch in Settings, for people who want it."
 
 [[rows]]
 title = "Start, and add documents"
@@ -59,14 +59,6 @@ title = "On a phone"
 w = 390
 h = 844
 fixed = true
-[[rows.screens]]
-name = "AskDark"
-from = "Ask"
-title = "The same answer in the dark"
-menu = "Ask"
-dark = true
-w = 1440
-h = 920
 
 [[rows]]
 title = "Find what you don’t have yet"

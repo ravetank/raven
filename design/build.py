@@ -44,12 +44,11 @@ def menu(current: str, sent: str) -> str:
 
 def page(name: str, about: dict) -> str:
     """One whole page of the canvas."""
-    body = (HERE / "screens" / f"{about.get('from', name)}.html").read_text(encoding="utf-8")
+    body = (HERE / "screens" / f"{name}.html").read_text(encoding="utf-8")
     logic = ""
     if found := re.search(r"<script>(.*?)</script>", body, re.S):
         logic, body = found[1].strip("\n"), body[:found.start()]
-    dark = str(about.get("dark", False)).lower()
-    props = {"dark": {"editor": "boolean", "default": about.get("dark", False)},
+    props = {"light": {"editor": "boolean", "default": False},
              "$preview": {"width": about["w"], "height": about["h"]}}
     side = menu(about["menu"], about.get("sent", NOTHING)) if about.get("menu") else ""
     logic = logic or "  values() {\n    return {};\n  }"
@@ -65,7 +64,7 @@ def page(name: str, about: dict) -> str:
 <helmet>
 <link rel="stylesheet" href="{FONTS}">
 <style>
-body{{margin:0}}
+body{{margin:0;background:#170d1c}}
 {(HERE / "look.css").read_text(encoding="utf-8").strip()}
 </style>
 </helmet>
@@ -78,7 +77,7 @@ body{{margin:0}}
 class Component extends DCLogic {{
 {logic}
   renderVals() {{
-    return {{ yes: true, look: (this.props.dark ?? {dark}) ? 'app dark' : 'app', ...this.values() }};
+    return {{ yes: true, look: this.props.light ? 'app light' : 'app', ...this.values() }};
   }}
 }}
 </script>
