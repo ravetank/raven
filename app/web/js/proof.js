@@ -98,6 +98,7 @@ function paper(side, body, { found: first, source, ask, quote, signal }) {
   const look = () => {
     const printed = Boolean(localStorage.getItem(SHADE));
     sheet.classList.toggle('printed', printed);
+    shade.hidden = document.documentElement.classList.contains('light');
     shade.textContent = printed ? 'Dark' : 'As printed';
     sheet.style.width = `${LARGER[size] * 100}%`;
     smaller.disabled = size === 0;

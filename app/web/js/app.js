@@ -1,22 +1,23 @@
 // The frame around every page: the menu, going from one page to the next, and the keys.
 
 import { keepKey, onKeyWanted } from './api.js';
-import { button, dialog, h, picture } from './dom.js';
+import { button, count, dialog, h, picture } from './dom.js';
 import { atWork, listen, refresh, state } from './state.js';
 
-const PAGES = { '': () => import('./home.js'), q: () => import('./talk.js'), ask: () => import('./talk.js'), library: () => import('./library.js'), add: () => import('./add.js'), start: () => import('./start.js') };
-const TITLES = { '': 'Ask', library: 'Library', add: 'Add documents', start: 'First start' };
+const PAGES = { '': () => import('./home.js'), q: () => import('./talk.js'), ask: () => import('./talk.js'), library: () => import('./library.js'), add: () => import('./add.js'), start: () => import('./start.js'), settings: () => import('./settings.js') };
+const TITLES = { '': 'Ask', library: 'Library', add: 'Add documents', start: 'First start', settings: 'Settings' };
 const MENU = [
   ['', '#/', 'Ask', '<path d="M4 5h16v11H11l-5 4v-4H4z"/>'],
   ['library', '#/library', 'Library', '<path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3-1 2 15-3 1z"/>'],
   ['add', '#/add', 'Add documents', '<path d="M12 5v14M5 12h14"/>'],
+  ['settings', '#/settings', 'Settings', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'],
 ];
 const page = document.getElementById('page');
 let clean = null, going = 0;
 
 // ── the menu ──
 const items = h('ul', {}, MENU.map(([key, href, words, paths]) => h('li', {}, h('a', { href, 'data-key': key }, picture(paths), words))));
-const busy = h('a', { class: 'busy', href: '#/add', hidden: true }), leaves = h('p', {}), under = h('div', { class: 'under' }, busy, button('Keyboard shortcuts', () => keys(), 'btn bare keys-hint'), leaves);
+const busy = h('a', { class: 'busy', href: '#/add', hidden: true }), leaves = h('p', {}), fresh = h('div', { class: 'busy', hidden: true }), under = h('div', { class: 'under' }, busy, fresh, button('Keyboard shortcuts', () => keys(), 'btn bare keys-hint'), leaves);
 document.getElementById('side').append(items, under);
 
 const menu = () => {
@@ -26,6 +27,11 @@ const menu = () => {
     const [job] = work, bar = h('progress', { class: 'bar', 'aria-label': 'How far it is' });
     if (job.of) { bar.max = job.of; bar.value = job.done; }
     busy.replaceChildren(h('span', {}, job.state === 'paused' ? 'Paused' : job.of ? `Reading, ${job.done} of ${job.of} done` : 'Reading'), bar);
+  }
+  fresh.hidden = !state.waiting || location.hash.startsWith('#/settings');
+  if (!fresh.hidden && fresh.dataset.waiting !== String(state.waiting)) {
+    fresh.dataset.waiting = String(state.waiting);
+    fresh.replaceChildren(h('span', {}, `${count(state.waiting, 'new setting')} not in use yet`), button('Use now', async () => { const { use } = await PAGES.settings(); delete fresh.dataset.waiting; await use(fresh); }, 'btn bare'));
   }
   leaves.textContent = state.leaves.length ? state.leaves.join(' ') : 'With your settings, nothing leaves this computer.';
 };
@@ -41,6 +47,7 @@ async function go() {
   clean?.();
   clean = null;
   document.querySelectorAll('dialog[open]').forEach((each) => each.close());
+  menu();
   page.replaceChildren();
   document.title = TITLES[key] ? `${TITLES[key]} · ${state.name}` : state.name;
   for (const link of items.querySelectorAll('a')) { const here = link.dataset.key === (['q', 'ask'].includes(key) ? '' : key); if (here) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); }
@@ -72,7 +79,7 @@ function trouble(error) {
 
 // ── keys. Every one needs Ctrl or Alt, or is Escape, so that typing or speaking never sets one off ──
 const SHORT = [
-  ['Anywhere', [['Ask a new question', 'Ctrl', 'K'], ['Library', 'Alt', 'L'], ['Add documents', 'Alt', 'N'], ['This list', 'Ctrl', '/']]],
+  ['Anywhere', [['Ask a new question', 'Ctrl', 'K'], ['Library', 'Alt', 'L'], ['Add documents', 'Alt', 'N'], ['Settings', 'Ctrl', ','], ['This list', 'Ctrl', '/']]],
   ['In an answer', [['Stop writing', 'Esc'], ['Next source', 'Alt', '↓'], ['Source before', 'Alt', '↑'], ['Copy with sources', 'Alt', 'C']]],
 ];
 function keys() {
@@ -86,6 +93,7 @@ const ask = () => { if (location.hash === '#/' || !location.hash) document.getEl
 addEventListener('keydown', (event) => {
   if (event.isComposing || event.repeat && event.key === 'Escape') return;
   const ctrl = (event.ctrlKey || event.metaKey) && !event.altKey, alt = event.altKey && !event.ctrlKey && !event.metaKey, letter = event.key.toLowerCase(), at = event.target;
+  if (ctrl && letter === ',') { event.preventDefault(); location.hash = '#/settings'; return; }
   const covered = document.querySelector('dialog[open]');
   if (ctrl && (letter === '/' || event.code === 'Slash')) { event.preventDefault(); keys(); return; }
   if (covered) return;

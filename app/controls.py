@@ -40,7 +40,7 @@ def everything(here: bool = True) -> dict:
     return {
         "settings": [_one(each, mine, jobs.get(each.name, ""), here) for each in explained.read()],
         "simple": list(in_words.SIMPLE), "file": str(settings.OWN_FILE) if here else "", "can_undo": _before().exists(),
-        "waiting": _waiting(mine), "setups": [{"name": name, "own": True} for name in _setups()] + [{"name": name, "own": False} for name in READY_MADE],
+        "waiting": waiting(), "setups": [{"name": name, "own": True} for name in _setups()] + [{"name": name, "own": False} for name in READY_MADE],
         "jobs": [{"key": key, "title": title, "about": about, "parts": parts, "now": _in_use(key)} for key, (title, about, parts) in in_words.JOBS.items()],
         "autostart": autostart.is_on() if here else None, "stale": stale(),
     }
@@ -239,9 +239,9 @@ def undo() -> None:
     _before().write_text(now, "utf-8")
 
 
-def _waiting(mine: dict) -> int:
+def waiting() -> int:
     """How many settings differ from those that this Raven began with."""
-    then, given = _after({}, mine), {each.name for each in explained.read() if each.variable and os.environ.get(each.variable)}
+    then, given = _after({}, own.read(settings.OWN_FILE)), {each.name for each in explained.read() if each.variable and os.environ.get(each.variable)}
     return sum(not _same(then[each.name], getattr(settings, each.name)) for each in explained.read() if each.name not in given)
 
 

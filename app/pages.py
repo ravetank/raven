@@ -12,6 +12,7 @@ import os
 import re
 import sys
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Request
@@ -83,7 +84,7 @@ def state(request: Request) -> dict:
         "name": product.NAME, "version": cli.version(), "here": _is_here(request), "collections": library.collections(),
         "leaves": outside.what_leaves(), "offline": settings.OFFLINE, "remembers": settings.REMEMBER_CONVERSATIONS,
         "ready": bool(settings.ANSWER_MODEL or "ANSWER_SERVER_URL" in own.read(settings.OWN_FILE)), "jobs": [job.as_dict() for job in jobs.everything()],
-        "kinds": sorted(_readable_kinds()), "went_back": bool(os.environ.get(restarting.WENT_BACK)), "address": f"{request.url.scheme}://{request.url.hostname}",
+        "kinds": sorted(_readable_kinds()), "waiting": controls.waiting(), "went_back": bool(os.environ.get(restarting.WENT_BACK)),
     }
 
 
@@ -492,6 +493,12 @@ def save_settings(new: Changes, request: Request) -> dict:
     here = _is_here(request)
     done = controls.save(new.changes, here)
     return done | controls.everything(here)
+
+
+@router.get("/app/api/settings/where")
+def where(url: str) -> dict:
+    """Whether an address is on the internet, so that the page can say what would leave."""
+    return {"outside": outside.is_outside(url), "host": urlsplit(url).hostname or ""}
 
 
 @router.post("/app/api/settings/undo")
