@@ -5,7 +5,7 @@ name: Trial of the app's window
 on:
   workflow_dispatch:
   push:
-    paths: [window/**, trial/**, .github/workflows/window-trial.yml]
+    paths: [window/**, trial/**, tools/show_pictures.py, .github/workflows/window-trial.yml]
 
 permissions:
   contents: read
@@ -44,6 +44,9 @@ jobs:
           else
             python trial/watch.py window/target/release/raven-window.exe
           fi
+      - name: What it looked like
+        if: always()
+        run: python tools/show_pictures.py show trial/shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
