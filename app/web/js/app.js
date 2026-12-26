@@ -70,7 +70,7 @@ async function go() {
 }
 
 /** Go on by itself as soon as the program behind the pages answers again. */
-function wait() { setTimeout(() => { if (page.querySelector('.trouble[role=alert], .starting')) begin(); }, state.starting ? 1000 : 3000); }
+function wait() { setTimeout(() => { if (state.starting) wait(); else if (page.querySelector('.trouble[role=alert], .starting')) begin(); }, state.starting ? 500 : 3000); }
 
 function trouble(error) {
   if (!error.code) console.error(error);
