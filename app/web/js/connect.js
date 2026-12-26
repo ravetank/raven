@@ -36,7 +36,8 @@ export async function show(page) {
 
   const leaves = () => h('section', { class: 'card stack' }, h('h2', {}, 'What leaves this computer with your settings'),
     now.leaves.length ? h('div', { class: 'scroll', tabIndex: 0, role: 'region', 'aria-label': 'What leaves this computer' }, h('table', {}, h('thead', {}, h('tr', {}, ['What', 'To whom', 'Because of'].map((each) => h('th', { scope: 'col' }, each)))),
-      h('tbody', {}, now.leaves.map((each) => h('tr', {}, h('td', {}, each.what.replace(/,$/, '')), h('td', {}, each.to), h('td', {}, h('a', { href: `#/settings/all/${each.setting}` }, own(each.because)))))))) : h('p', {}, 'Nothing. Your documents, your questions and the answers stay here.'),
+      h('tbody', {}, now.leaves.map((each) => h('tr', {}, h('td', {}, each.what.replace(/,$/, '')), h('td', {}, each.to), h('td', {}, h('a', { href: `#/settings/all/${each.setting}` }, own(each.because)))))))) : h('p', {}, `Your documents, your questions and the answers stay ${now.stays}.`),
+    now.on_the_web && h('p', { class: 'soft' }, now.on_the_web),
     toggle('offline', 'Stay offline', 'Opens no connection to the internet at all. Servers in your own network go on working, and the models have to be on this computer already.', now.offline_next, (on) => set('OFFLINE', on)));
 
   function apps() {

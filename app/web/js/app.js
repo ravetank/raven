@@ -35,7 +35,7 @@ const menu = () => {
     fresh.dataset.waiting = String(state.waiting);
     fresh.replaceChildren(h('span', {}, `${count(state.waiting, 'new setting')} not in use yet`), button('Use now', async () => { const { use } = await PAGES.settings(); delete fresh.dataset.waiting; await use(fresh); }, 'btn bare'));
   }
-  leaves.textContent = state.leaves.length ? state.leaves.join(' ') : 'With your settings, nothing leaves this computer.';
+  leaves.textContent = state.leaves.length ? `${state.leaves.join('. ')}.` : `Your documents, questions and answers stay ${state.stays}.`;
 };
 listen(menu);
 

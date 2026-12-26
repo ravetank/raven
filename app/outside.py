@@ -53,6 +53,23 @@ def leaving() -> list[dict]:
     ) if url and is_outside(url)]
 
 
+def stays() -> str:
+    """Where everything stays that isn't sent to a service on the internet."""
+    servers = (settings.ANSWER_SERVER_URL, settings.EMBED_SERVER_URL or settings.OLLAMA_BASE_URL, settings.RERANKER_SERVER_URL,
+               settings.FACTS_SERVER_URL, settings.SCAN_SERVER_URL, settings.RESEARCH_SERVER_URL)
+    near = {(urlsplit(url).hostname or "").rstrip(".") for url in servers if url}
+    here = all(name == "localhost" or name.endswith(".localhost") or name == "::1" or name.startswith("127.") for name in near)
+    return "on this computer" if here else "in your own network"
+
+
+def on_the_web() -> str:
+    """What the internet sees when web pages are read, which no setting for a service names."""
+    if settings.OFFLINE:
+        return ""
+    searches = "search engines get the search words through your SearXNG, and " if settings.SEARCH_SERVICE == "searxng" else ""
+    return f"When you research something or add a web page, {searches}the sites that are read see a visit from your address, as with a browser."
+
+
 def what_leaves() -> list[str]:
     """The same in sentences."""
     return [f"{each['what']} go to {each['to']}" for each in leaving()]

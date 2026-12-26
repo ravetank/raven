@@ -635,7 +635,7 @@ def test_connections(settings_page, changing):
         stand.finished(base, httpx.post(f"{base}/app/api/add", json={"path": str(home / f"{title}.md"), "to": title}, trust_env=False).json())
     page.reload()
     go(page, "#/connect", "What Raven is connected to")
-    expect(page.get_by_text("Nothing. Your documents, your questions and the answers stay here.")).to_be_visible()
+    expect(page.get_by_text("Your documents, your questions and the answers stay on this computer.")).to_be_visible()
     looks_right(page, "connections")
     page.get_by_role("button", name="Copy the address for chat apps").click()
 
