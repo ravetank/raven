@@ -6,12 +6,20 @@ import { learn, refresh, state, watch } from './state.js';
 
 const sleep = (time) => new Promise((done) => { setTimeout(done, time); });
 
+/** Do something as soon as no new start is going on, also when one begins right in the middle of it. */
+export async function patient(work) {
+  for (;;) {
+    while (state.starting) await sleep(200);
+    try { return await work(); } catch (error) { if (error.code !== 'away' || !state.starting) throw error; }
+  }
+}
+
 /** Start the engine again and wait until the new one answers. The old one may still do so for a moment. */
 export async function restart() {
   const { run } = state;
-  await post('restart');
   state.starting = true;
   try {
+    await post('restart');
     for (let tries = 0; tries < 200; tries += 1) {
       await sleep(700);
       try { if ((await refresh({ silent: true })).run !== run) return; } catch (error) { if (error.code !== 'away') throw error; }
