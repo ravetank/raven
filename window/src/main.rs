@@ -67,6 +67,13 @@ fn start(words: &[String]) -> std::io::Result<()> {
 }
 
 fn main() {
+    // WebKitGTK shows an empty window with many NVIDIA drivers and on virtual machines when it
+    // passes pictures through the graphics card's memory. Without that it only takes a little longer.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // SAFETY: nothing else runs yet that could read the environment
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
     let asked = asked();
     let home = asked.address.clone();
     let ours = move |url: &Url| url.origin() == home.origin();

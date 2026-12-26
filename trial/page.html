@@ -36,7 +36,6 @@ async function run() {
     folders: () => 'webkitdirectory' in HTMLInputElement.prototype, pdf: () => navigator.pdfViewerEnabled === true, storage: () => { localStorage.setItem('a', 'b'); return localStorage.getItem('a') === 'b'; },
   })) { try { out[name] = test(); } catch (error) { out[name] = String(error); } }
   try { box.showModal(); out.dialog = box.open; box.close(); } catch (error) { out.dialog = String(error); }
-  try { await navigator.clipboard.writeText('copied'); out.copy = true; } catch (error) { out.copy = String(error); }
   const began = performance.now(), times = [];
   const reader = (await fetch('/stream', { method: 'POST' })).body.getReader();
   for (;;) { const { done, value } = await reader.read(); if (done) break; times.push(Math.round(performance.now() - began)); stream.textContent += new TextDecoder().decode(value); }
@@ -44,8 +43,9 @@ async function run() {
   const stop = new AbortController(), other = await fetch('/stream', { method: 'POST', signal: stop.signal });
   const piece = other.body.getReader(); await piece.read(); stop.abort();
   try { await piece.read(); out.stop = false; } catch { out.stop = true; }
-  await fetch('/report', { method: 'POST', body: JSON.stringify(out) });
-  document.getElementById('ask').focus();
+  document.getElementById('ask').focus(); await send();
+  out.copy = await Promise.race([navigator.clipboard.writeText('copied').then(() => true, String), new Promise((done) => setTimeout(done, 3000, 'no answer in 3 seconds'))]);
+  await send();
 }
 run();
 </script>

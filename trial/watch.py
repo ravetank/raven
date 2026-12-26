@@ -36,8 +36,10 @@ before = ImageGrab.grab()
 began = time.perf_counter()
 window = subprocess.Popen([program, "--address", f"http://127.0.0.1:{port}", "--", sys.executable, str(HERE / "serve.py"), port])
 kept = []
-while time.perf_counter() - began < 9:
+while time.perf_counter() - began < 40 and not ((HERE / "report.json").exists() and time.perf_counter() - began > 12):
     kept.append((time.perf_counter() - began, ImageGrab.grab()))
+    if len(kept) > 300:
+        time.sleep(.1)
 if not WINDOWS:
     subprocess.run("xdotool search --name Raven windowactivate --sync || xdotool search --name Raven windowfocus", shell=True, check=False)
 press("Tab", "Tab", "ctrl+k", "alt+Down", "ctrl+slash", "Escape")
