@@ -97,6 +97,7 @@ line-length = 120
 select = ["E7", "E9", "F", "B"]
 
 [tool.coverage.run]
+relative_files = true # so that the parts that ran side by side can be put together
 source = ["."]
 omit = ["tests/*", "tools/*"]
 
