@@ -39,7 +39,7 @@ export async function show(page, wanted) {
   const head = () => {
     const one = now();
     if (!one) return;
-    top.replaceChildren(h('div', { class: 'row between top' }, h('div', { class: 'grow' }, h('h2', { class: 'lead', id: 'one-title' }, one.title), h('p', { class: 'soft' }, one.about || count(one.documents, 'document'))),
+    top.replaceChildren(h('div', { class: 'row between top' }, h('div', { class: 'title-side' }, h('h2', { class: 'lead', id: 'one-title' }, one.title), h('p', { class: 'soft' }, one.about || count(one.documents, 'document'))),
       h('div', { class: 'row tight' }, h('a', { class: 'btn go', href: '#/', onclick: () => keepPlace(name) }, 'Ask it'), h('a', { class: 'btn', href: `#/add/${encodeURIComponent(name)}` }, 'Add to it'), updating,
         button('Rename', () => describe(), 'btn bare'), button('Remove', () => drop(), 'btn bare'))));
   };
@@ -116,7 +116,7 @@ export async function show(page, wanted) {
   names(); head();
   page.append(h('main', { class: 'main', id: 'main', tabIndex: -1 }, h('div', { class: 'row between' }, h('h1', { tabIndex: -1 }, 'Library'), h('div', { class: 'row' }, h('a', { class: 'btn go', href: '#/add' }, 'Add documents'))),
     h('div', { class: 'row top wide' }, h('section', { class: 'half stack', 'aria-label': 'Collections' }, findOne, list, sum),
-      h('section', { class: 'most stack papers-side', 'aria-label': 'Documents' }, undo, top, h('div', { class: 'row' }, h('div', { class: 'grow' }, find), which, order), picked, table, none, foot))));
+      h('section', { class: 'most stack papers-side', 'aria-label': 'Documents' }, undo, top, h('div', { class: 'row' }, h('div', { class: 'find-side' }, find), which, order), picked, table, none, foot))));
   fill();
   let before = JSON.stringify(state.collections);
   let clean = listen(() => { const after = JSON.stringify(state.collections); if (after === before) return; before = after; names(); head(); if (now()) fill(); });

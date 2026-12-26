@@ -97,7 +97,8 @@ export async function show(page) {
   h('ol', { class: 'card rule bare-list steps' },
     h('li', {}, h('div', {}, h('h2', {}, '1. The model that writes answers'), left, ready), model),
     h('li', {}, h('div', {}, h('h2', {}, '2. Your documents'), h('p', { class: 'soft' }, 'PDF, Word, text, pictures of pages, and links to websites and videos.')), step2),
-    h('li', {}, h('div', {}, h('h2', {}, '3. Your first question'), h('p', { class: 'soft' }, 'You can ask as soon as the first document has been read.')), h('div', {}, h('a', { class: 'btn go', href: '#/' }, 'Ask'))))));
+    h('li', {}, h('div', {}, h('h2', {}, '3. Your first question'), h('p', { class: 'soft' }, 'You can ask as soon as the first document has been read.')), h('div', { class: 'row' }, h('a', { class: 'btn go', href: '#/' }, 'Ask'), h('a', { class: 'btn bare', href: '#/library' }, 'Go to the library'))))));
+  document.body.classList.add('starting');
   look();
-  return () => { ended = true; };
+  return () => { ended = true; document.body.classList.remove('starting'); };
 }

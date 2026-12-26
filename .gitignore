@@ -58,3 +58,6 @@ htmlcov/
 
 # The benchmark's own captions belong in the repository
 !benchmark/documents/**/*.vtt
+
+# What a program started by a test may leave
+tests/no-data-here/

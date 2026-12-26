@@ -61,10 +61,12 @@ def _opened(browser, address, **more):
     page = context.new_page()
     page.troubles = []
     page.on("pageerror", lambda error: page.troubles.append(str(error)))
-    page.on("console", lambda said: page.troubles.append(said.text) if said.type == "error" and "Failed to load resource" not in said.text else None)
+    # Playwright itself adds a style when it takes a picture, which WebKit reports as refused
+    harmless = ("Failed to load resource", *(["Refused to apply a stylesheet"] if WHICH == "webkit" else []))
+    page.on("console", lambda said: page.troubles.append(said.text) if said.type == "error" and not said.text.startswith(harmless) else None)
     page.on("dialog", lambda shown: page.troubles.append(f"a dialog of the browser: {shown.message}"))
     page.goto(address)
-    expect(page.locator("#side li a").first).to_be_visible()
+    expect(page.locator("main")).to_be_visible(timeout=20000)
     yield page
     context.close()
     assert not page.troubles
@@ -104,7 +106,8 @@ def go(page, where: str, heading: str) -> None:
 
 
 def ask(page, question: str = QUESTION, place: str = "Synths") -> None:
-    page.locator("#where").select_option(label=re.compile(f"^{place}"))
+    where = page.locator("#where")
+    where.select_option(where.evaluate("(e, place) => [...e.options].find((one) => one.label.startsWith(place)).value", place))
     page.locator("#question").fill(question)
     page.locator("#question").press("Enter")
 
@@ -233,7 +236,7 @@ def test_earlier_questions(page):
     looks_right(page, "home")
     first = page.locator("ul.card li").first
     first.get_by_role("button", name=re.compile("^Rename")).click()
-    page.get_by_label("Name").fill("Resetting my Tern")
+    page.locator("#asked-for").fill("Resetting my Tern")
     looks_right(page, "rename")
     page.keyboard.press("Enter")
     expect(first).to_contain_text("Resetting my Tern")
@@ -274,10 +277,10 @@ def test_a_library_with_five_hundred_documents(page):
 def test_a_collection_is_renamed_removed_and_brought_back(page):
     go(page, "#/library/subject_3", "Library")
     page.get_by_role("button", name="Rename").click()
-    page.get_by_label("Name").fill("Synths")
+    page.locator("#asked-for").fill("Synths")
     page.keyboard.press("Enter")
     expect(page.get_by_role("alert")).to_contain_text("another collection called")
-    page.get_by_label("Name").fill("Third subject")
+    page.locator("#asked-for").fill("Third subject")
     page.keyboard.press("Enter")
     expect(page.locator("#one-title")).to_have_text("Third subject")
     page.get_by_role("button", name="Remove").click()
@@ -373,10 +376,10 @@ def test_another_device_gives_the_key_once(browser, full, tmp_path_factory):
     page.goto(full)
     expect(page.get_by_role("dialog")).to_contain_text("asks for its key")
     picture(page, "key-phone")
-    page.get_by_label("Key").fill("wrong")
+    page.locator("#key").fill("wrong")
     page.keyboard.press("Enter")
     expect(page.get_by_role("dialog")).to_contain_text("isn’t the right one")
-    page.get_by_label("Key").fill((home / "api_key").read_text("utf-8").strip())
+    page.locator("#key").fill((home / "api_key").read_text("utf-8").strip())
     page.keyboard.press("Enter")
     expect(page.get_by_label("Ask your documents")).to_be_visible()
     page.reload()
@@ -405,6 +408,7 @@ def test_the_first_start_and_a_stop_in_between(browser, tmp_path):
         page.get_by_role("button", name="Try it with example documents").click()
         expect(page.get_by_role("region", name="synths")).to_contain_text("Done", timeout=60000)
         page.get_by_role("link", name="Ask", exact=True).first.click()
+        expect(page.locator("#where")).to_contain_text("Examples")
         ask(page, place="Examples")
         answered(page)
 

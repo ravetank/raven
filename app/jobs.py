@@ -136,6 +136,7 @@ def wake() -> None:
         if _worker is None or not _worker.is_alive():
             _worker = threading.Thread(target=_work, name="jobs", daemon=True)
             _worker.start()
+        _changing.notify_all()
 
 
 def take_up() -> None:

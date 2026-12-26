@@ -46,7 +46,7 @@ export function fill(side, { sources, open, quote, busy, choose, close }) {
     h('div', { class: 'row tight' }, source.url && h('a', { class: 'btn', href: source.url, target: '_blank', rel: 'noopener' }, kindOfLink(source)),
       h('button', { type: 'button', class: 'btn bare', onclick: close }, 'Close')));
   side.replaceChildren(head, ...passages(source, quote ? [quote] : []).filter(Boolean));
-  if (others.length) side.append(h('details', {}, h('summary', {}, `${count(others.length, 'other source')} that Raven read`.replace('Raven', document.body.dataset.name)), list(others)));
+  if (others.length) side.append(h('details', {}, h('summary', {}, `${count(others.length, 'other source')} that ${document.body.dataset.name} read`), list(others)));
   side.scrollTop = 0;
   const mark = side.querySelector('mark');
   if (mark) requestAnimationFrame(() => { const top = mark.getBoundingClientRect().top - side.getBoundingClientRect().top; if (top > side.clientHeight * .6) side.scrollTop = top - side.clientHeight * .3; });

@@ -83,7 +83,7 @@ addEventListener('keydown', (event) => {
   if (event.isComposing || event.repeat && event.key === 'Escape') return;
   const ctrl = (event.ctrlKey || event.metaKey) && !event.altKey, alt = event.altKey && !event.ctrlKey && !event.metaKey, letter = event.key.toLowerCase(), at = event.target;
   const covered = document.querySelector('dialog[open]');
-  if (ctrl && letter === '/') { event.preventDefault(); keys(); return; }
+  if (ctrl && (letter === '/' || event.code === 'Slash')) { event.preventDefault(); keys(); return; }
   if (covered) return;
   let work = null;
   if (ctrl && !event.shiftKey && letter === 'k') work = ask;
