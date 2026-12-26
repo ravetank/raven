@@ -8,7 +8,7 @@ dependencies = [
     "anthropic>=2.25.0",
     "beautifulsoup4>=4.14.3",
     # Docling without the parts Raven doesn't use, such as speech
-    "docling-slim[convert-core,feat-ocr-rapidocr-onnx,format-pdf,models-local]>=2.159.2",
+    "docling-slim[convert-core,feat-ocr-rapidocr-onnx,format-office,format-pdf,models-local]>=2.159.2",
     "fastapi>=0.136.3",
     "filelock>=4.3.0",
     "httpx>=0.28.1",

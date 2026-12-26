@@ -73,6 +73,7 @@ def search(
     messages: Callable[[list[Excerpt], str], list[dict]],
     find: Callable[[str], list[Passage]],
     titles: Callable[[set[tuple[str, str]]], list[str]],
+    tell: Callable[[str, object], None] = lambda what, about: None,
 ) -> tuple[list[Excerpt], list[Step]]:
     """
     Look on until nothing is missing, nothing new turns up, or GUIDED_ROUNDS is
@@ -83,6 +84,7 @@ def search(
     messages: the request to the model, for what it reads and what it is told to do
     find:     searches for some words
     titles:   documents that may matter too, without the ones named
+    tell:     hears of every step, and may stop the search by raising something
     """
     steps: list[Step] = []
     order, useful = list(passages), []
@@ -93,6 +95,7 @@ def search(
         searches = [words for words in dict.fromkeys(wish.searches) if words.casefold() not in done][:GUIDED_SEARCHES]
         if not searches:
             break
+        tell("searching", searches)
         seen = {passage.id for passage in order} | {p.id for excerpt in excerpts for p in excerpt.passages}
         new = _in_turns([[p for p in find(words) if p.id not in seen][:FROM_EACH] for words in searches])
         steps.append(Step(wish.missing, searches, len(new)))

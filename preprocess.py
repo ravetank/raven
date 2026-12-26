@@ -77,12 +77,23 @@ def process_file(path: Path, out_path: Path) -> Path | None:
     save_document(
         out_path, text, title=path.stem, source_type="pdf" if is_pdf else "picture", original=path.name,
         pages=found.pages if is_pdf or found.pages > 1 else None,
+        doubtful=sorted({doubt.page for doubt in found.doubts}) or None, unread_pages=found.failed or None,
     )
     scanned = f", {len(found.scanned)} with text read from a picture" if found.scanned else ""
     print(f"    ✓ {found.pages} page{'s' if found.pages != 1 else ''}{scanned} → {out_path.name}")
     if found.doubts:
         print(f"    ! Page {_listed([doubt.page for doubt in found.doubts])}: a scan was hard to read, "
               "so check any number you rely on")
+    return out_path
+
+
+def process_written(path: Path, out_path: Path) -> Path | None:
+    """Take the text out of a Word, PowerPoint or Excel file, or a saved web page. Returns its path, or None without any."""
+    print(f"  Reading {path.name}")
+    title, text, pages = reading.written_in(path)
+    if not text.strip():
+        return None
+    save_document(out_path, text, title=title, source_type=path.suffix.lower()[1:], slides=pages or None)
     return out_path
 
 

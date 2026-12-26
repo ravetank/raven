@@ -23,7 +23,7 @@ import os
 import re
 import shutil
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import numpy as np
@@ -53,6 +53,7 @@ READABLE = {".md", ".txt"}
 COLLECTOR_NOTES = re.compile(r"\.(meta|captions|pages)\.json$|\.original\.\w+$")
 
 EMBED_AT_ONCE = 64  # passages in a round of embedding
+Tell = Callable[[int, int], None]  # hears how many passages of how many are embedded
 
 
 # ── names ──────────────────────────────────────────────────────────────────────
@@ -203,7 +204,7 @@ def split_file(path: Path, source: str, file: str, version: str) -> list[Passage
     return passages
 
 
-def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str, str]:
+def _embed(passages: list[Passage], embedder: Embedder, again: bool, tell: Tell = lambda done, all_: None) -> dict[str, str]:
     """
     See to it that there is a vector for every passage. They are kept on disk
     until all of the folder is done. Returns the key of each passage's vector.
@@ -222,6 +223,7 @@ def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str
         vectors = embedder.passages([wanted[key] for key in some])
         store.keep({key: np.asarray(v, np.float32).tobytes() for key, v in zip(some, vectors, strict=True)})
         done = start + len(some)
+        tell(done, len(left))
         if done % (EMBED_AT_ONCE * 10) == 0 or done == len(left):
             print(f"  {done} of {len(left)} passages embedded")
     return keys
@@ -229,13 +231,14 @@ def _embed(passages: list[Passage], embedder: Embedder, again: bool) -> dict[str
 
 # ── ingestion ──────────────────────────────────────────────────────────────────
 
-def ingest_corpus(corpus_dir: Path, collection_name: str, reset: bool = False) -> int:
+def ingest_corpus(corpus_dir: Path, collection_name: str, reset: bool = False, tell: Tell = lambda done, all_: None) -> int:
     """
     Bring a collection up to date with the documents in corpus_dir.
     Returns the number of passages in the collection afterwards.
 
     With reset, every file is split and embedded again, also those that
-    haven't changed. What came from other folders stays.
+    haven't changed. What came from other folders stays. `tell` hears how far
+    it is, and may stop it by raising something: then nothing has changed.
     """
     if not is_allowed(corpus_dir):
         raise RavenError(
@@ -248,7 +251,7 @@ def ingest_corpus(corpus_dir: Path, collection_name: str, reset: bool = False) -
             "or rename the folder.", 400, "name_taken",
         )
     with _alone():
-        return _ingest(corpus_dir, collection_name, reset)
+        return _ingest(corpus_dir, collection_name, reset, tell)
 
 
 @contextlib.contextmanager
@@ -293,7 +296,7 @@ def remove_collection(collection: str, documents: bool = True) -> list[str]:
     return gone
 
 
-def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
+def _ingest(corpus_dir: Path, collection_name: str, reset: bool, tell: Tell) -> int:
     print(f"\nIngesting corpus: {corpus_dir.name}")
     print(f"  → collection: {collection_name}")
 
@@ -325,7 +328,7 @@ def _ingest(corpus_dir: Path, collection_name: str, reset: bool) -> int:
 
         if PASSAGE_NOTES:
             notes.write_notes(passages)
-        keys = _embed(passages, embedder, reset)
+        keys = _embed(passages, embedder, reset, tell)
         store.replace_folder(source, embedder.name, kept, _with_vectors(passages, keys))
         store.forget_unfinished()
         new = len(wanted.keys() - stored.keys())

@@ -1,0 +1,408 @@
+"""
+app/pages.py
+Raven's own app: the pages at /app/, and what they ask for at /app/api/.
+
+The pages are plain files that hold nothing private. Everything they show
+comes from /app/api/, which goes by the same rules as the rest of the service:
+this computer may, and another one needs the key.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path, PurePosixPath
+
+import httpx
+from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse
+from pydantic import Field
+
+from app import access, asking, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store
+from app.answering import Answering
+from app.errors import RavenError
+from config import own, settings
+
+router = APIRouter(include_in_schema=False)
+WEB = Path(__file__).with_name("web")
+KINDS = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png",
+         ".ico": "image/x-icon", ".webmanifest": "application/manifest+json"}
+# Nothing but Raven's own files runs or is loaded, and no other site can put these pages in a frame
+RULES = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self'; "
+         "manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+SAFE = {"Content-Security-Policy": RULES, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
+LARGEST_FILE = 4 * 1024**3
+RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)  # names that Windows gives to devices
+
+
+# ── the pages ──────────────────────────────────────────────────────────────────
+
+@router.get("/app")
+@router.get("/app/")
+def front() -> HTMLResponse:
+    page = (WEB / "index.html").read_text("utf-8").replace("{{name}}", product.NAME)
+    return HTMLResponse(page, headers=SAFE | {"Cache-Control": "no-cache"})
+
+
+@router.get("/app/manifest.webmanifest")
+def manifest() -> PlainTextResponse:
+    """So that a phone or browser can keep it as an app."""
+    icons = [{"src": f"icons/icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png"} for size in (192, 512)]
+    return PlainTextResponse(json.dumps({"name": product.NAME, "short_name": product.NAME, "start_url": "/app/", "display": "standalone",
+                                         "background_color": "#170d1c", "theme_color": "#170d1c", "icons": icons}),
+                             media_type=KINDS[".webmanifest"], headers=SAFE)
+
+
+@router.get("/app/files/{name:path}")
+def page_file(name: str) -> FileResponse:
+    path = (WEB / name).resolve()
+    if not path.is_relative_to(WEB) or path.suffix not in KINDS or not path.is_file():
+        raise RavenError("There is no such page.", 404, "not_found")
+    return FileResponse(path, media_type=KINDS[path.suffix], headers=SAFE | {"Cache-Control": "no-cache"})
+
+
+# ── what is there ──────────────────────────────────────────────────────────────
+
+def _is_here(request: Request) -> bool:
+    """Whether the person sits at this computer. Only then may a request name files on it."""
+    passed_on = any(header in request.headers for header in access.PASSED_ON_BY)
+    return bool(request.client) and access.is_this_computer(request.client.host) and not passed_on
+
+
+@router.get("/app/api/state")
+def state(request: Request) -> dict:
+    from app import cli
+
+    return {
+        "name": product.NAME, "version": cli.version(), "here": _is_here(request), "collections": library.collections(),
+        "leaves": outside.what_leaves(), "offline": settings.OFFLINE, "remembers": settings.REMEMBER_CONVERSATIONS,
+        "ready": bool(settings.ANSWER_MODEL or "ANSWER_SERVER_URL" in own.read(settings.OWN_FILE)), "jobs": [job.as_dict() for job in jobs.everything()],
+        "kinds": sorted(_readable_kinds()),
+    }
+
+
+def _readable_kinds() -> set[str]:
+    from app import ingest, reading
+
+    return ingest.READABLE | reading.READABLE | reading.WRITTEN
+
+
+# ── asking ─────────────────────────────────────────────────────────────────────
+
+class Turn(asking.Request):
+    question: str = Field(max_length=100_000)
+    answer: str = Field(max_length=1_000_000)
+
+
+class Question(asking.Request):
+    question: str = Field(min_length=1, max_length=100_000)
+    collection: str = store.EVERYTHING
+    conversation: str = ""
+    before: list[Turn] = Field(default_factory=list, max_length=200)
+    again: int = Field(0, ge=0)  # the number of the question that this one takes the place of
+
+
+@router.post("/app/api/ask")
+async def ask(asked: Question) -> StreamingResponse:
+    """Answer a question, and tell on the way what is being done, a line of JSON for each piece of news."""
+    if not asked.question.strip():
+        raise RavenError("There is no question yet.", 400, "no_question")
+    there = await run_in_threadpool(store.sizes)
+    if not there:
+        raise RavenError("There are no documents yet. Add some first.", 404, "no_collections")
+    if asked.collection != store.EVERYTHING and asked.collection not in there:
+        raise RavenError("This collection isn't there any more.", 404, "collection_not_found")
+    history = [turn for each in asked.before if each.answer.strip()
+               for turn in ({"role": "user", "content": each.question}, {"role": "assistant", "content": each.answer})]
+    if asked.collection != store.EVERYTHING:
+        await run_in_threadpool(library.note_use, asked.collection)
+    work = await run_in_threadpool(Answering, asked.question.strip(), asked.collection, asked.conversation, history, asked.again)
+
+    async def lines():
+        news = work.news()
+        try:
+            while (piece := await run_in_threadpool(next, news, None)) is not None:
+                yield json.dumps(piece, ensure_ascii=False) + "\n"
+        finally:
+            work.stop()  # also when the person left or pressed Stop, which ends this connection
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@router.get("/app/api/conversations")
+def list_conversations(find: str = "", collection: str = "", limit: int = 30, skip: int = 0) -> dict:
+    found, count = conversations.everything(find, collection, min(max(limit, 1), 200), max(skip, 0))
+    return {"conversations": found, "count": count}
+
+
+@router.get("/app/api/conversations/{key}")
+def show_conversation(key: str) -> dict:
+    return conversations.one(key)
+
+
+class Named(asking.Request):
+    title: str = Field(max_length=1000)
+
+
+@router.patch("/app/api/conversations/{key}")
+def rename_conversation(key: str, new: Named) -> dict:
+    conversations.rename(key, new.title)
+    return conversations.one(key)
+
+
+@router.delete("/app/api/conversations/{key}")
+def remove_conversation(key: str) -> dict:
+    conversations.remove(key)
+    return {"removed": key}
+
+
+@router.post("/app/api/conversations/{key}/undo")
+def bring_back_conversation(key: str) -> dict:
+    conversations.bring_back(key)
+    return conversations.one(key)
+
+
+# ── the library ────────────────────────────────────────────────────────────────
+
+def _there(name: str) -> str:
+    if name not in store.sizes():
+        raise RavenError("This collection isn't there any more.", 404, "collection_not_found")
+    return name
+
+
+def _not_busy(name: str) -> str:
+    if jobs.is_changing(name):
+        raise RavenError(f"'{library.title_of(name)}' is being added to. Wait until that is done, or stop it.", 409, "collection_busy")
+    return name
+
+
+class Described(asking.Request):
+    title: str | None = Field(None, max_length=1000)
+    about: str | None = Field(None, max_length=2000)
+
+
+@router.patch("/app/api/collections/{name}")
+def describe_collection(name: str, new: Described) -> dict:
+    library.describe(_there(name), new.title, new.about)
+    return {"collections": library.collections()}
+
+
+@router.delete("/app/api/collections/{name}")
+def remove_collection(name: str) -> dict:
+    library.remove(_not_busy(_there(name)))
+    return {"collections": library.collections()}
+
+
+@router.post("/app/api/collections/{name}/undo")
+def bring_back_collection(name: str) -> dict:
+    library.bring_back(name)
+    return {"collections": library.collections()}
+
+
+@router.get("/app/api/collections/{name}/documents")
+def list_documents(name: str, find: str = "", state: str = "", order: str = "newest", skip: int = 0, limit: int = 50) -> dict:
+    return library.page_of(_there(name), find, state, order, max(skip, 0), min(max(limit, 1), 200))
+
+
+class Chosen(asking.Request):
+    folder: str
+    file: str
+
+
+@router.post("/app/api/collections/{name}/documents/remove")
+def remove_document(name: str, chosen: Chosen) -> dict:
+    return {"undo": library.remove_document(_not_busy(_there(name)), chosen.folder, chosen.file)}
+
+
+@router.post("/app/api/documents/undo/{key}")
+def bring_back_document(key: str) -> dict:
+    return {"collection": library.bring_back_document(key)}
+
+
+# ── adding ─────────────────────────────────────────────────────────────────────
+
+class Add(asking.Request):
+    to: str = Field(min_length=1, max_length=200)  # what the collection is called
+    path: str = ""                                 # a folder or file on this computer
+    dropped: bool = False                          # or the files that were sent here a moment ago
+    link: str = ""                                 # or an address on the web
+    most: int = Field(200, ge=1, le=5000)          # pages of a website
+    videos: list[dict] = Field(default_factory=list, max_length=2000)
+
+
+def _drop_folder(title: str) -> Path:
+    return settings.DATA_DIR / "dropped" / library.name_for(title)
+
+
+@router.put("/app/api/drop/{title}/{file:path}")
+async def drop(title: str, file: str, request: Request) -> dict:
+    """Take in one file that was dropped or chosen. A browser doesn't tell where it lies, so Raven keeps a copy."""
+    parts = [part for part in PurePosixPath(file.replace("\\", "/")).parts if part not in ("/", ".")]
+    if not parts or any(part == ".." or ":" in part or part.startswith(".") or RESERVED.fullmatch(part) or part != part.rstrip(". ") or "\0" in part for part in parts):
+        raise RavenError(f"Raven can't take in a file with this name: {file}", 400, "bad_name")
+    there = _drop_folder(title).joinpath(*parts)
+    if there.suffix.lower() not in _readable_kinds():
+        raise RavenError(f"Raven can't read files that end in {there.suffix or 'nothing'}.", 415, "unreadable_kind")
+    there.parent.mkdir(parents=True, exist_ok=True)
+    unfinished, size = there.with_name(f"{there.name}.part"), 0
+    try:
+        with open(unfinished, "wb") as out:
+            async for some in request.stream():
+                size += len(some)
+                if size > LARGEST_FILE:
+                    raise RavenError("This file is larger than 4 GB.", 413, "too_large")
+                await run_in_threadpool(out.write, some)
+        unfinished.replace(there)
+    finally:
+        unfinished.unlink(missing_ok=True)
+    return {"file": "/".join(parts), "size": size}
+
+
+@router.post("/app/api/add")
+def add(wanted: Add, request: Request) -> dict:
+    """Put something in line to be read. The reply comes at once, and /app/api/jobs tells how far it is."""
+    if wanted.link:
+        kind, address = _kind_of(wanted.link)
+        if kind == "videos" and not wanted.videos:
+            wanted.videos = _videos_at(address)
+        options = {"videos": [{key: each.get(key) for key in ("title", "id", "url", "upload_date", "channel")} for each in wanted.videos]} if kind == "videos" else {"most": wanted.most}
+        return jobs.begin(kind, address, wanted.to, options).as_dict()
+    if wanted.dropped:
+        return jobs.begin("files", str(_drop_folder(wanted.to)), wanted.to).as_dict()
+    if not _is_here(request):
+        raise RavenError("Files on that computer can only be added there. Here, choose files to send.", 403, "not_here")
+    path = Path(wanted.path.strip().strip('"')).expanduser()
+    if not wanted.path.strip() or not path.is_absolute() or not path.exists():
+        raise RavenError(f"There is nothing at {wanted.path.strip() or 'that place'}.", 404, "not_found")
+    return jobs.begin("files", str(path), wanted.to).as_dict()
+
+
+@router.post("/app/api/collections/{name}/update")
+def update(name: str) -> dict:
+    """Look again at the folders that a collection was made from."""
+    places = library.places_of(_there(name))
+    if not places:
+        raise RavenError("This collection wasn't made from folders on this computer.", 409, "nothing_to_update")
+    return {"jobs": [jobs.begin("files", str(place), library.title_of(name)).as_dict() for place in places]}
+
+
+@router.get("/app/api/jobs")
+def list_jobs() -> dict:
+    return {"jobs": [job.as_dict() for job in jobs.everything()]}
+
+
+@router.post("/app/api/jobs/{key}/{what}")
+def change_job(key: str, what: str) -> dict:
+    do = {"pause": jobs.pause, "go": jobs.carry_on, "stop": jobs.stop}.get(what)
+    if not do:
+        raise RavenError("Raven can pause work, go on with it, or stop it.", 404, "not_found")
+    return do(key).as_dict()
+
+
+class Link(asking.Request):
+    link: str = Field(min_length=1, max_length=4000)
+
+
+def _kind_of(link: str) -> tuple[str, str]:
+    """What kind of place an address is, and the address as it should be written."""
+    link = link.strip()
+    address = link if "://" in link else f"https://{link}"
+    try:
+        url = httpx.URL(address)
+    except (httpx.InvalidURL, ValueError):
+        url = None
+    if not url or url.scheme not in ("http", "https") or "." not in url.host:
+        raise RavenError("This isn't the address of a page. It looks like https://example.com/guide", 400, "bad_address")
+    host, parts = url.host.removeprefix("www."), [part for part in url.path.split("/") if part]
+    if host in ("youtube.com", "m.youtube.com", "youtu.be"):
+        return "videos", address
+    if host == "github.com" and len(parts) >= 2:
+        return "github", f"https://github.com/{parts[0]}/{parts[1].removesuffix('.git')}"
+    return "website", address
+
+
+def _videos_at(address: str) -> list[dict]:
+    import yt_fetch_metadata
+
+    try:
+        found = yt_fetch_metadata.fetch_metadata(address)
+    except SystemExit as error:  # it is made to be a command of its own
+        why = str(error) if not isinstance(error.code, int) else "YouTube gave no list of videos for this address"
+        raise RavenError(re.sub(r"^ERROR:\s*", "", why), 502, "videos_unreachable") from None
+    return [each for each in found if each["id"]]
+
+
+@router.post("/app/api/look")
+def look(wanted: Link) -> dict:
+    """Say what is at an address, before anything of it is collected."""
+    from app import offline
+    from app.research import robots
+
+    offline.refuse("Collecting from the web")
+    kind, address = _kind_of(wanted.link)
+    if kind == "videos":
+        videos = _videos_at(address)
+        return {"kind": kind, "link": address, "title": videos[0]["channel"] if videos else "", "videos": videos}
+    if kind == "github":
+        return {"kind": kind, "link": address, "title": "/".join(address.split("/")[-2:])}
+
+    import scraper
+    from bs4 import BeautifulSoup
+
+    sites = robots.Sites(False)
+    with httpx.Client(headers=scraper.HEADERS, timeout=20, follow_redirects=True) as client:
+        if reason := sites.refusal(client, address):
+            raise RavenError(f"This page can't be collected, because {reason}.", 403, "refused_by_site")
+        try:
+            reply = client.get(address)
+            reply.raise_for_status()
+        except httpx.HTTPStatusError as error:
+            raise RavenError(f"The site answered with an error ({error.response.status_code}).", 502, "site_error") from error
+        except httpx.HTTPError as error:
+            raise RavenError("Nothing answers at this address.", 502, "site_unreachable") from error
+    soup = BeautifulSoup(reply.text, "html.parser")
+    links = scraper.discover_links(soup, str(reply.url), str(reply.url))
+    page = scraper.extract_content(soup, address)
+    return {"kind": kind, "link": str(reply.url), "title": page["title"], "words": len(page["body"].split()), "links": len(set(links) - {str(reply.url)})}
+
+
+# ── getting ready ──────────────────────────────────────────────────────────────
+
+@router.get("/app/api/setup")
+def look_around() -> dict:
+    """What an answer needs, and what of it is here."""
+    running, (name, size) = setting_up.look_around(), setting_up.suggested()
+    return {
+        "servers": [{"name": each.name, "url": each.url, "models": each.models, "wants_key": each.wants_key, "outside": outside.is_outside(each.url)}
+                    for each in running],
+        "ollama": any(each.name == "Ollama" for each in running), "embedder": settings.EMBED_MODEL, "embedder_problem": embedder.check() or "",
+        "suggested": {"name": name, "size": size, "card": setting_up.memory_of_card()}, "system": sys.platform,
+        "now": {"url": settings.ANSWER_SERVER_URL, "model": settings.ANSWER_MODEL, "problem": model_server.check() or ""},
+        "work": restarting.work(),
+    }
+
+
+class Ready(asking.Request):
+    url: str = Field("", max_length=2000)
+    model: str = Field("", max_length=500)
+    key: str = Field("", max_length=2000)
+    fetch: str = Field("", max_length=200)  # or the name of a model that Ollama is to fetch
+
+
+@router.post("/app/api/setup")
+def get_ready(wanted: Ready) -> dict:
+    """Fetch what is missing, keep the choice in the settings, and start again with it. GET tells how far that is."""
+    return {"work": restarting.get_ready(wanted.url, wanted.model, wanted.key, wanted.fetch)}
+
+
+@router.post("/app/api/restart")
+def restart() -> dict:
+    restarting.restart()
+    return {"restarting": True}
+
+
+@router.get("/app/api/problems")
+def problems() -> dict:
+    """What is in the way of an answer right now."""
+    return {"problems": [each for each in (embedder.check(), model_server.check()) if each]}
+

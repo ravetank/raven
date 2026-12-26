@@ -16,6 +16,7 @@ import contextlib
 import functools
 import io
 import re
+import zipfile
 from collections import Counter
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -37,6 +38,7 @@ if TYPE_CHECKING:
 
 PICTURES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 READABLE = {".pdf", *PICTURES}
+WRITTEN = {".docx", ".pptx", ".xlsx", ".html", ".htm"}  # these hold their text as text, so no model has to look at them
 
 TEXT, TABLE, FORMULA = "OCR:", "Table Recognition:", "Formula Recognition:"  # what PaddleOCR-VL can be asked
 NUMBER = re.compile(r"\d+(?:[.,:/]\d+)*")
@@ -99,6 +101,30 @@ def read_file(path: Path) -> Reading:
     if scanned and reader:
         reading.doubts = _read_again(path, result.document, scanned, reader)
     return reading
+
+
+def written_in(path: Path) -> tuple[str, str, int]:
+    """The text of a Word, PowerPoint or Excel file or a saved web page, with its title and its slides or sheets."""
+    if path.suffix.lower() in (".html", ".htm"):
+        from bs4 import BeautifulSoup
+
+        from app import collecting
+
+        soup = BeautifulSoup(collecting.read_text(path), "html.parser")
+        return collecting.page_title(soup, path.stem), collecting.page_text(soup), 0
+
+    from docling.datamodel.base_models import InputFormat
+    from docling.document_converter import DocumentConverter
+    from docling.exceptions import ConversionError
+
+    try:
+        document = DocumentConverter(allowed_formats=[InputFormat.DOCX, InputFormat.PPTX, InputFormat.XLSX]).convert(path).document
+    except (ConversionError, ValueError, KeyError, OSError, zipfile.BadZipFile) as error:
+        with contextlib.suppress(OSError):
+            if path.read_bytes()[:8] == bytes.fromhex("d0cf11e0a1b11ae1"):  # an old Office file, which is how a locked one looks too
+                raise RavenError(f"{path.name} is locked with a password, or in the format from before 2007. Save it again without either", 422, "locked_file") from error
+        raise RavenError(f"{path.name} can't be opened: {error}", 422, "unreadable_file") from error
+    return path.stem, document.export_to_markdown(image_placeholder="", escape_underscores=False), len(document.pages)
 
 
 def text_in(path: Path) -> str:

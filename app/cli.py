@@ -17,9 +17,9 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from app.product import NAME
 from config import own, settings
 
-NAME = "Raven"
 ALSO = {  # commands with options of their own
     "research": ("app.research", "find sources on the web for what you want to know"),
     "website": ("scraper", "collect a website, or a part of it"),
@@ -78,11 +78,11 @@ def setup(given: argparse.Namespace) -> int:
 
 
 def start(given: argparse.Namespace) -> int:
-    """Run Raven until it is stopped, for chat apps and assistants."""
-    import uvicorn
+    """Run Raven until it is stopped, for its own app, chat apps and assistants."""
+    from app import restarting
 
-    from app import access
-
+    if os.environ.get(restarting.SERVING) == "1":
+        return _serve()
     if _health():
         print(f"{NAME} is running already, at {_address()}")
         return 0
@@ -90,18 +90,24 @@ def start(given: argparse.Namespace) -> int:
         print(f"Another program already uses port {settings.API_PORT}. Close that one, or give {NAME} another port, such as: "
               f"raven set API_PORT {settings.API_PORT + 1}", file=sys.stderr)
         return 1
+    return restarting.look_after()
+
+
+def _serve() -> int:
+    """Be the service that `start` looks after."""
+    from app import access, restarting
+
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
     kept = RotatingFileHandler(settings.DATA_DIR / "raven.log", maxBytes=5_000_000, backupCount=1, encoding="utf-8")
     kept.setFormatter(logging.Formatter("%(asctime)s %(levelname)s: %(message)s"))
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", handlers=[logging.StreamHandler(), kept])
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    print(f"{NAME} {version()} at {_address()}\n  Chat apps:   {_address()}/v1\n  Assistants:  {_address()}/mcp\nCtrl+C stops it.")
+    print(f"{NAME} {version()} at {_address()}\n  The app:     {_address()}/app/\n  Chat apps:   {_address()}/v1\n  Assistants:  {_address()}/mcp\nCtrl+C stops it.")
     if not access.is_this_computer(settings.API_HOST):
         access.get_key()  # make it now, so that it can be copied into the apps
         print("Other computers can reach it, and need its key. " + ("It is the one you set." if access.API_KEY else f"It is in {access.KEY_FILE}"))
     # Raven has no websockets
-    uvicorn.run("app.api:app", host=settings.API_HOST, port=settings.API_PORT, ws="none", log_level="info", log_config=None)
-    return 0
+    return restarting.serve("app.api:app", host=settings.API_HOST, port=settings.API_PORT, ws="none", log_level="info", log_config=None)
 
 
 def stop(given: argparse.Namespace) -> int:

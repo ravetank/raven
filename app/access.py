@@ -119,6 +119,8 @@ def _refusal(scope) -> RavenError | None:
 
     if scope["path"] == "/health" and not scope.get("query_string"):
         return None  # says only that Raven is up
+    if scope["method"] in ("GET", "HEAD") and scope["path"].startswith("/app") and not scope["path"].startswith("/app/api"):
+        return None  # the pages hold nothing private. What they show, they ask for with the key
     if _needs_key((scope.get("server") or (None,))[0], headers) and not _has_pass(scope):
         key = get_key()  # made now if there is none, so that the message below points at a real file
         scheme, _, sent = headers.get("authorization", "").partition(" ")

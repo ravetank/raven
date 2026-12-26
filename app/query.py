@@ -278,10 +278,11 @@ class QueryEngine:
         history: list[dict] | None = None,
         system: str = "",
         guided: bool = GUIDED_SEARCH,
+        tell: Callable[[str, object], None] = lambda what, about: None,
     ) -> Prepared:
         """
         Find what the model gets to read. In a guided search it first says what
-        is missing, and Raven looks for that.
+        is missing, and Raven looks for that. `tell` hears what is being done.
         """
         history = history or []
         earlier = _earlier_questions(history)
@@ -304,13 +305,16 @@ class QueryEngine:
             return _build_messages(full_system, history, user)
 
         if guided:
+            tell("found", as_data(read(passages)))
             chosen, steps = guide.search(
                 passages, read, messages,
                 find=find,
                 titles=lambda shown: self.retriever.titles(f"{earlier}\n{question}".strip(), shown),
+                tell=tell,
             )
         else:
             chosen, steps = read(passages), []
+        tell("found", as_data(chosen))
         return Prepared(passages, chosen, messages(chosen), steps, _guard(chosen, question, history, system))
 
     def query(
@@ -324,6 +328,7 @@ class QueryEngine:
         options: dict | None = None,
         linked: bool = False,
         guided: bool = GUIDED_SEARCH,
+        tell: Callable[[str, object], None] = lambda what, about: None,
     ):
         """
         Find what fits the question and let the model answer from it. Returns
@@ -335,9 +340,10 @@ class QueryEngine:
         options: the chat app's settings, such as temperature and max_tokens
         linked:  make the numbers in the answer links to the places they stand for
         guided:  let the model say what is missing, and look for that before it answers
+        tell:    hears what is being done until the first words are there, and may stop it by raising something
         """
         def ask() -> tuple[Prepared, AnswerStream | str | None]:
-            ready = self.prepare(question, rerank, top_n, history, system, guided)
+            ready = self.prepare(question, rerank, top_n, history, system, guided, tell)
             if not ready.messages:
                 return ready, None
             if not stream:

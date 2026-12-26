@@ -117,7 +117,13 @@ def _library():
         CREATE TABLE IF NOT EXISTS collections (
             name TEXT NOT NULL, folder TEXT NOT NULL REFERENCES folders (name), PRIMARY KEY (name, folder)
         );
+        CREATE TABLE IF NOT EXISTS set_aside (
+            name TEXT NOT NULL, folder TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (name, folder)
+        );
     """)
+
+
+IN_USE = "name IN (SELECT folder FROM collections)"  # not only in a collection that was set aside
 
 
 def sizes() -> dict[str, int]:
@@ -132,7 +138,7 @@ def sizes() -> dict[str, int]:
 def folders(embedder: str) -> list[str]:
     """The folders that this embedder has read."""
     with _library() as library:
-        return [name for name, in library.execute("SELECT name FROM folders WHERE embedder = ? ORDER BY name", (embedder,))]
+        return [name for name, in library.execute(f"SELECT name FROM folders WHERE embedder = ? AND {IN_USE} ORDER BY name", (embedder,))]
 
 
 def old_collections() -> list[str]:
@@ -151,7 +157,7 @@ def _folders_of(collection: str) -> list[tuple[str, str, str]]:
     """The folders in a collection: their name, embedder and table."""
     with _library() as library:
         if collection == EVERYTHING:
-            return library.execute("SELECT name, embedder, passages_in FROM folders ORDER BY name").fetchall()
+            return library.execute(f"SELECT name, embedder, passages_in FROM folders WHERE {IN_USE} ORDER BY name").fetchall()
         return library.execute(
             "SELECT folders.name, embedder, passages_in FROM folders JOIN collections ON folder = folders.name "
             "WHERE collections.name = ? ORDER BY folders.name", (collection,),
@@ -309,6 +315,14 @@ def stored(folder: str, embedder: str) -> dict[str, dict[str, list[str]]]:
     return found
 
 
+def counts(folder: str, embedder: str) -> dict[str, int]:
+    """How many passages each document of a folder has."""
+    if not (place := _place_of(folder, embedder)):
+        return {}
+    rows = _database().open_table(place).search().where(_from([folder])).select(["file"]).limit(None).to_arrow()
+    return {each["values"]: each["counts"] for each in rows["file"].value_counts().to_pylist()}
+
+
 def replace_folder(folder: str, embedder: str, staying: list[str], new: Iterator[tuple[Passage, bytes]]) -> None:
     """
     Make a folder hold the passages named in `staying` and the new ones, and
@@ -390,6 +404,34 @@ def folders_in(collection: str) -> list[str]:
         return [folder for folder, in library.execute("SELECT folder FROM collections WHERE name = ? ORDER BY folder", (collection,))]
 
 
+def set_aside(collection: str) -> None:
+    """Take a collection away in a way that can be undone: nothing finds it, and everything of it is still there."""
+    with _library() as library:
+        library.execute("INSERT OR REPLACE INTO set_aside SELECT name, folder, ? FROM collections WHERE name = ?",
+                        (datetime.now(timezone.utc).isoformat(timespec="seconds"), collection))
+        library.execute("DELETE FROM collections WHERE name = ?", (collection,))
+
+
+def bring_back(collection: str) -> bool:
+    """Undo that. False when it is gone for good."""
+    with _library() as library:
+        library.execute("INSERT OR IGNORE INTO collections SELECT name, folder FROM set_aside WHERE name = ?", (collection,))
+        return library.execute("DELETE FROM set_aside WHERE name = ?", (collection,)).rowcount > 0
+
+
+def aside() -> dict[str, str]:
+    """The collections that were set aside, with the moment."""
+    with _library() as library:
+        return dict(library.execute("SELECT name, MAX(since) FROM set_aside GROUP BY name").fetchall())
+
+
+def updated(collection: str) -> str:
+    """When something in it changed last."""
+    with _library() as library:
+        return library.execute("SELECT COALESCE(MAX(updated), '') FROM folders JOIN collections ON folder = folders.name "
+                               "WHERE collections.name = ?", (collection,)).fetchone()[0]
+
+
 def forget_collection(collection: str) -> list[str]:
     """
     Take a collection away, with the passages and facts of its folders. A
@@ -398,7 +440,7 @@ def forget_collection(collection: str) -> list[str]:
     with _library() as library:
         inside = [folder for folder, in library.execute("SELECT folder FROM collections WHERE name = ?", (collection,)).fetchall()]
         library.execute("DELETE FROM collections WHERE name = ?", (collection,))
-        still = {folder for folder, in library.execute("SELECT folder FROM collections")}
+        still = {folder for folder, in library.execute("SELECT folder FROM collections UNION SELECT folder FROM set_aside")}
         gone = sorted(set(inside) - still)
         library.executemany("DELETE FROM folders WHERE name = ?", [(folder,) for folder in gone])
     tidy()

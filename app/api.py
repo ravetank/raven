@@ -38,7 +38,7 @@ from config.settings import (
     OFFLINE,
     RERANK_TOP_N,
 )
-from app import access, asking, assistants, embedder, model_server, outside, sources, store, unanswered
+from app import access, asking, assistants, conversations, embedder, jobs, library, model_server, outside, pages, sources, store, unanswered
 from app.checker import Check
 from app.errors import RavenError
 from app.query import QueryEngine
@@ -85,6 +85,15 @@ def _warm_up() -> None:
         log.exception("Raven started, but couldn't look at its collections")
 
 
+def _tidy_up() -> None:
+    """Forget what was removed a day ago, and take up work that was waiting."""
+    for work in (conversations.tidy, library.tidy, jobs.take_up):
+        try:
+            work()
+        except Exception:  # none of it is a reason not to start
+            log.exception("Tidying up didn't work")
+
+
 def _problems() -> list[str]:
     """What is in the way of an answer, in words that say what to do about it."""
     problems = [embedder.check(), model_server.check()]
@@ -101,6 +110,7 @@ def _problems() -> list[str]:
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     await run_in_threadpool(_warm_up)
+    await run_in_threadpool(_tidy_up)
     async with doorway.open():
         yield
 
@@ -113,6 +123,7 @@ app = FastAPI(
 )
 
 app.include_router(research.router)
+app.include_router(pages.router)
 doorway = assistants.Doorway()
 app.router.routes.append(Route("/mcp", doorway, include_in_schema=False))
 app.add_middleware(access.AccessCheck)

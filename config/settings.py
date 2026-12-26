@@ -133,6 +133,9 @@ GUIDED_SEARCHES     = 3
 # Keep the questions that a collection had no answer to, on this computer only. The gap finder uses them to show what is
 # missing.
 REMEMBER_UNANSWERED = True
+# Keep the questions that you ask in Raven's own app, with their answers, on this computer only, so that you can go back to
+# them.
+REMEMBER_CONVERSATIONS = True
 
 # ── Reading documents ──────────────────────────────────────────────────────────
 
