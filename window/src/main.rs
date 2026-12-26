@@ -18,7 +18,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -108,6 +108,11 @@ fn start(words: &[String]) -> std::io::Result<()> {
     command.spawn().map(|_| ())
 }
 
+/// Whether an address is a page of the Raven that this window shows, also at another port of the same computer.
+fn same_raven(home: &Url, url: &Url) -> bool {
+    url.origin() == home.origin() || (url.scheme() == home.scheme() && url.host_str() == home.host_str() && url.path() == "/app/")
+}
+
 fn main() {
     // WebKitGTK shows an empty window with many NVIDIA drivers and on virtual machines when it
     // passes pictures through the graphics card's memory. Without that it only takes a little longer.
@@ -121,7 +126,18 @@ fn main() {
     let ours_to_end = Arc::new(AtomicBool::new(false));
     let started = ours_to_end.clone();
     let home = asked.address.clone();
-    let ours = move |url: &Url| url.origin() == home.origin();
+    // Raven can move to another port, when that setting changes. It is still the same Raven, and the one to stop at the end
+    let current = Arc::new(Mutex::new(asked.address.clone()));
+    let moved = current.clone();
+    let ours = move |url: &Url| {
+        if !same_raven(&home, url) {
+            return false;
+        }
+        if let Ok(mut now) = moved.lock() {
+            let _ = now.set_port(url.port());
+        }
+        true
+    };
 
     let made = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -197,7 +213,8 @@ fn main() {
     match made {
         Ok(app) => app.run(move |_, event| {
             if matches!(event, tauri::RunEvent::Exit) && ours_to_end.load(Ordering::Relaxed) {
-                let _ = say(&address, "POST /app/api/window-closed");
+                let now = current.lock().map_or_else(|_| address.clone(), |now| now.clone());
+                let _ = say(&now, "POST /app/api/window-closed");
             }
         }),
         // Without the part of Windows or Linux that shows pages, the browser shows them
@@ -239,6 +256,17 @@ fn outside(url: &Url) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn follows_raven_to_another_port_and_nobody_else() {
+        let home = Url::parse("http://127.0.0.1:8765").unwrap();
+        let same = |text: &str| same_raven(&home, &Url::parse(text).unwrap());
+        assert!(same("http://127.0.0.1:8765/documents/a.pdf"));
+        assert!(same("http://127.0.0.1:8901/app/#/settings"));
+        assert!(!same("http://127.0.0.1:8901/admin"));
+        assert!(!same("https://127.0.0.1:8901/app/"));
+        assert!(!same("http://example.com/app/"));
+    }
 
     #[test]
     fn finds_the_port_in_the_settings() {

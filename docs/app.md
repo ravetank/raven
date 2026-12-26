@@ -47,6 +47,21 @@ Collections and documents can be found, sorted and renamed. A collection keeps t
 
 **Remove** can be undone until the next day. Your own files are never touched, and a file that you took out stays out when its folder is read again.
 
+## The settings
+
+**Simple** shows what most people change. **Everything** shows every setting there is, in the order of [the handbook's list](settings.md), and says for each what it does and what a higher or lower number would do.
+
+- **Find** looks through names, explanations and headings.
+- A new value is checked at once, and one that can't work isn't kept. **Use now** starts Raven again with what you changed, which takes a few seconds. If it can't start with it, it goes back to what worked and says so.
+- **A model or service for each job**: writing, searching, sorting, checking, reading scans, collecting facts, planning research and searching the web can each have their own. Choose where it runs, let Raven list the models there, and **Test it** before you save. Under it stands what would leave your computer.
+- **Keys** are never shown again after you saved them, and never leave with a setup. When you change to another server, Raven forgets the key of the one before, so that it can't end up in the wrong place.
+- **Setups** keep what you changed under a name, or in a file for another computer. Before one is used, you see what would change.
+- **Reset** beside a setting, **Take the last change back**, and **Reset all** lead back.
+- **Colours** are dark unless you choose light, for this device alone.
+- **Keep running when the window closes** and **Start when I sign in** are for chat apps, assistants and your phone.
+
+From another device you can change everything but who can reach Raven, and which folders it may read.
+
 ## The keyboard
 
 | | |
@@ -54,6 +69,7 @@ Collections and documents can be found, sorted and renamed. A collection keeps t
 | Ask a new question | Ctrl K |
 | Library | Alt L |
 | Add documents | Alt N |
+| Settings | Ctrl , |
 | Next source, source before | Alt ↓, Alt ↑ |
 | Copy with sources | Alt C |
 | Stop writing | Esc |

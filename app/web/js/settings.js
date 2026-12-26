@@ -9,7 +9,7 @@ const PLACES = { // servers that need no looking up. Each only fills in the addr
   here: [['TabbyAPI', 'http://localhost:5000/v1'], ['Ollama', 'http://localhost:11434/v1'], ['LM Studio', 'http://localhost:1234/v1'], ['llama.cpp', 'http://localhost:8080/v1'], ['vLLM', 'http://localhost:8000/v1']],
   away: [['Claude', 'https://api.anthropic.com'], ['OpenAI', 'https://api.openai.com/v1'], ['OpenRouter', 'https://openrouter.ai/api/v1'], ['Google', 'https://generativelanguage.googleapis.com/v1beta/openai']],
 };
-const WITHOUT = { EMBED: 'Ollama', RERANKER: 'Inside Raven', SCAN: 'Inside Raven', FACTS: 'The model that writes answers', RESEARCH: 'The model that writes answers' };
+const WITHOUT = { EMBED: 'Ollama', RERANKER: 'Inside {name}', SCAN: 'Inside {name}', FACTS: 'The model that writes answers', RESEARCH: 'The model that writes answers' };
 const LEAVES = {
   ANSWER: 'Your questions, and the passages that fit them,', EMBED: 'All your documents and questions', RERANKER: 'Your questions, and the passages found for them,', SCAN: 'Pictures of your scanned pages',
   FACTS: 'All your documents, when their facts are collected,', RESEARCH: 'What you want researched, and the pages found for it,',
@@ -17,7 +17,7 @@ const LEAVES = {
 const PARTS = { url: 'Address', key: 'Key', model: 'Model', home: 'Address of Ollama', device: 'Graphics card', options: 'More that it takes', version: 'Exact version', price: 'Price', service: 'Service' };
 
 let told = null; // what the engine says about all settings
-const own = (words) => words.replaceAll('Raven', state.name); // its name stands in one place in the engine
+const own = (words) => words.replaceAll('{name}', state.name);
 const one = (name) => told.settings.find((each) => each.name === name);
 const usualWords = (each) => (each.kind === 'switch' ? (each.usual ? 'on' : 'off') : each.kind === 'choice' ? each.choices.find((choice) => choice.value === each.usual)?.title ?? 'none' : String(each.usual).length > 60 || /\n/.test(each.usual) ? '' : each.usual === '' ? 'empty' : each.usual);
 
@@ -114,7 +114,7 @@ function jobs(first, changed) {
 
   function pick() {
     list.replaceChildren(...told.jobs.map((job) => h('li', {}, h('button', { type: 'button', 'aria-pressed': String(job.key === now), onclick: () => { now = job.key; pick(); show(); } }, h('b', {}, job.title),
-      h('span', { class: 'soft' }, [own(job.now.model), own(job.now.place)].filter(Boolean).join(', '))))));
+      h('span', { class: 'soft' }, [own(job.in_use.model), own(job.in_use.place)].filter(Boolean).join(', '))))));
   }
 
   function show() {
@@ -135,7 +135,7 @@ function jobs(first, changed) {
       names.replaceChildren();
       const goes = async (address) => { try { return await get(`settings/where?${new URLSearchParams({ url: address })}`); } catch { return { outside: false, host: '' }; } };
       if (now === 'SEARCH') { const service = value(parts.service); leaves.replaceChildren(h('b', {}, service === '' ? 'Nothing goes out. ' : service === 'searxng' ? 'Your search words go to your own SearXNG. ' : `Your search words go to ${one(parts.service).choices.find((each) => each.value === service).title}. `), 'Your documents never do.'); return; }
-      const { outside, host } = url ? await goes(url) : { outside: WITHOUT[now]?.startsWith('The model') && told.jobs[0].now.outside, host: 'the server that writes the answers' };
+      const { outside, host } = url ? await goes(url) : { outside: WITHOUT[now]?.startsWith('The model') && told.jobs[0].in_use.outside, host: 'the server that writes the answers' };
       if (mine !== turn) return;
       leaves.replaceChildren(h('b', {}, outside ? `${LEAVES[now]} go to ${host}.` : url && host && !/^(localhost|127\.|\[?::1)/.test(host) ? 'Nothing leaves your network.' : 'Nothing leaves this computer.'));
       if (!url && !parts.home) return;
@@ -244,7 +244,7 @@ export async function show(page, which = '', first = '') {
   }
 
   const model = (key) => { const job = told.jobs.find((each) => each.key === key); return h('div', { class: 'setting row top' }, h('div', { class: 'setting-words stack tight' }, h('b', {}, own(one({ SEARCH: 'SEARCH_SERVICE' }[key] ?? job.parts.model).title)), h('p', { class: 'soft' }, own(job.about))),
-    h('div', { class: 'setting-field stack tight' }, h('p', { class: 'setting-now' }, h('b', {}, own(job.now.model)), job.now.place && h('span', { class: 'soft' }, `, ${own(job.now.place)}`)), h('div', {}, h('a', { class: 'btn', href: `#/settings/all/${key}`, 'aria-label': `Change: ${job.title}` }, 'Change')))); };
+    h('div', { class: 'setting-field stack tight' }, h('p', { class: 'setting-now' }, h('b', {}, own(job.in_use.model)), job.in_use.place && h('span', { class: 'soft' }, `, ${own(job.in_use.place)}`)), h('div', {}, h('a', { class: 'btn', href: `#/settings/all/${key}`, 'aria-label': `Change: ${job.title}` }, 'Change')))); };
 
   const looks = () => {
     const field = h('select', { id: 'look', 'aria-describedby': 'look-about', onchange: () => { if (field.value === 'dark') localStorage.removeItem('raven-look'); else localStorage.setItem('raven-look', field.value); dispatchEvent(new Event('raven-look')); } }, h('option', { value: 'dark' }, 'Dark'), h('option', { value: 'light' }, 'Light'), h('option', { value: 'system' }, 'Same as this device'));
@@ -264,7 +264,7 @@ export async function show(page, which = '', first = '') {
     const mine = told.setups.filter((each) => each.own);
     return h('section', { class: 'card stack', 'aria-label': 'Setups' }, h('div', { class: 'row bottom' }, h('div', { class: 'stack tight' }, h('label', { for: 'setup' }, 'Use a setup'), field),
       button('Keep these settings as a setup', () => askFor('Keep these settings', 'Name of the setup', '', async (name) => { told = await post('settings/setups', { name }); redraw(); }, { hint: 'It holds what you changed, but no keys.' })),
-      button('Load from a file', () => file.click()), button('Save to a file', async () => saveAs('raven-settings.toml', await (await reach('settings/file')).text())), file), note,
+      button('Load from a file', () => file.click()), button('Save to a file', async () => saveAs('settings.toml', await (await reach('settings/file')).text())), file), note,
     mine.length ? h('details', {}, h('summary', {}, 'Your setups'), h('ul', { class: 'bare-list rule' }, mine.map((each) => h('li', { class: 'row between' }, each.name, button('Delete', async () => { told = await send('DELETE', `settings/setups/${encodeURIComponent(each.name)}`); redraw(); }, 'btn bare', { 'aria-label': `Delete ${each.name}` }))))) : '',
     h('p', { class: 'soft' }, `A setup holds what differs from the usual values, but never a key. Before you use one, ${state.name} shows what would change.`));
   }

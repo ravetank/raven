@@ -29,8 +29,20 @@ GitHub runs these for every push, on Linux and Windows. The tests use the real R
 | `app/research/` | finding, sorting and comparing sources on the web |
 | `app/installed.py`, `installer/` | installed versions, and the downloads |
 | `scraper.py`, `github_scraper.py`, `batch_scraper.py`, `yt_*.py` | the collectors |
-| `config/settings.py` | every setting, its usual value and its explanation |
+| `app/pages.py`, `app/web/` | Raven's own app: what it asks for, and its pages. They are plain files, with nothing to build |
+| `app/answering.py`, `app/conversations.py`, `app/library.py`, `app/jobs.py`, `app/viewer.py`, `app/controls.py` | what stands behind those pages: answers, earlier questions, collections, work in line, sources, settings |
+| `app/product.py` | the product's name, in one place |
+| `window/` | the window around the app, in Rust with Tauri |
+| `config/settings.py`, `config/in_words.py` | every setting, its usual value and its explanation, and its title and effects for the app |
 | `benchmark/` | how well Raven finds and answers |
+
+## The app
+
+`uv run python -m tests.stand 8799` starts the whole of Raven with stand-ins for the models, with documents in it, for trying the pages at `http://127.0.0.1:8799/app/`. With `--empty` it is a first start, and with `--many` it has thirty collections.
+
+GitHub uses the app in Edge, Firefox and WebKit for every change to it (`tests/browser/`), looks for barriers with axe, and keeps a picture of every page. `python tools/show_pictures.py read LOG FOLDER` takes them out of the log. The window is built and opened on both systems with the installers.
+
+A new setting needs its line in `config/settings.py` and its title in `config/in_words.py`, and is in the app then. A test stops when one is missing.
 
 ## Measuring
 

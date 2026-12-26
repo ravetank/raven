@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from app import access, autostart, offline, outside, store
+from app import access, autostart, offline, outside, product, store
 from app.errors import RavenError
 from config import explained, in_words, own, settings
 
@@ -37,13 +37,22 @@ LONGEST_TRIAL = 300  # seconds. A model may have to be loaded, or fetched the fi
 def everything(here: bool = True) -> dict:
     """All settings with everything that the app shows of them, and the jobs that need a model."""
     mine, jobs = own.read(settings.OWN_FILE), {name: job for job, (_, _, parts) in in_words.JOBS.items() for name in parts.values()}
-    return {
+    return _named({
         "settings": [_one(each, mine, jobs.get(each.name, ""), here) for each in explained.read()],
         "simple": list(in_words.SIMPLE), "file": str(settings.OWN_FILE) if here else "", "can_undo": _before().exists(),
         "waiting": waiting(), "setups": [{"name": name, "own": True} for name in _setups()] + [{"name": name, "own": False} for name in READY_MADE],
-        "jobs": [{"key": key, "title": title, "about": about, "parts": parts, "now": _in_use(key)} for key, (title, about, parts) in in_words.JOBS.items()],
+        "jobs": [{"key": key, "title": title, "about": about, "parts": parts, "in_use": _in_use(key)} for key, (title, about, parts) in in_words.JOBS.items()],
         "autostart": autostart.is_on() if here else None, "stale": stale(),
-    }
+    })
+
+
+def _named(told: object, name: str = product.NAME) -> object:
+    """The same with the product's own name, which stands in one place."""
+    if isinstance(told, str):
+        return told.replace("Raven", name)
+    if isinstance(told, list):
+        return [_named(each) for each in told]
+    return {key: each if key in ("value", "usual", "now", "then", "name") else _named(each) for key, each in told.items()} if isinstance(told, dict) else told
 
 
 def _one(each: explained.Setting, mine: dict, job: str, here: bool) -> dict:
