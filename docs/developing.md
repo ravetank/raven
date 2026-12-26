@@ -10,7 +10,7 @@ uv run python -m tools.notices           # write NOTICES.md again after the lock
 uv run python -m tools.settings_page     # write docs/settings.md again after changing a setting
 ```
 
-GitHub runs these for every push, on Linux and Windows. The tests use the real Raven, LanceDB, SQLite and FastAPI. The models are small stand-ins, in `tests/fakes.py`.
+GitHub runs these for every push, on Linux and Windows. There the tests run in three parts side by side, and `uv run pytest --part 2/3` is the second of them. The tests use the real Raven, LanceDB, SQLite and FastAPI. The models are small stand-ins, in `tests/fakes.py`.
 
 ## Where things are
 

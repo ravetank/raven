@@ -20,7 +20,25 @@ for _name in ("NO_PROXY", "no_proxy"):
 # Never the settings and documents of whoever runs the tests
 os.environ["RAVEN_HOME"] = str(ROOT / "tests" / "no-data-here")
 
+from tests import parts  # noqa: E402
 from tests.fakes import FakeCrossEncoder, FakeModelServer, FakeOllama  # noqa: E402
+
+
+def pytest_addoption(parser) -> None:
+    parser.addoption("--part", help="run one share of the test files, such as 2/3")
+
+
+def pytest_collection_modifyitems(config, items: list) -> None:
+    if not (text := config.getoption("--part")):
+        return
+    try:
+        which, of = parts.wanted(text)
+    except ValueError as error:
+        raise pytest.UsageError(str(error)) from None
+    mine = set(parts.share([item.path.stem for item in items], of)[which - 1])
+    others = [item for item in items if item.path.stem not in mine]
+    config.hook.pytest_deselected(items=others)
+    items[:] = [item for item in items if item.path.stem in mine]
 
 
 class Raven:
