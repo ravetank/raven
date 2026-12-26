@@ -29,7 +29,7 @@ export async function show(page, name = '') {
   function missed() {
     const them = now.seen.missed;
     if (!them.length) return '';
-    const line = (each) => h('li', { class: 'row between' }, h('div', { class: 'grow-wide' }, h('h3', {}, each.question), h('p', { class: 'soft' }, `${each.title}. ${each.place ? `The right passage came ${each.place === 2 ? 'second' : each.place === 3 ? 'third' : `at place ${each.place}`}.` : 'The right passage wasn’t among those that the model reads.'}`), h('p', {}, `The answer: “${each.words}”`)));
+    const line = (each) => h('li', { class: 'line row between' }, h('div', { class: 'grow-wide' }, h('h3', {}, each.question), h('p', { class: 'soft' }, `${each.title}. ${each.place ? `The right passage came ${each.place === 2 ? 'second' : each.place === 3 ? 'third' : `at place ${each.place}`}.` : 'The right passage wasn’t among those that the model reads.'}`), h('p', {}, `The answer: “${each.words}”`)));
     return h('section', { class: 'card stack' }, h('h2', {}, `What the search had trouble with, ${them.length}`), h('p', { class: 'soft' }, 'The worst first. A question here can also be a poor one: your model wrote them.'),
       h('ul', { class: 'bare-list rule' }, them.slice(0, 5).map(line)), them.length > 5 && h('details', {}, h('summary', {}, `The other ${them.length - 5}`), h('ul', { class: 'bare-list rule' }, them.slice(5).map(line))));
   }

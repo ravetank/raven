@@ -14,7 +14,7 @@ export async function show(page, name = '') {
   page.append(main);
   const search = (words, about) => button('Find sources', () => lookInto(words), 'btn', { 'aria-label': `Find sources: ${about}` });
   const about = (one) => (one.document || one.words ? [one.words && h('span', {}, `“${one.words}” `), one.document] : '');
-  const topic = (one) => h('li', { class: 'row between top' }, h('div', { class: 'stack tight grow-wide' }, h('h3', {}, one.topic), one.hunch && h('p', {}, h('span', { class: 'tag' }, 'A hunch')), h('p', {}, own(one.why)),
+  const topic = (one) => h('li', { class: 'line row between top' }, h('div', { class: 'stack tight grow-wide' }, h('h3', {}, one.topic), one.hunch && h('p', {}, h('span', { class: 'tag' }, 'A hunch')), h('p', {}, own(one.why)),
     one.evidence.length ? h('details', {}, h('summary', {}, 'What shows it'), h('ul', { class: 'bare-list rule' }, one.evidence.map((each) => h('li', { class: 'line' }, h('p', {}, own(each.reason)), (each.where ?? []).slice(0, 3).map((place) => h('p', { class: 'soft' }, about(place))))))) : h('p', { class: 'soft' }, 'No document shows it. It is the model’s own idea.')), search(one.search || `${it.title} ${one.topic}`, one.topic));
   const section = (title, them, words = '') => (them.length ? h('section', { class: 'card stack' }, h('h2', {}, title), words && h('p', { class: 'soft' }, words), h('ul', { class: 'bare-list rule' }, them)) : '');
 
