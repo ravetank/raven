@@ -91,13 +91,16 @@ def start(port: int, home: Path, empty: bool = False) -> tuple[subprocess.Popen,
     log = open(home / "said.log", "w", encoding="utf-8")
     running = subprocess.Popen([sys.executable, str(ROOT / "app" / "cli.py"), "start"], env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
-    for _ in range(600):
+    for _ in range(300):
         assert running.poll() is None, (home / "said.log").read_text("utf-8")
         try:
             httpx.get(f"{base}/health", trust_env=False).raise_for_status()
             break
         except httpx.HTTPError:
             time.sleep(.2)
+    else:
+        running.kill()
+        raise AssertionError(f"Raven doesn't answer. It said: {(home / 'said.log').read_text('utf-8')}")
     return running, [ollama, model, reranker]
 
 
