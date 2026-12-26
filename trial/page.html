@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Trial</title>
+<style>
+html{background:#170d1c;color:#f5eef7;color-scheme:dark;font:16px/1.5 system-ui,sans-serif}body{margin:0;padding:32px;display:grid;gap:16px;justify-items:start}
+button,input,select,textarea{font:inherit;color:inherit;background:#24162b;border:1.5px solid #8f7a97;border-radius:10px;padding:9px 14px}
+:focus-visible{outline:3px solid #c0a6ff;outline-offset:2px}mark{background:#4b5208;color:#f6ff8a}
+iframe{width:420px;height:260px;border:1px solid #44324c;background:#24162b}
+dialog{background:#24162b;color:inherit;border:0;border-radius:14px;padding:28px}dialog::backdrop{background:#0f0713cc}
+</style></head>
+<body>
+<h1>A trial of the window</h1>
+<label>Ask <input id="ask" autofocus></label>
+<select><option>Synths</option><option>House papers</option></select>
+<button id="first">First</button><button id="second">Second</button>
+<p>Keys that arrived: <b id="keys"></b></p>
+<p id="stream"></p>
+<iframe id="pdf" title="A PDF" src="/paper.pdf"></iframe>
+<dialog id="box"><p>A dialog</p><button>Close</button></dialog>
+<script>
+const out = {}, keys = [];
+const send = () => fetch('/report', { method: 'POST', body: JSON.stringify(out) });
+addEventListener('keydown', (event) => {
+  const name = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.key].filter(Boolean).join('+');
+  keys.push(name); document.getElementById('keys').textContent = keys.join(' ');
+  if (event.ctrlKey || event.altKey) event.preventDefault();
+  out.keys = keys; out.focus = document.activeElement.id || document.activeElement.tagName; send();
+});
+async function run() {
+  out.agent = navigator.userAgent;
+  out.dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  for (const [name, test] of Object.entries({
+    has: () => CSS.supports('selector(:has(a))'), nesting: () => CSS.supports('selector(&)'), clone: () => CSS.supports('box-decoration-break', 'clone') || CSS.supports('-webkit-box-decoration-break', 'clone'),
+    container: () => CSS.supports('container-type', 'inline-size'), views: () => 'startViewTransition' in document, popover: () => 'popover' in HTMLElement.prototype,
+    anchor: () => CSS.supports('anchor-name', '--a'), highlights: () => 'highlights' in CSS, scheduler: () => 'scheduler' in window, words: () => 'Segmenter' in Intl,
+    folders: () => 'webkitdirectory' in HTMLInputElement.prototype, pdf: () => navigator.pdfViewerEnabled === true, storage: () => { localStorage.setItem('a', 'b'); return localStorage.getItem('a') === 'b'; },
+  })) { try { out[name] = test(); } catch (error) { out[name] = String(error); } }
+  try { box.showModal(); out.dialog = box.open; box.close(); } catch (error) { out.dialog = String(error); }
+  try { await navigator.clipboard.writeText('copied'); out.copy = true; } catch (error) { out.copy = String(error); }
+  const began = performance.now(), times = [];
+  const reader = (await fetch('/stream', { method: 'POST' })).body.getReader();
+  for (;;) { const { done, value } = await reader.read(); if (done) break; times.push(Math.round(performance.now() - began)); stream.textContent += new TextDecoder().decode(value); }
+  out.stream = times;
+  const stop = new AbortController(), other = await fetch('/stream', { method: 'POST', signal: stop.signal });
+  const piece = other.body.getReader(); await piece.read(); stop.abort();
+  try { await piece.read(); out.stop = false; } catch { out.stop = true; }
+  await fetch('/report', { method: 'POST', body: JSON.stringify(out) });
+  document.getElementById('ask').focus();
+}
+run();
+</script>
+</body></html>

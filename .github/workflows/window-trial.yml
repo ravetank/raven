@@ -1,0 +1,53 @@
+name: Trial of the app's window
+
+# Shows a page of Raven's kind in a Tauri window on Windows and Linux: does it open dark, take the
+# keyboard, stream, stop, and show a PDF? And how large is it?
+on:
+  workflow_dispatch:
+  push:
+    paths: [window/**, trial/**, .github/workflows/window-trial.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  window:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What Linux needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev xvfb xdotool openbox xclip
+      - name: Build
+        run: cd window && cargo build --release --locked && ls -l target/release/raven-window*
+      - name: Watch it
+        run: |
+          python -m pip install --quiet pillow psutil reportlab
+          python -c "
+          from reportlab.pdfgen import canvas
+          c = canvas.Canvas('trial/paper.pdf'); c.setFont('Helvetica', 40); c.drawString(80, 600, 'A page of a PDF'); c.save()"
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -s '-screen 0 1440x960x24' sh -c 'openbox & sleep 1; python trial/watch.py window/target/release/raven-window'
+          else
+            python trial/watch.py window/target/release/raven-window.exe
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: window-${{ matrix.os }}
+          path: |
+            trial/shots
+            trial/result.json
