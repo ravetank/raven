@@ -132,9 +132,12 @@ onKeyWanted((wrong) => {
 
 document.querySelector('.skip').addEventListener('click', (event) => { event.preventDefault(); document.getElementById('main')?.focus(); });
 
+let begun = false; // a link that is followed before the first news is here is opened with it, and not twice
 async function begin() {
+  begun = false;
   try {
     await refresh();
+    begun = true;
     document.body.dataset.name = state.name;
     await go();
     Object.values(PAGES).forEach((load) => load()); // so that every page opens at once, and also when the program has stopped
@@ -150,7 +153,7 @@ function bringsKey() {
   keepKey(key);
   history.replaceState(null, '', '#/');
 }
-addEventListener('hashchange', () => { bringsKey(); go(); });
+addEventListener('hashchange', () => { bringsKey(); if (begun) go(); });
 document.body.dataset.name = document.title;
 bringsKey();
 begin();
