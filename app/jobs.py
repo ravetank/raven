@@ -38,8 +38,8 @@ class Stopped(Exception):
 
 @dataclass
 class Job:
-    kind: str        # "files", "website", "github" or "videos"
-    what: str        # a path or an address
+    kind: str        # "files", "website", "github", "videos", or "again" for reading a collection anew
+    what: str        # a path, an address or a collection
     collection: str  # its plain name
     title: str       # what is shown
     options: dict = field(default_factory=dict)
@@ -109,13 +109,13 @@ def one(key: str) -> Job:
 
 def begin(kind: str, what: str, title: str, options: dict | None = None) -> Job:
     """Put something in line, for the collection that is called `title`."""
-    name = library.name_for(title)
-    if kind != "files":
+    name = what if kind == "again" else library.name_for(title)
+    if kind not in ("files", "again"):
         offline.refuse("Collecting from the web")
     library.forget(name)  # a removed collection of this name can't come back once there is a new one
     if name not in store.sizes():
         library.describe(name, title=title)
-    job = Job(kind, what, name, Path(what).name or what if kind == "files" else re.sub(r"^https?://(www\.)?", "", what).rstrip("/"), options or {})
+    job = Job(kind, what, name, title if kind == "again" else Path(what).name or what if kind == "files" else re.sub(r"^https?://(www\.)?", "", what).rstrip("/"), options or {})
     with _changing:
         same = next((each for each in _jobs if (each.kind, each.what, each.collection) == (kind, what, name) and each.state not in FINISHED), None)
         if same:
@@ -194,7 +194,7 @@ def _work() -> None:
             job.state, job.began = RUNNING, time.time()
         try:
             job.keep_on()
-            {"files": _files, "website": _website, "github": _github, "videos": _videos}[job.kind](job)
+            {"files": _files, "again": _again, "website": _website, "github": _github, "videos": _videos}[job.kind](job)
             job.state = DONE
         except Stopped:
             job.state = STOPPED
@@ -230,6 +230,16 @@ def _files(job: Job) -> None:
     done = adding.add(Path(job.what), job.collection, say, tell)
     job.result = {"new": done.new, "unchanged": done.unchanged, "gone": done.gone, "passages": done.passages, "left_out": done.left_out,
                   "unread": len(done.unread), "unread_names": done.unread[:5], "lost": len(done.lost)}
+
+
+def _again(job: Job) -> None:
+    """Read what a collection holds anew, after a change of the settings that every passage depends on."""
+    folders = store.folders_in(job.what)
+    job.of = len(folders)
+    for folder in folders:
+        job.doing = "Reading it again"
+        _then_searchable(job, ingest.source_folder(folder))
+        job.done += 1
 
 
 def _run(job: Job, module: str, *options: str, hear: Callable[[str], None]) -> None:

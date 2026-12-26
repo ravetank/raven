@@ -197,7 +197,7 @@ fn main() {
     match made {
         Ok(app) => app.run(move |_, event| {
             if matches!(event, tauri::RunEvent::Exit) && ours_to_end.load(Ordering::Relaxed) {
-                let _ = say(&address, "POST /app/api/stop");
+                let _ = say(&address, "POST /app/api/window-closed");
             }
         }),
         // Without the part of Windows or Linux that shows pages, the browser shows them

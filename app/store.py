@@ -164,6 +164,12 @@ def _folders_of(collection: str) -> list[tuple[str, str, str]]:
         ).fetchall()
 
 
+def embedders() -> dict[str, str]:
+    """Which embedder read each folder."""
+    with _library() as library:
+        return dict(library.execute(f"SELECT name, embedder FROM folders WHERE {IN_USE}").fetchall())
+
+
 # ── the passages ───────────────────────────────────────────────────────────────
 
 @functools.cache

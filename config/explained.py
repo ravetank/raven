@@ -10,7 +10,7 @@ import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
-from config import own
+from config import in_words, own
 
 HERE = Path(__file__).with_name("settings.py")
 HEADING = re.compile(r"# ── (.+?) ─+$")
@@ -25,6 +25,10 @@ class Setting:
     usual: object      # its value when nobody changed it
     text: str          # what it does
     variable: str = "" # the environment variable that sets it for one run
+
+    @property
+    def title(self) -> str:
+        return in_words.TITLES[self.name]
 
     @property
     def is_secret(self) -> bool:
@@ -73,14 +77,22 @@ def as_page(settings: list[Setting]) -> str:
         usual = own.written(each.usual) if each.usual not in (None, "") else "empty" if each.usual == "" else "nothing"
         shown = "a text of its own, see config/settings.py" if len(usual) > 80 else f"`{usual}`" if usual not in ("empty", "nothing") else usual
         also = f" In the environment: `{each.variable}`." if each.variable else ""
-        parts.append(f"**`{each.name}`**, usually {shown}. {each.text}{also}")
+        parts.append(f"**{each.title}**, `{each.name}`, usually {shown}. {each.text}{also}{_effect(each.name)}")
     return "\n\n".join(parts) + "\n"
+
+
+def _effect(name: str) -> str:
+    more, less = in_words.MORE_AND_LESS.get(name, ("", ""))
+    return f" Higher: {more[:1].lower()}{more[1:]} Lower: {less[:1].lower()}{less[1:]}" if more else ""
 
 
 TOP = textwrap.dedent("""\
     # Settings
 
-    Your own settings are in `settings.toml` in Raven's data folder, one to a line:
+    You can change every one of them in the app, under Settings, where each stands under the title it has here. There you can search them, try
+    a server before you use it, and go back to the usual value.
+
+    They are kept in `settings.toml` in Raven's data folder, one to a line:
 
     ```toml
     ANSWER_MODEL = "qwen3.5:9b"

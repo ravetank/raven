@@ -247,6 +247,9 @@ ALLOWED_ORIGINS     = []
 # Open no connection to the internet at all. Your own network still works, and the models have to be on this computer
 # already.
 OFFLINE             = os.environ.get("RAVEN_OFFLINE", "").lower() in ("1", "true", "yes", "on")
+# Go on when its own window closes, so that chat apps, assistants and your other devices still reach it. Off, it stops with
+# the window if the window started it.
+KEEP_RUNNING        = False
 
 OWN_FILE            = DATA_DIR / "settings.toml"
 try:

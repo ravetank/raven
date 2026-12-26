@@ -40,8 +40,21 @@ def _unit() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd" / "user" / "raven.service"
 
 
-def switch(on: bool) -> str:
-    """Turn it on or off, and say what came of it."""
+def is_on() -> bool:
+    """Whether it starts by itself."""
+    if sys.platform != "win32":
+        return _unit().exists()
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+            return bool(winreg.QueryValueEx(key, "Raven")[0])
+    except FileNotFoundError:
+        return False
+
+
+def switch(on: bool, now: bool = True) -> str:
+    """Turn it on or off, and say what came of it. Without `now`, the one that is running goes on as it is."""
     if sys.platform == "win32":
         import winreg
 
@@ -65,7 +78,7 @@ def switch(on: bool) -> str:
                                        environment="".join(f'Environment={_quoted(f"{name}={value}")}\n' for name, value in kept.items())), "utf-8")
     elif not unit.exists():
         return "Raven doesn't start by itself."
-    steps = [["daemon-reload"], ["enable", "--now", unit.name]] if on else [["disable", "--now", unit.name]]
+    steps = [["daemon-reload"], ["enable", *(["--now"] if now else []), unit.name]] if on else [["disable", *(["--now"] if now else []), unit.name]]
     for step in steps:
         done = subprocess.run([control, "--user", *step], capture_output=True, text=True, timeout=60)
         if done.returncode and on:

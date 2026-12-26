@@ -8,6 +8,7 @@ this computer may, and another one needs the key.
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path, PurePosixPath
@@ -18,7 +19,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import Field
 
-from app import access, adding, answering, asking, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store
+from app import access, adding, answering, asking, autostart, controls, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store
 from app.answering import Answering
 from app.errors import RavenError
 from config import own, settings
@@ -82,7 +83,7 @@ def state(request: Request) -> dict:
         "name": product.NAME, "version": cli.version(), "here": _is_here(request), "collections": library.collections(),
         "leaves": outside.what_leaves(), "offline": settings.OFFLINE, "remembers": settings.REMEMBER_CONVERSATIONS,
         "ready": bool(settings.ANSWER_MODEL or "ANSWER_SERVER_URL" in own.read(settings.OWN_FILE)), "jobs": [job.as_dict() for job in jobs.everything()],
-        "kinds": sorted(_readable_kinds()),
+        "kinds": sorted(_readable_kinds()), "went_back": bool(os.environ.get(restarting.WENT_BACK)), "address": f"{request.url.scheme}://{request.url.hostname}",
     }
 
 
@@ -459,6 +460,97 @@ def stop(request: Request) -> dict:
         raise RavenError("Only the computer that it runs on can stop it.", 403, "not_here")
     restarting.stop()
     return {"stopping": True}
+
+
+@router.post("/app/api/window-closed")
+def window_closed(request: Request) -> dict:
+    """The window had started Raven, and closes. Then Raven ends too, unless it is to go on."""
+    if settings.KEEP_RUNNING and _is_here(request):
+        return {"stopping": False}
+    return stop(request)
+
+
+# ── the settings ───────────────────────────────────────────────────────────────
+
+class Changes(asking.Request):
+    changes: dict[str, str | bool | None] = Field(default_factory=dict, max_length=200)
+
+
+class Setup(asking.Request):
+    name: str = Field("", max_length=200)
+    text: str = Field("", max_length=200_000)
+
+
+@router.get("/app/api/settings")
+def show_settings(request: Request) -> dict:
+    return controls.everything(_is_here(request))
+
+
+@router.post("/app/api/settings")
+def save_settings(new: Changes, request: Request) -> dict:
+    """Keep new values, checked. They count from the next start on."""
+    here = _is_here(request)
+    done = controls.save(new.changes, here)
+    return done | controls.everything(here)
+
+
+@router.post("/app/api/settings/undo")
+def undo_settings(request: Request) -> dict:
+    controls.undo()
+    return controls.everything(_is_here(request))
+
+
+@router.post("/app/api/settings/compare")
+def compare_settings(setup: Setup, request: Request) -> dict:
+    """What a setup, a file or the usual values would change."""
+    return controls.compare(setup.name, setup.text, _is_here(request))
+
+
+@router.post("/app/api/settings/setups")
+def keep_setup(setup: Setup, request: Request) -> dict:
+    controls.keep_setup(setup.name)
+    return controls.everything(_is_here(request))
+
+
+@router.delete("/app/api/settings/setups/{name}")
+def drop_setup(name: str, request: Request) -> dict:
+    controls.drop_setup(name)
+    return controls.everything(_is_here(request))
+
+
+@router.get("/app/api/settings/file")
+def settings_file() -> PlainTextResponse:
+    return PlainTextResponse(controls.as_file(), headers={"Content-Disposition": 'attachment; filename="raven-settings.toml"', "Cache-Control": "no-store"})
+
+
+@router.post("/app/api/settings/jobs/{job}/models")
+def list_models(job: str, typed: Changes) -> dict:
+    return controls.models(job, typed.changes)
+
+
+@router.post("/app/api/settings/jobs/{job}/try")
+def try_job(job: str, typed: Changes) -> dict:
+    return controls.attempt(job, typed.changes)
+
+
+class Autostart(asking.Request):
+    on: bool
+
+
+@router.post("/app/api/autostart")
+def set_autostart(wanted: Autostart, request: Request) -> dict:
+    if not _is_here(request):
+        raise RavenError("This can only be changed on the computer that Raven runs on.", 403, "not_here")
+    return {"said": autostart.switch(wanted.on, now=False), "on": autostart.is_on()}
+
+
+@router.post("/app/api/read-again")
+def read_again() -> dict:
+    """Read every collection again that the model in use can't search."""
+    wanted = controls.stale()
+    controls.reading_again()
+    there = {(job.kind, job.collection) for job in jobs.everything() if job.state not in jobs.FINISHED}
+    return {"jobs": [jobs.begin("again", each["name"], each["title"]).as_dict() for each in wanted if ("again", each["name"]) not in there]}
 
 
 @router.get("/app/api/problems")

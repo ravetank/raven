@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 from app import embedder, setting_up
 from app.errors import RavenError
@@ -21,7 +22,10 @@ log = logging.getLogger("raven")
 AGAIN = 75  # what the service ends with when it wants to be started again
 SERVING = "RAVEN_SERVING"  # set for the service itself
 LOOKED_AFTER = "RAVEN_LOOKED_AFTER"  # and when a program waits for it that starts it again
+WENT_BACK = "RAVEN_WENT_BACK"  # and when it couldn't start with the newest settings
+LAST_GOOD = "settings.good.toml"  # the settings that Raven last ran with
 
+_began_with = settings.OWN_FILE.read_bytes() if settings.OWN_FILE.exists() else b""  # nearly the moment when they were read
 _server = None  # the running uvicorn server
 _again = threading.Event()
 _work: dict = {}
@@ -31,6 +35,7 @@ _working = threading.Lock()
 def look_after() -> int:
     """Run the service, again and again for as long as it asks for that."""
     env = os.environ | {SERVING: "1", LOOKED_AFTER: "1"}
+    changed = False  # whether it was asked for with new settings, which nobody saw working yet
     while True:
         # The service ends when this pipe closes, so it never goes on alone, even when this program is killed
         running = subprocess.Popen([sys.executable, str(settings.BASE_DIR / "app" / "cli.py"), "start"], env=env, stdin=subprocess.PIPE)
@@ -40,6 +45,12 @@ def look_after() -> int:
                 break
             except KeyboardInterrupt:  # the service heard it too, and is closing
                 continue
+        if code not in (0, AGAIN) and changed and _go_back():
+            print("Raven couldn't start with the newest settings, so it goes on with the ones before.", file=sys.stderr)
+            env, changed = env | {WENT_BACK: "1"}, False
+            continue
+        env.pop(WENT_BACK, None)
+        changed = True
         if code != AGAIN:
             return 0 if code in (0, -15, 15, -2, 3221225786) else code  # stopped by "raven stop" or Ctrl+C
 
@@ -51,10 +62,33 @@ def serve(app: str, **options) -> int:
 
     _server = uvicorn.Server(uvicorn.Config(app, timeout_graceful_shutdown=5, **options)  # an answer that is being written doesn't hold it up for longer
                              )
+    threading.Thread(target=_remember_good, name="good settings", daemon=True).start()
     if os.environ.get(LOOKED_AFTER):
         threading.Thread(target=_end_with_the_other, name="looked after", daemon=True).start()
     _server.run()
     return AGAIN if _again.is_set() else 0
+
+
+def _remember_good() -> None:
+    """Raven runs with these settings, so they are worth going back to."""
+    while not _server.started:
+        if _server.should_exit:
+            return
+        time.sleep(.2)
+    good = settings.DATA_DIR / LAST_GOOD
+    text = settings.OWN_FILE.read_bytes() if settings.OWN_FILE.exists() else b""
+    if _began_with == text and (not good.exists() or good.read_bytes() != text):
+        good.write_bytes(text)
+
+
+def _go_back() -> bool:
+    """Put the last settings that worked in the place of those that didn't, and keep the others beside them."""
+    good = settings.DATA_DIR / LAST_GOOD
+    if not good.exists() or not settings.OWN_FILE.exists() or good.read_bytes() == settings.OWN_FILE.read_bytes():
+        return False
+    settings.OWN_FILE.replace(settings.DATA_DIR / "settings.refused.toml")
+    settings.OWN_FILE.write_bytes(good.read_bytes())
+    return True
 
 
 def _end_with_the_other() -> None:
