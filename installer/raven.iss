@@ -23,7 +23,9 @@ OutputDir=..\dist
 OutputBaseFilename=raven-{#Version}-windows-x64
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern
+WizardStyle=modern dark
+SetupIconFile=..\window\icons\icon.ico
+UninstallDisplayIcon={app}\bin\raven-window.exe
 ChangesEnvironment=yes
 UninstallDisplayName=Raven
 SetupLogging=yes
@@ -31,15 +33,22 @@ SetupLogging=yes
 [Files]
 Source: "..\dist\windows\*"; DestDir: "{tmp}\raven"; Flags: recursesubdirs createallsubdirs dontcopy
 
+[Tasks]
+Name: desktop; Description: "Put Raven on the desktop"; Flags: unchecked
+
 [Icons]
+Name: "{group}\Raven"; Filename: "{app}\bin\raven-window.exe"; Comment: "Ask your own documents"; Check: HasWindow
+Name: "{userdesktop}\Raven"; Filename: "{app}\bin\raven-window.exe"; Comment: "Ask your own documents"; Tasks: desktop; Check: HasWindow
 Name: "{group}\Start Raven"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" start"""; Comment: "Runs Raven for chat apps and assistants"
 Name: "{group}\Set up Raven"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" setup"""; Comment: "Finds or fetches the models that Raven needs"
 Name: "{group}\Raven command line"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" --help"""; WorkingDir: "{userdocs}"
 
 [Run]
-Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" setup"""; Description: "Set up Raven now: find or fetch the models that it needs"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\bin\raven-window.exe"; Description: "Open Raven"; Flags: postinstall nowait skipifsilent; Check: HasWindow
+Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" setup"""; Description: "Set up Raven now: find or fetch the models that it needs"; Flags: postinstall nowait skipifsilent; Check: not HasWindow
 
 [UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/im raven-window.exe"; Flags: runhidden; RunOnceId: "window"
 Filename: "{app}\bin\raven.cmd"; Parameters: "stop"; Flags: runhidden; RunOnceId: "stop"
 Filename: "{app}\bin\raven.cmd"; Parameters: "autostart off"; Flags: runhidden; RunOnceId: "autostart"
 
@@ -75,6 +84,38 @@ begin
   DataPage.Values[0] := KnownDataFolder;
 end;
 
+function HasWindow: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\bin\raven-window.exe'));
+end;
+
+{ The part of Windows that shows the app's pages. Windows 11 has it, and Windows 10 LTSC may not. }
+function HasWebView: Boolean;
+var
+  Found: String;
+begin
+  Result := (RegQueryStringValue(HKLM32, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Found)
+             or RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Found))
+            and (Found <> '') and (Found <> '0.0.0.0');
+end;
+
+procedure FetchWebView;
+var
+  Code: Integer;
+begin
+  if HasWebView then
+    exit;
+  WizardForm.PreparingLabel.Caption := 'Fetching WebView2 from Microsoft, which shows the app''s pages ...';
+  try
+    DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'MicrosoftEdgeWebview2Setup.exe', '', nil);
+    Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
+  except
+    Log('WebView2: ' + GetExceptionMessage);
+  end;
+  if not HasWebView then
+    Log('WebView2 isn''t there, so the app opens in the browser');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
@@ -90,6 +131,7 @@ begin
     Options := Options + ' --data "' + Data + '"';
   if ExpandConstant('{param:build|}') <> '' then
     Options := Options + ' --build ' + ExpandConstant('{param:build|}');
+  FetchWebView;
   WizardForm.PreparingLabel.Caption := 'Fetching Python and Raven''s packages. The black window shows how far it is ...';
   ExtractTemporaryFiles('{tmp}\raven\*');
   if not Exec(ExpandConstant('{cmd}'), '/s /c ""' + ExpandConstant('{tmp}\raven\install.cmd') + '" ' + Options + '"', '',

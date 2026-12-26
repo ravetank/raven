@@ -333,9 +333,12 @@ def test_adding_a_folder_that_changes(page, tmp_path):
 # ── by keyboard, on a phone, and when things go wrong ──────────────────────────
 
 def test_with_the_keyboard_alone(page):
-    page.evaluate("document.activeElement.blur()")
-    page.keyboard.press("Tab")
-    expect(page.get_by_text("Skip to the page")).to_be_focused()
+    go(page, "#/library", "Library")
+    page.locator(".skip").focus()
+    expect(page.locator(".skip")).to_be_in_viewport()
+    page.keyboard.press("Enter")
+    expect(page.locator("#main")).to_be_focused()
+    expect(page.locator("h1")).to_have_text("Library")
     page.keyboard.press("Control+/")
     expect(page.get_by_role("dialog", name="Keyboard shortcuts")).to_be_visible()
     looks_right(page, "keys")

@@ -20,9 +20,9 @@ The models themselves run in a program of your choice. [Ollama](https://ollama.c
 | **Windows** | Run `raven-VERSION-windows-x64.exe` |
 | **Linux** | `sh raven-VERSION-linux-x64.run` |
 
-It picks what fits your graphics card, and fetches Python and Raven's packages from their makers: about 1 GB without a card, 3 to 4 GB with one. It installs for your account and needs no administrator. Open a new terminal afterwards, so that it knows the command `raven`.
+It picks what fits your graphics card, and fetches Python and Raven's packages from their makers: about 1 GB without a card, 3 to 4 GB with one. It installs for your account and needs no administrator. On Windows it also fetches WebView2 from Microsoft when it is missing, which shows the app's pages. Open a new terminal afterwards, so that it knows the command `raven`.
 
-Then let Raven find its models:
+**Raven** is now among your programs, and its first page helps you choose the models. In a terminal, this does the same:
 
 ```
 raven setup

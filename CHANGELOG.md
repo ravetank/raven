@@ -13,8 +13,17 @@ Everything since the version of July 2026.
 - The whole conversation counts, and so do the app's own settings. `all` searches every collection.
 - What goes wrong is said in plain words, where there used to be an empty reply.
 
+### The app
+
+- Raven has a window of its own, which opens dark and works in any browser too. Ask in it, watch what is found while the answer is being written, stop it, and go back to earlier questions.
+- The words that prove a sentence stand beside the answer. A sentence that goes too far can be left out, and an answer can be copied or saved with its sources.
+- A library for many collections and thousands of documents, with find, sort, rename, and a way back from every removal.
+- Drop files or folders, paste a link, or name a folder that changes. You can ask about the first documents while the others are being read.
+- The first start finds or fetches a model, and says what each choice would send where.
+
 ### Your documents
 
+- Word, PowerPoint, Excel and saved web pages are read, with their headings and tables.
 - `raven add FOLDER` takes in a folder, and `raven remove` a collection. Only what changed is read again, and a collection can be asked while it is updated.
 - Docling reads PDFs, and PaddleOCR-VL reads scans and photos, in place of PyMuPDF and Surya. Their licences allow selling Raven.
 - LanceDB and SQLite hold the collections, in place of ChromaDB and LlamaIndex.

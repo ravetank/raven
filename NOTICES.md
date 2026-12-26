@@ -30,6 +30,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+The app's pages use three typefaces, whose licence, the SIL Open Font License 1.1, lies beside them in `app/web/fonts`: [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) and [Atkinson Hyperlegible Mono](https://github.com/googlefonts/atkinson-hyperlegible-next-mono) by the Braille Institute, and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) by Mathieu Triay.
+
+The app's window is made with [Tauri](https://tauri.app). Everything built into it is named with its licence in the file `window/licences.txt` of the installed version.
+
 The Windows installer is made with [Inno Setup](https://jrsoftware.org) by Jordan Russell and Martijn Laan, and holds its setup program.
 
 ## Fetched by the installer, from their makers
@@ -63,6 +67,7 @@ Raven doesn't pass these on. The installer fetches the locked versions, with Pyt
 | [docling-parse](https://github.com/docling-project/docling-parse) | 7.29.1 | MIT |
 | [docling-slim](https://github.com/docling-project/docling) | 2.159.2 | MIT |
 | [docstring-parser](https://github.com/rr-/docstring_parser) | 0.18.0 | MIT License |
+| [et-xmlfile](https://foss.heptapod.net/openpyxl/et_xmlfile) | 2.0.0 | MIT License |
 | [fastapi](https://github.com/fastapi/fastapi) | 0.168.4 | MIT |
 | [filelock](https://github.com/tox-dev/filelock) | 4.7.0 | MIT |
 | [filetype](https://github.com/h2non/filetype.py) | 1.2.0 | MIT License |
@@ -132,6 +137,7 @@ Raven doesn't pass these on. The installer fetches the locked versions, with Pyt
 | [omegaconf](https://github.com/hydra-ecosystem/omegaconf) | 2.4.0 | BSD License |
 | [onnxruntime](https://onnxruntime.ai) | 1.26.0 | MIT License |
 | [opencv-python-headless](https://github.com/opencv/opencv-python) | 4.13.0.92 | Apache Software License |
+| [openpyxl](https://foss.heptapod.net/openpyxl/openpyxl) | 3.1.5 | MIT License |
 | [opentelemetry-api](https://github.com/open-telemetry/opentelemetry-python) | 1.45.3 | Apache-2.0 |
 | [overrides](https://github.com/mkorpela/overrides) | 7.7.0 | Apache License, Version 2.0 |
 | [packaging](https://github.com/pypa/packaging) | 26.4 | Apache-2.0 OR BSD-2-Clause |
@@ -148,10 +154,13 @@ Raven doesn't pass these on. The installer fetches the locked versions, with Pyt
 | [pydantic-settings](https://github.com/pydantic/pydantic-settings) | 2.16.4 | MIT |
 | [pygments](https://github.com/pygments/pygments) | 2.20.0 | BSD-2-Clause |
 | [pyjwt](https://github.com/jpadilla/pyjwt) | 2.15.1 | MIT |
+| [pylatexenc](https://github.com/phfaist/pylatexenc) | 2.11 | MIT License |
 | [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) | 5.16.0 | BSD-3-Clause, Apache-2.0, dependency licenses |
 | [python-dateutil](https://github.com/dateutil/dateutil) | 2.9.0.post0 | Apache Software License; BSD License |
+| [python-docx](https://github.com/python-openxml/python-docx) | 1.2.0 | MIT License |
 | [python-dotenv](https://github.com/theskumar/python-dotenv) | 1.2.2 | BSD-3-Clause |
 | [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.37 | Apache-2.0 |
+| [python-pptx](https://github.com/scanny/python-pptx) | 1.0.2 | MIT License |
 | [pywin32](https://github.com/mhammond/pywin32) | 312 | Python Software Foundation License |
 | [pyyaml](https://github.com/yaml/pyyaml) | 6.0.3 | MIT License |
 | [rapidocr](https://pypi.org/project/rapidocr/) | 3.10.1 | Apache-2.0 |
@@ -190,6 +199,7 @@ Raven doesn't pass these on. The installer fetches the locked versions, with Pyt
 | [tzdata](https://github.com/python/tzdata) | 2026.6 | Apache-2.0 |
 | [urllib3](https://pypi.org/project/urllib3/) | 2.8.1 | MIT |
 | [uvicorn](https://github.com/Kludex/uvicorn) | 0.48.0 | BSD-3-Clause |
+| [xlsxwriter](https://github.com/jmcnamara/XlsxWriter) | 3.3.7 | BSD-2-Clause |
 
 The packages by NVIDIA aren't open source. They are for graphics cards only, and come under the licence that each one brings, such as the [CUDA EULA](https://docs.nvidia.com/cuda/eula/index.html).
 

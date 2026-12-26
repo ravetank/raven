@@ -58,14 +58,14 @@ class Model(FakeModelServer):
         asked = said.lower()
         if not body.get("stream"):
             self.answer = json.dumps({"missing": "what a reset erases", "searches": ["own patches", "locked"], "useful": [1]} if "searched for already" not in asked else {"searches": []})
-        elif "broken" in asked:
+        elif "is my tern 3 broken" in asked:
             self.mode = "error"
             super().handle(request, body)
             self.mode = "ok"
             return
-        elif "long story" in asked:
+        elif "tell me a long story" in asked:
             self.answer = "One more thing about the Tern 3 [1]. " * 400
-        elif "tern 4" in asked:
+        elif "when will the tern 4" in asked:
             self.answer = "The documents don't mention a Tern 4."
         else:
             self.answer = RESET

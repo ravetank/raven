@@ -1,0 +1,70 @@
+"""Opens the installed app, looks at it, closes it, and sees that what it started ends with it.
+
+    python tools/try_window.py FOLDER COMMAND THAT OPENS IT
+"""
+
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+ADDRESS = "http://127.0.0.1:8765/health"
+
+
+def is_up() -> bool:
+    try:
+        return b"local-rag" in urllib.request.build_opener(urllib.request.ProxyHandler({})).open(ADDRESS, timeout=3).read()
+    except OSError:
+        return False
+
+
+def wait(for_what, seconds: int, words: str) -> None:
+    until = time.monotonic() + seconds
+    while not for_what():
+        if time.monotonic() > until:
+            raise SystemExit(f"✗ {words}")
+        time.sleep(.5)
+    print(f"✓ {words}")
+
+
+def picture(folder: Path, name: str) -> None:
+    from PIL import ImageGrab
+
+    folder.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        ImageGrab.grab().save(folder / f"{name}.png")
+    else:
+        subprocess.run(["import", "-window", "root", str(folder / f"{name}.png")], check=False)
+
+
+def windows() -> bool:
+    if sys.platform == "win32":
+        said = subprocess.run(["tasklist", "/fi", "imagename eq raven-window.exe", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout
+        return "raven-window.exe" in said
+    return subprocess.run(["pgrep", "-f", "raven-window"], capture_output=True).returncode == 0
+
+
+def main() -> None:
+    folder, command = Path(sys.argv[1]), sys.argv[2:]
+    assert not is_up(), "Raven must not run yet"
+    subprocess.Popen(command)
+    time.sleep(1.5)
+    picture(folder, "1-just-opened")
+    wait(windows, 20, "the window is there")
+    wait(is_up, 180, "it started Raven")
+    time.sleep(8)
+    picture(folder, "2-ready")
+    subprocess.Popen(command)  # once more
+    time.sleep(3)
+    wait(windows, 5, "a second start shows the same window")
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/im", "raven-window.exe"], check=False)
+    else:
+        subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "raven-window", "windowclose"], check=False)
+    wait(lambda: not windows(), 20, "it closes")
+    wait(lambda: not is_up(), 30, "and Raven with it, because the window had started it")
+
+
+if __name__ == "__main__":
+    main()

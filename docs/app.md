@@ -1,0 +1,58 @@
+# The app
+
+Raven has its own app: a window in which you ask, see what an answer rests on, look after your collections and add documents. Everything in it also works in a browser, on a phone too.
+
+## Opening it
+
+| | |
+|---|---|
+| **Windows** | **Raven** in the start menu |
+| **Linux** | **Raven** among your programs |
+| **Command line** | `raven open`, or `raven open --browser` for your browser |
+| **Any browser** | `http://localhost:8765/app/` while Raven runs |
+
+The window starts Raven when it isn't running, and ends it again when you close the window. A Raven that ran before, because it [starts when you sign in](apps.md) or because you started it for a chat app, goes on.
+
+It opens dark, and it loads nothing from the internet: its letters, pictures and program are Raven's own files.
+
+The first time, it helps you choose the model that writes the answers, and says for each choice what leaves your computer. `raven setup` does the same in a terminal.
+
+## Asking
+
+Type a question and press Enter. While the answer is being made you see what was found, what Raven looks for again, and the words as they come. **Stop**, or Escape, ends it, and what was written stays.
+
+Each number behind a sentence opens the words it rests on beside the answer, marked in yellow. A dotted sentence goes further than its source: you can look at what the source says, or leave the sentence out. **Copy with sources** and **Save as a file** take the answer with you.
+
+Your questions stay on your computer, and you can find them again, rename them and remove them. To keep none, set `REMEMBER_CONVERSATIONS = false`. Chat apps keep their own, so what you ask there isn't in this list.
+
+## Adding documents
+
+Drop files or folders anywhere on **Add documents**. Raven keeps a copy of files that you drop, because a browser doesn't say where they lie. For a folder that goes on changing, paste its place instead: Raven reads it there, and **Look for changes** in the library brings it up to date.
+
+A link can be a page, a whole site, a GitHub project, or a video, playlist or channel on YouTube. Raven looks at it first and tells you what is there.
+
+You can ask about the first documents while the others are still being read. Reading goes on after a restart where it stopped, and it can be paused and stopped. A file that couldn't be read is named with the reason.
+
+## The library
+
+Collections and documents can be found, sorted and renamed. A collection keeps the plain name that chat apps know it by, whatever you call it here.
+
+**Remove** can be undone until the next day. Your own files are never touched, and a file that you took out stays out when its folder is read again.
+
+## The keyboard
+
+| | |
+|---|---|
+| Ask a new question | Ctrl K |
+| Library | Alt L |
+| Add documents | Alt N |
+| Next source, source before | Alt ↓, Alt ↑ |
+| Copy with sources | Alt C |
+| Stop writing | Esc |
+| All of these | Ctrl / |
+
+Each of them needs Ctrl or Alt, or is Escape, so typing or speaking never sets one off. Everything can be reached with Tab, and a screen reader hears when an answer is ready.
+
+## On a phone or another computer
+
+Open Raven to your network as described under [who can reach Raven](privacy.md#who-can-reach-raven), and go to `http://NAME-OF-YOUR-COMPUTER:8765/app/`. It asks once for the key, which is in the file `data/api_key` on the computer that Raven runs on. Files from the phone can be added. Folders on the computer can only be named there.

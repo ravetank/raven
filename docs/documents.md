@@ -4,12 +4,14 @@ A collection is a set of documents that you search together, such as the manuals
 
 ## Your own files
 
+[The app](app.md) takes in files that you drop on it. In a terminal:
+
 ```
 raven add "C:\Manuals\Synths"
 raven add ~/notes --to journal
 ```
 
-The first makes a collection named after the folder, and `--to` chooses the name. Raven reads PDFs, pictures of pages (`.png`, `.jpg`, `.tif`, `.bmp`, `.webp`), Markdown (`.md`) and text (`.txt`), in subfolders too. It names every file that it can't read. Your own files stay as they are.
+The first makes a collection named after the folder, and `--to` chooses the name. Raven reads PDFs, pictures of pages (`.png`, `.jpg`, `.tif`, `.bmp`, `.webp`), Word (`.docx`), PowerPoint (`.pptx`), Excel (`.xlsx`), saved web pages (`.html`), Markdown (`.md`) and text (`.txt`), in subfolders too. It names every file that it can't read. Your own files stay as they are.
 
 **After a change, add the same folder again.** Only what is new, changed or gone is worked on. A file that you deleted leaves the collection. If you stop it halfway, nothing has changed yet and Raven keeps answering from what was there. The same command goes on where it stopped.
 

@@ -62,7 +62,7 @@ def examples() -> list[Path]:
     return sorted((ROOT / "benchmark" / "documents" / "synths").glob("*.md"))
 
 
-def linux(uv: Path, out: Path) -> Path:
+def linux(uv: Path, out: Path, window: Path | None = None) -> Path:
     packed = io.BytesIO()
 
     def tidy(info: tarfile.TarInfo) -> tarfile.TarInfo:
@@ -76,7 +76,14 @@ def linux(uv: Path, out: Path) -> Path:
             made.add(ROOT / name, f"raven/{name.as_posix()}", filter=tidy)
         for path in examples():
             made.add(path, f"raven/examples/synths/{path.name}", filter=tidy)
-        made.add(uv, "raven/uv", filter=lambda info: (setattr(info, "mode", 0o755), tidy(info))[1])
+        def program(info: tarfile.TarInfo) -> tarfile.TarInfo:
+            info.mode = 0o755
+            return tidy(info)
+
+        made.add(uv, "raven/uv", filter=program)
+        if window:
+            made.add(window, "raven/window/raven-window", filter=program)
+            made.add(window.with_name("licences.txt"), "raven/window/licences.txt", filter=tidy)
     name, data = f"raven-{version()}-linux-x64.run", packed.getvalue()
     sizes = {"version": version(), "name": name, "sum": hashlib.sha256(data).hexdigest()}
     head = HEAD.format(line=HEAD.count("\n") + 1, **sizes)
@@ -86,7 +93,7 @@ def linux(uv: Path, out: Path) -> Path:
     return out / name
 
 
-def windows(uv: Path, out: Path) -> Path:
+def windows(uv: Path, out: Path, window: Path | None = None) -> Path:
     there = out / "windows"
     shutil.rmtree(there, ignore_errors=True)
     for name in contents():
@@ -96,6 +103,10 @@ def windows(uv: Path, out: Path) -> Path:
     for path in examples():
         shutil.copyfile(path, there / "examples" / "synths" / path.name)
     shutil.copyfile(uv, there / "uv.exe")
+    if window:
+        (there / "window").mkdir()
+        shutil.copyfile(window, there / "window" / "raven-window.exe")
+        shutil.copyfile(window.with_name("licences.txt"), there / "window" / "licences.txt")
     shutil.copyfile(ROOT / "installer" / "install.cmd", there / "install.cmd")
     return there
 
@@ -104,9 +115,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Make Raven's downloads")
     parser.add_argument("system", choices=["linux", "windows"])
     parser.add_argument("--uv", type=Path, required=True)
+    parser.add_argument("--window", type=Path, help="the app's window, built from window/. Without it, the app opens in the browser")
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     given = parser.parse_args()
-    made = {"linux": linux, "windows": windows}[given.system](given.uv.resolve(strict=True), given.out)
+    made = {"linux": linux, "windows": windows}[given.system](given.uv.resolve(strict=True), given.out, given.window and given.window.resolve(strict=True))
     print(made)
 
 

@@ -49,7 +49,8 @@ def serve(app: str, **options) -> int:
     global _server
     import uvicorn
 
-    _server = uvicorn.Server(uvicorn.Config(app, **options))
+    _server = uvicorn.Server(uvicorn.Config(app, timeout_graceful_shutdown=5, **options)  # an answer that is being written doesn't hold it up for longer
+                             )
     if os.environ.get(LOOKED_AFTER):
         threading.Thread(target=_end_with_the_other, name="looked after", daemon=True).start()
     _server.run()
@@ -59,6 +60,12 @@ def serve(app: str, **options) -> int:
 def _end_with_the_other() -> None:
     while os.read(0, 1024):
         pass
+    _server.should_exit = True
+
+
+def stop() -> None:
+    if not _server:
+        raise RavenError("Raven can't be stopped from here. Stop the program that runs it.", 501, "cannot_stop")
     _server.should_exit = True
 
 

@@ -99,6 +99,8 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **`REMEMBER_UNANSWERED`**, usually `true`. Keep the questions that a collection had no answer to, on this computer only. The gap finder uses them to show what is missing.
 
+**`REMEMBER_CONVERSATIONS`**, usually `true`. Keep the questions that you ask in Raven's own app, with their answers, on this computer only, so that you can go back to them.
+
 ## Reading documents
 
 **`CHUNK_SIZE`**, usually `400`. Tokens in a passage. With its title and headings it has to fit RERANKER_MAX_LENGTH. After a change, ingest every folder again.

@@ -20,7 +20,7 @@ ACCEPTED = {
     "0bsd", "3-clause bsd", "academic free", "apache", "apache 2.0", "apache software", "apache, version 2.0",
     "apache-2.0", "apache-2.0 with llvm-exception", "apache2.0", "bsd", "bsd-2-clause", "bsd-3-clause", "bsl-1.0",
     "cc0-1.0", "cdla-permissive-2.0", "cnri-python", "isc", "mit", "mit-0", "mit-cmu", "mozilla public 2.0", "mpl-2.0", "osi approved", "psf-2.0",
-    "python software foundation", "zlib",
+    "python software foundation", "unicode-3.0", "zlib",
     # Not open source. The CUDA libraries may be shipped inside another program (CUDA EULA, attachment A).
     # cuDNN and NVSHMEM have terms of their own, to be read before an installer holds them.
     "licenseref-nvidia-proprietary",

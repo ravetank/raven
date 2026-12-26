@@ -88,6 +88,27 @@ def use(home: Path, version: str) -> None:
     if version not in versions(home):
         raise Problem(f"Version {version} isn't here. There are: {', '.join(versions(home)) or 'none'}")
     _write(home / "current", version + "\n")
+    _put_window(home, version)
+
+
+def _window_in(folder: Path) -> Path:
+    return folder / ("raven-window.exe" if WINDOWS else "raven-window")
+
+
+def _put_window(home: Path, version: str) -> None:
+    """The window of the version in use, where the menu entry finds it. One that is open now goes on until it is closed."""
+    ours, there = _window_in(home / "versions" / version / "window"), _window_in(home / "bin")
+    there.parent.mkdir(parents=True, exist_ok=True)
+    old = there.with_name(f"{there.name}.old")
+    try:
+        old.unlink(missing_ok=True)
+        if there.exists():
+            there.replace(old)  # Windows lets a program that runs be renamed, and not be replaced
+        if ours.exists():
+            shutil.copy2(ours, there)
+        old.unlink(missing_ok=True)
+    except OSError:
+        pass  # it is still open, and goes next time
 
 
 # ── installing ─────────────────────────────────────────────────────────────────
@@ -228,6 +249,23 @@ exec "$RAVEN_PLACE/versions/$version/.venv/bin/python" "$RAVEN_PLACE/versions/$v
 """
 
 
+MENU_ENTRY = """\
+[Desktop Entry]
+Type=Application
+Name=Raven
+Comment=Ask your own documents
+Exec="{place}/bin/raven" open
+Icon={place}/bin/raven.png
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=raven-window
+"""
+
+
+def _menu_entry() -> Path:
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "applications" / "raven.desktop"
+
+
 def _commands_folder() -> Path:
     return Path.home() / ".local" / "bin"
 
@@ -244,6 +282,10 @@ def _launchers(home: Path) -> None:
         link.symlink_to(home / "bin" / "raven")
     else:
         print(f"! There is another 'raven' at {link}, so it stays. Raven's own is {home / 'bin' / 'raven'}")
+    if _window_in(home / "bin").exists():
+        icon = home / "versions" / current(home) / "app" / "web" / "icons" / "icon-512.png"
+        shutil.copy2(icon, home / "bin" / "raven.png")
+        _write(_menu_entry(), MENU_ENTRY.format(place=str(home).replace("\\", "\\\\")))
     if str(link.parent) not in os.environ.get("PATH", "").split(os.pathsep):
         print(f"! {link.parent} isn't in your PATH yet. Sign in again, or use {link}")
 
@@ -275,6 +317,7 @@ def remove(home: Path, data_too: bool = False) -> Path | None:
         link = _commands_folder() / "raven"
         if link.is_symlink() and home in link.readlink().parents:
             link.unlink()
+        _menu_entry().unlink(missing_ok=True)
     for name in ("current", "previous", "versions", "python", "cache", "bin"):
         there = home / name
         shutil.rmtree(there, ignore_errors=True) if there.is_dir() else there.unlink(missing_ok=True)

@@ -112,6 +112,8 @@ onKeyWanted((wrong) => {
   return asking;
 });
 
+document.querySelector('.skip').addEventListener('click', (event) => { event.preventDefault(); document.getElementById('main')?.focus(); });
+
 async function begin() {
   try { await refresh(); document.body.dataset.name = state.name; await go(); } catch (error) {
     page.replaceChildren(trouble(error));

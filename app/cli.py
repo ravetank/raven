@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import textwrap
+import time
 import tomllib
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -20,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.product import NAME
 from config import own, settings
 
+PATIENCE = 120  # seconds for a start
 ALSO = {  # commands with options of their own
     "research": ("app.research", "find sources on the web for what you want to know"),
     "website": ("scraper", "collect a website, or a part of it"),
@@ -108,6 +110,37 @@ def _serve() -> int:
         print("Other computers can reach it, and need its key. " + ("It is the one you set." if access.API_KEY else f"It is in {access.KEY_FILE}"))
     # Raven has no websockets
     return restarting.serve("app.api:app", host=settings.API_HOST, port=settings.API_PORT, ws="none", log_level="info", log_config=None)
+
+
+def open_app(given: argparse.Namespace) -> int:
+    """Show the app in its window, or in the browser where there is none."""
+    import webbrowser
+
+    beside = settings.BASE_DIR / "window"
+    places = [beside / name for name in ("raven-window.exe", "raven-window")] + [beside / "target" / "release" / name for name in ("raven-window.exe", "raven-window")]
+    if not given.browser and (window := next((each for each in places if each.exists()), None)):
+        command = [str(window), "--address", _address(), "--", sys.executable, str(settings.BASE_DIR / "app" / "cli.py"), "start"]
+        opened = subprocess.Popen(command, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            if opened.wait(2) == 0:  # it was open already, and is in front now
+                return 0
+        except subprocess.TimeoutExpired:
+            return 0
+        print("The window can't be shown on this system, so here it is in your browser.")
+    if not _health():
+        hidden = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {"start_new_session": True}
+        subprocess.Popen([sys.executable, str(settings.BASE_DIR / "app" / "cli.py"), "start"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **hidden)
+        print(f"Starting {NAME} ...")
+        for _ in range(PATIENCE):
+            if _health():
+                break
+            time.sleep(1)
+        else:
+            print(f"{NAME} doesn't answer. The log says why: {settings.DATA_DIR / 'raven.log'}", file=sys.stderr)
+            return 1
+    print(f"{_address()}/app/")
+    webbrowser.open(f"{_address()}/app/")
+    return 0
 
 
 def stop(given: argparse.Namespace) -> int:
@@ -271,6 +304,7 @@ def main(arguments: list[str] | None = None) -> int:
     one.add_argument("question")
     one.add_argument("--in", dest="collection", default="", metavar="COLLECTION", help="only this collection")
     command("start", start, "run Raven for chat apps and assistants")
+    command("open", open_app, "open the app").add_argument("--browser", action="store_true", help="in your browser, even when there is a window for it")
     command("stop", stop, "stop a Raven that is running")
     command("status", status, "say whether everything is there, and what leaves this computer")
     command("collections", collections, "list what can be searched")

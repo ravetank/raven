@@ -433,6 +433,15 @@ def restart() -> dict:
     return {"restarting": True}
 
 
+@router.post("/app/api/stop")
+def stop(request: Request) -> dict:
+    """End Raven. The window asks for it when it closes and had started Raven itself."""
+    if not _is_here(request):
+        raise RavenError("Only the computer that it runs on can stop it.", 403, "not_here")
+    restarting.stop()
+    return {"stopping": True}
+
+
 @router.get("/app/api/problems")
 def problems() -> dict:
     """What is in the way of an answer right now."""

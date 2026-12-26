@@ -56,6 +56,10 @@ Raven stands on the work of the people below. This page is written by `tools/not
 {mit}
 ```
 
+The app's pages use three typefaces, whose licence, the SIL Open Font License 1.1, lies beside them in `app/web/fonts`: [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) and [Atkinson Hyperlegible Mono](https://github.com/googlefonts/atkinson-hyperlegible-next-mono) by the Braille Institute, and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) by Mathieu Triay.
+
+The app's window is made with [Tauri](https://tauri.app). Everything built into it is named with its licence in the file `window/licences.txt` of the installed version.
+
 The Windows installer is made with [Inno Setup](https://jrsoftware.org) by Jordan Russell and Martijn Laan, and holds its setup program.
 
 ## Fetched by the installer, from their makers

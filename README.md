@@ -3,7 +3,7 @@
 Raven answers questions from your own documents, on your own computer. Every answer links to the page, the paragraph or the moment in a video that it comes from, so you can check it with one click.
 
 - **Yours stays yours.** The search, the reading and the answers run on your computer. Nothing leaves it unless you connect a service on the internet, and then Raven says what goes there. [Offline mode](docs/privacy.md#offline-mode) closes the internet off altogether.
-- **It reads what you have:** folders of PDFs, scans, photos of pages, Markdown and text, and what it collects for you from websites, GitHub projects and YouTube channels.
+- **It reads what you have:** folders of PDFs, scans, photos of pages, Word, PowerPoint, Excel, web pages, Markdown and text, and what it collects for you from websites, GitHub projects and YouTube channels.
 - **It looks twice.** When an answer is spread over several documents, the model says what is still missing and Raven searches for that.
 - **It doubts itself.** Sentences that your documents don't clearly support are named under the answer.
 - **It finds sources for you.** Say what you want to know about, and Raven searches the web, sorts what it finds by how well it fits, compares what the sources claim, and shows you what is missing. You decide what goes in.
@@ -18,12 +18,15 @@ Get the download for your computer and run it. It installs for your account and 
 | **Windows 10 and 11** | Run `raven-VERSION-windows-x64.exe` |
 | **Linux** | `sh raven-VERSION-linux-x64.run` |
 
-Then open a new terminal:
+Then open **Raven** from your programs. It helps you choose a model, takes in your documents, and answers. [The app](docs/app.md) says what it can do.
+
+Everything also works in a terminal:
 
 ```
 raven setup                          find or fetch the models that Raven needs
 raven add "C:\Manuals\Synths"        your documents
 raven ask "how do I save a scene?"   an answer with its sources
+raven open                           the app
 raven start                          run it for chat apps and assistants
 ```
 
@@ -34,6 +37,7 @@ raven start                          run it for chat apps and assistants
 | | |
 |---|---|
 | [Installing](docs/install.md) | What you need, upgrading, going back, removing, and running it from this repository |
+| [The app](docs/app.md) | Asking, sources, the library and adding documents in Raven's own window |
 | [Documents](docs/documents.md) | Folders, scans, websites, GitHub, videos, and keeping collections up to date |
 | [Questions and answers](docs/answers.md) | Sources, sentences to check, searching twice, facts from many documents |
 | [Research](docs/research.md) | Finding sources on the web, and what is missing in a collection |
