@@ -249,6 +249,13 @@ def _kept(folder: Path, name: str, otherwise=()):
         return otherwise
 
 
+def take_back(name: str, file: Path) -> None:
+    """Let a file in again that was removed from a collection, because somebody added it anew."""
+    there = settings.RAW_DIR / name
+    if str(file) in (left_out := _kept(there, LEFT_OUT)):
+        _keep(there, LEFT_OUT, [each for each in left_out if each != str(file)])
+
+
 def _keep(folder: Path, name: str, what: list | dict) -> None:
     """Write one of the notes above, and none when there is nothing to note."""
     if what:

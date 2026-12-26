@@ -54,7 +54,12 @@ def version() -> str:
 def contents() -> list[Path]:
     """The files that Git knows, without what only builds and tests Raven."""
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
-    return [Path(name) for name in listed if name and Path(name).parts[0] not in LEAVE_OUT | {"installer", ".gitignore"}]
+    return [Path(name) for name in listed if name and Path(name).parts[0] not in LEAVE_OUT | {"installer", "window", ".gitignore"}]
+
+
+def examples() -> list[Path]:
+    """The invented manuals that people can try Raven with. The benchmark asks about them too."""
+    return sorted((ROOT / "benchmark" / "documents" / "synths").glob("*.md"))
 
 
 def linux(uv: Path, out: Path) -> Path:
@@ -69,6 +74,8 @@ def linux(uv: Path, out: Path) -> Path:
     with tarfile.open(fileobj=packed, mode="w:xz") as made:
         for name in contents():
             made.add(ROOT / name, f"raven/{name.as_posix()}", filter=tidy)
+        for path in examples():
+            made.add(path, f"raven/examples/synths/{path.name}", filter=tidy)
         made.add(uv, "raven/uv", filter=lambda info: (setattr(info, "mode", 0o755), tidy(info))[1])
     name, data = f"raven-{version()}-linux-x64.run", packed.getvalue()
     sizes = {"version": version(), "name": name, "sum": hashlib.sha256(data).hexdigest()}
@@ -85,6 +92,9 @@ def windows(uv: Path, out: Path) -> Path:
     for name in contents():
         (there / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, there / name)
+    (there / "examples" / "synths").mkdir(parents=True)
+    for path in examples():
+        shutil.copyfile(path, there / "examples" / "synths" / path.name)
     shutil.copyfile(uv, there / "uv.exe")
     shutil.copyfile(ROOT / "installer" / "install.cmd", there / "install.cmd")
     return there

@@ -1,0 +1,428 @@
+"""
+Raven's own app in a real browser, with the real program behind it and
+stand-ins for the models. Needs Playwright, which only GitHub's machines have:
+
+    uv pip install playwright==1.66.1 && playwright install chromium
+    uv run --no-sync pytest tests/browser --no-cov
+
+BROWSER is chromium (as it is), msedge, webkit or firefox. PICTURES is a
+folder for a picture of every page. AXE is the file axe.min.js of axe-core.
+"""
+
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+import httpx
+import pytest
+
+playwright = pytest.importorskip("playwright.sync_api")
+
+from tests import stand  # noqa: E402
+
+expect = playwright.expect
+WHICH = os.environ.get("BROWSER", "chromium")
+PICTURES = Path(os.environ["PICTURES"]) if os.environ.get("PICTURES") else None
+AXE = Path(os.environ["AXE"]).read_text("utf-8") if os.environ.get("AXE") else ""
+QUESTION = "How do I wipe a Tern 3 back to factory?"
+PORT = 8821
+
+
+@pytest.fixture(scope="session")
+def browser():
+    with playwright.sync_playwright() as started:
+        kind = started.chromium if WHICH in ("chromium", "msedge") else getattr(started, WHICH)
+        opened = kind.launch(channel="msedge") if WHICH == "msedge" else kind.launch()
+        yield opened
+        opened.close()
+
+
+@pytest.fixture(scope="session")
+def full(tmp_path_factory):
+    """A Raven with thirty collections, one of them with 500 documents."""
+    home = tmp_path_factory.mktemp("full")
+    running, _ = stand.start(PORT, home)
+    stand.fill(f"http://127.0.0.1:{PORT}", home, many=True)
+    yield f"http://127.0.0.1:{PORT}/app/"
+    running.terminate()
+
+
+@pytest.fixture
+def page(browser, full):
+    yield from _opened(browser, full)
+
+
+def _opened(browser, address, **more):
+    context = browser.new_context(**{"viewport": {"width": 1440, "height": 900}, "base_url": address, **more})
+    if WHICH in ("chromium", "msedge"):
+        context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page = context.new_page()
+    page.troubles = []
+    page.on("pageerror", lambda error: page.troubles.append(str(error)))
+    page.on("console", lambda said: page.troubles.append(said.text) if said.type == "error" and "Failed to load resource" not in said.text else None)
+    page.on("dialog", lambda shown: page.troubles.append(f"a dialog of the browser: {shown.message}"))
+    page.goto(address)
+    expect(page.locator("#side li a").first).to_be_visible()
+    yield page
+    context.close()
+    assert not page.troubles
+
+
+def picture(page, name: str) -> None:
+    if PICTURES:
+        PICTURES.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=PICTURES / f"{name}.png")
+
+
+def looks_right(page, name: str) -> None:
+    """Take a picture, look for barriers, and see that nothing sticks out at any width."""
+    size = page.viewport_size
+    picture(page, name)
+    wide = {}
+    for width in (1440, 1000, 768, 390, 320):
+        page.set_viewport_size({"width": width, "height": 844 if width < 700 else 900})
+        page.wait_for_timeout(60)
+        if width == 390:
+            picture(page, f"{name}-phone")
+        out = page.evaluate("[document.documentElement.scrollWidth, innerWidth]")
+        if out[0] > out[1] + 1:
+            wide[width] = page.evaluate("[...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.scroll, pre')).slice(0, 4).map((e) => e.outerHTML.slice(0, 160))")
+    page.set_viewport_size(size)
+    assert not wide, f"{name} is wider than the window: {wide}"
+    if AXE:
+        page.evaluate(AXE)
+        found = page.evaluate("axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']})")
+        barriers = [f"{each['id']}: {each['help']}: {[node['html'][:160] + ' ' + (node.get('failureSummary') or '')[:200] for node in each['nodes'][:3]]}" for each in found["violations"]]
+        assert not barriers, "\n".join([name, *barriers])
+
+
+def go(page, where: str, heading: str) -> None:
+    page.evaluate("where => { location.hash = where }", where)
+    expect(page.locator("h1").first).to_contain_text(heading)
+
+
+def ask(page, question: str = QUESTION, place: str = "Synths") -> None:
+    page.locator("#where").select_option(label=re.compile(f"^{place}"))
+    page.locator("#question").fill(question)
+    page.locator("#question").press("Enter")
+
+
+def answered(page) -> None:
+    expect(page.get_by_role("button", name="Copy with sources").last).to_be_visible(timeout=30000)
+
+
+# ── how it opens ───────────────────────────────────────────────────────────────
+
+def test_it_is_dark_from_the_first_picture(browser, full):
+    from io import BytesIO
+
+    from PIL import Image
+
+    context = browser.new_context(viewport={"width": 1000, "height": 700}, color_scheme="light")  # even when the computer is set to light
+    page = context.new_page()
+    page.goto(full, wait_until="commit")
+    for _ in range(8):
+        shown = Image.open(BytesIO(page.screenshot())).convert("L").resize((50, 35))
+        assert max(shown.getdata()) < 235 and sum(shown.getdata()) / (50 * 35) < 70
+        page.wait_for_timeout(40)
+    context.close()
+
+
+def test_nothing_is_loaded_from_elsewhere(browser, full):
+    context = browser.new_context()
+    page, asked = context.new_page(), []
+    page.on("request", lambda one: asked.append(one.url))
+    page.goto(full)
+    expect(page.locator("#side li a").first).to_be_visible()
+    page.wait_for_timeout(500)
+    assert asked and all(each.startswith(full.removesuffix("app/")) for each in asked)
+    context.close()
+
+
+# ── asking ─────────────────────────────────────────────────────────────────────
+
+def test_a_question_and_its_proof(page):
+    ask(page)
+    expect(page.get_by_role("button", name="Stop")).to_be_visible()
+    expect(page.locator(".answer li").first).to_be_visible(timeout=20000)
+    assert page.get_by_role("button", name="Stop").is_visible(), "the words have to come while the answer is still being written"
+    picture(page, "writing")
+    answered(page)
+    assert re.search(r"#/q/\w", page.url)
+    expect(page.locator(".proof mark").first).to_contain_text("HOME")
+    expect(page.locator(".answer .weak").first).to_contain_text("9,417")
+    expect(page.locator(".answer")).to_contain_text("<img src=x onerror=alert(1)>")
+    assert page.locator(".answer img, .answer a[href^=javascript]").count() == 0
+    looks_right(page, "answer")
+
+    page.keyboard.press("Alt+ArrowDown")
+    assert page.locator(".cite[aria-pressed=true]").count() == 1
+    page.keyboard.press("Alt+c")
+    expect(page.get_by_role("button", name="Copied")).to_be_visible()
+    if WHICH in ("chromium", "msedge"):
+        copied = page.evaluate("navigator.clipboard.readText()")
+        assert "Sources:\n[1] Tern 3 owner's manual" in copied and "**off**" in copied
+
+    before = page.locator(".card .weak").count()
+    page.get_by_role("button", name="Leave it out").first.click()
+    expect(page.locator(".card .weak")).to_have_count(before - 1)
+    expect(page.locator(".answer")).not_to_contain_text("9,417")
+    page.reload()
+    answered(page)
+    expect(page.locator(".answer")).not_to_contain_text("9,417")
+
+
+def test_a_follow_up_knows_what_went_before(page):
+    ask(page)
+    answered(page)
+    page.locator("#question").fill("And what do I lose?")
+    page.locator("#question").press("Enter")
+    expect(page.locator(".turn")).to_have_count(2)
+    expect(page.get_by_role("button", name="Copy with sources")).to_have_count(2, timeout=30000)
+    looks_right(page, "follow-up")
+    page.get_by_role("link", name="All questions").click()
+    expect(page.locator("li .pick").first).to_contain_text("1 follow-up")
+
+
+def test_stop_keeps_what_was_written(page):
+    ask(page, "Tell me a long story about the Tern 3")
+    expect(page.locator(".answer")).to_contain_text("One more thing", timeout=20000)
+    page.keyboard.press("Escape")
+    expect(page.locator(".turn .card")).to_contain_text("You stopped this answer")
+    written = page.locator(".answer").inner_text()
+    page.wait_for_timeout(700)
+    assert page.locator(".answer").inner_text() == written
+    looks_right(page, "stopped")
+    page.wait_for_timeout(1500)
+    page.reload()
+    expect(page.locator(".turn .card")).to_contain_text("You stopped this answer")
+    page.get_by_role("button", name="Ask again").click()
+    expect(page.get_by_role("button", name="Stop")).to_be_visible()
+    expect(page.locator(".turn")).to_have_count(1)
+
+
+def test_an_answer_goes_on_while_another_page_is_open(page):
+    ask(page)
+    expect(page.get_by_role("button", name="Stop")).to_be_visible()
+    page.keyboard.press("Alt+l")
+    expect(page.locator("h1")).to_have_text("Library")
+    page.keyboard.press("Control+k")
+    page.locator("li .pick").first.click()
+    answered(page)
+
+
+def test_when_the_model_fails(page):
+    ask(page, "Is my Tern 3 broken?")
+    expect(page.get_by_role("alert")).to_contain_text("No answer could be written", timeout=30000)
+    expect(page.locator(".proof")).to_be_visible()
+    looks_right(page, "trouble")
+
+
+def test_when_the_documents_say_nothing(page):
+    ask(page, "When will the Tern 4 come out?")
+    expect(page.locator(".turn")).to_contain_text("No document stands behind this answer", timeout=30000)
+    looks_right(page, "nothing")
+
+
+def test_earlier_questions(page):
+    ask(page, f"{QUESTION} With a very long question about everything that it could possibly mean for the patches, the patterns, the clock, the battery and the sounds that I made last winter")
+    answered(page)
+    go(page, "#/", "Ask your documents")
+    looks_right(page, "home")
+    first = page.locator("ul.card li").first
+    first.get_by_role("button", name=re.compile("^Rename")).click()
+    page.get_by_label("Name").fill("Resetting my Tern")
+    looks_right(page, "rename")
+    page.keyboard.press("Enter")
+    expect(first).to_contain_text("Resetting my Tern")
+    page.get_by_label("Find a question").fill("resetting my tern")
+    expect(page.locator("section li .pick b").first).to_have_text("Resetting my Tern")
+    page.get_by_role("button", name=re.compile("^Remove")).first.click()
+    expect(page.get_by_text("“Resetting my Tern” is removed.")).to_be_visible()
+    page.get_by_role("button", name="Undo").click()
+    expect(page.locator("section li .pick b").first).to_have_text("Resetting my Tern")
+
+
+# ── the library ────────────────────────────────────────────────────────────────
+
+def test_a_library_with_five_hundred_documents(page):
+    go(page, "#/library", "Library")
+    expect(page.locator(".choices button")).to_have_count(30)
+    page.get_by_label("Find a collection").fill("harbour")
+    page.locator(".choices button").first.click()
+    expect(page.locator(".papers tbody tr")).to_have_count(50)
+    expect(page.get_by_text("1 to 50 of 500")).to_be_visible()
+    looks_right(page, "library")
+    page.get_by_role("button", name="Next 50").click()
+    expect(page.get_by_text("51 to 100 of 500")).to_be_visible()
+    page.get_by_label("Order").select_option("name")
+    expect(page.locator(".papers tbody th").first).to_contain_text("Register 0 of the harbour")
+    page.get_by_label("Find a document").fill("register-49")
+    expect(page.get_by_text("1 to 10 of 10")).to_be_visible()
+    boxes = page.locator(".papers tbody input[type=checkbox]")
+    boxes.nth(0).check()
+    boxes.nth(1).check()
+    page.get_by_role("button", name="Remove 2 documents").click()
+    expect(page.get_by_text("2 documents are removed.")).to_be_visible(timeout=30000)
+    expect(page.get_by_text("1 to 8 of 8")).to_be_visible()
+    page.get_by_role("button", name="Undo").click()
+    expect(page.get_by_text("1 to 10 of 10")).to_be_visible(timeout=30000)
+
+
+def test_a_collection_is_renamed_removed_and_brought_back(page):
+    go(page, "#/library/subject_3", "Library")
+    page.get_by_role("button", name="Rename").click()
+    page.get_by_label("Name").fill("Synths")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("alert")).to_contain_text("another collection called")
+    page.get_by_label("Name").fill("Third subject")
+    page.keyboard.press("Enter")
+    expect(page.locator("#one-title")).to_have_text("Third subject")
+    page.get_by_role("button", name="Remove").click()
+    expect(page.get_by_text("Third subject is removed.")).to_be_visible()
+    expect(page.locator(".choices")).not_to_contain_text("Third subject")
+    page.get_by_role("button", name="Undo").click()
+    expect(page.locator("#one-title")).to_have_text("Third subject")
+
+
+# ── adding ─────────────────────────────────────────────────────────────────────
+
+def test_adding_files(page, tmp_path):
+    (tmp_path / "boiler.md").write_text("# Boiler\n\nF4 means too little water. Top up the pressure to 1.5 bar.\n", "utf-8")
+    (tmp_path / "empty.txt").write_text("", "utf-8")
+    (tmp_path / "song.mp3").write_bytes(b"no text")
+    go(page, "#/add", "Add documents")
+    looks_right(page, "add")
+    page.locator("#into").select_option(label="A new collection")
+    page.get_by_label("Name of the new collection").fill("House papers / 2026")
+    page.locator("input[type=file]").first.set_input_files([tmp_path / "boiler.md", tmp_path / "empty.txt", tmp_path / "song.mp3"])
+    expect(page.get_by_text("1 file left out")).to_be_visible(timeout=20000)
+    work = page.get_by_role("region", name="house_papers_2026")
+    expect(work).to_contain_text("Done", timeout=30000)
+    looks_right(page, "added")
+    go(page, "#/", "Ask your documents")
+    ask(page, "What does F4 mean?", "House papers")
+    answered(page)
+    expect(page.locator(".proof")).to_contain_text("too little water")
+
+
+def test_adding_a_folder_that_changes(page, tmp_path):
+    folder = tmp_path / "Workbench notes"
+    folder.mkdir()
+    (folder / "one.md").write_text("# One\n\nThe first note.\n", "utf-8")
+    go(page, "#/add", "Add documents")
+    page.locator("#into").select_option(label="A new collection")
+    page.get_by_label("A folder on this computer that changes").fill(str(folder / "nowhere"))
+    page.get_by_role("button", name="Read it").click()
+    expect(page.get_by_role("alert")).to_contain_text("There is nothing at")
+    page.get_by_label("A folder on this computer that changes").fill(str(folder))
+    page.get_by_role("button", name="Read it").click()
+    expect(page.get_by_role("region", name="Workbench notes")).to_contain_text("Done", timeout=30000)
+    (folder / "two.md").write_text("# Two\n\nThe second note.\n", "utf-8")
+    go(page, "#/library/workbench_notes", "Library")
+    page.get_by_role("button", name="Look for changes").click()
+    expect(page.locator("h1")).to_have_text("Add documents")
+    expect(page.get_by_role("region", name="Workbench notes").first).to_contain_text("1 new or changed", timeout=30000)
+
+
+# ── by keyboard, on a phone, and when things go wrong ──────────────────────────
+
+def test_with_the_keyboard_alone(page):
+    page.evaluate("document.activeElement.blur()")
+    page.keyboard.press("Tab")
+    expect(page.get_by_text("Skip to the page")).to_be_focused()
+    page.keyboard.press("Control+/")
+    expect(page.get_by_role("dialog", name="Keyboard shortcuts")).to_be_visible()
+    looks_right(page, "keys")
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    page.keyboard.press("Alt+n")
+    expect(page.locator("h1")).to_be_focused()
+    seen = set()
+    for _ in range(40):  # every place that Tab reaches can be seen, and it never gets stuck
+        page.keyboard.press("Tab")
+        now = page.evaluate("(() => { const e = document.activeElement, r = e.getBoundingClientRect(), s = getComputedStyle(e); return [e.outerHTML.slice(0, 120), e === document.body || (r.width > 0 && r.height > 0), s.outlineStyle]; })()")
+        assert now[1], f"focus on something that can't be seen: {now[0]}"
+        seen.add(now[0])
+    assert len(seen) > 12
+
+
+def test_typing_never_sets_off_a_shortcut(page):
+    page.locator("#question").focus()
+    page.keyboard.type("klnc / , ? library")
+    assert page.url.endswith(("/app/", "#/"))
+    expect(page.locator("#question")).to_have_value("klnc / , ? library")
+
+
+def test_what_a_screen_reader_gets(page):
+    ask(page)
+    answered(page)
+    tree = page.locator("body").aria_snapshot()
+    assert "navigation" in tree and 'button "Source 1' in tree and "complementary" in tree
+    expect(page.locator("#said")).to_have_text("The answer is ready.")
+    if PICTURES:
+        (PICTURES / "screen-reader.txt").write_text(tree, "utf-8")
+
+
+def test_another_device_gives_the_key_once(browser, full, tmp_path_factory):
+    home = next(each for each in tmp_path_factory.getbasetemp().glob("full*") if (each / "settings.toml").exists())
+    context = browser.new_context(viewport={"width": 390, "height": 844}, extra_http_headers={"X-Forwarded-For": "192.0.2.7"}, has_touch=True)
+    page = context.new_page()
+    page.goto(full)
+    expect(page.get_by_role("dialog")).to_contain_text("asks for its key")
+    picture(page, "key-phone")
+    page.get_by_label("Key").fill("wrong")
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("dialog")).to_contain_text("isn’t the right one")
+    page.get_by_label("Key").fill((home / "api_key").read_text("utf-8").strip())
+    page.keyboard.press("Enter")
+    expect(page.get_by_label("Ask your documents")).to_be_visible()
+    page.reload()
+    expect(page.get_by_label("Ask your documents")).to_be_visible()
+    go(page, "#/add", "Add documents")
+    assert page.locator("#path").count() == 0, "a phone can't name folders on the computer"
+    context.close()
+
+
+def test_the_first_start_and_a_stop_in_between(browser, tmp_path):
+    running, (_, model, _) = stand.start(PORT + 1, tmp_path / "new", empty=True)
+    address = f"http://127.0.0.1:{PORT + 1}/app/"
+    try:
+        opened = _opened(browser, address)
+        page = next(opened)
+        expect(page.locator("h1")).to_contain_text("Ask your own documents")
+        expect(page.get_by_text("Use a paid service with my own key")).to_be_visible(timeout=20000)
+        page.get_by_label(re.compile("Use a paid service")).check()
+        expect(page.get_by_text("They go to the service you choose")).to_be_visible()
+        looks_right(page, "start")
+        page.get_by_label("Its address").fill(f"{model.url}/v1")
+        page.get_by_label("Model", exact=True).fill("a-model")
+        page.get_by_role("button", name="Use this one").click()
+        expect(page.get_by_text("Ready: a-model writes the answers")).to_be_visible(timeout=60000)
+        looks_right(page, "start-ready")
+        page.get_by_role("button", name="Try it with example documents").click()
+        expect(page.get_by_role("region", name="synths")).to_contain_text("Done", timeout=60000)
+        page.get_by_role("link", name="Ask", exact=True).first.click()
+        ask(page, place="Examples")
+        answered(page)
+
+        running.kill()  # and the service that it looks after ends with it
+        for _ in range(100):
+            try:
+                httpx.get(f"http://127.0.0.1:{PORT + 1}/health", trust_env=False, timeout=2)
+                time.sleep(.2)
+            except httpx.HTTPError:
+                break
+        else:
+            raise AssertionError("the service went on alone")
+        page.evaluate("location.hash = '#/library'")
+        expect(page.locator("h1")).to_contain_text("isn’t running", timeout=20000)
+        looks_right(page, "away")
+        settings = (tmp_path / "new" / "settings.toml").read_text("utf-8")
+        assert "ANSWER_SERVER_URL" in settings and json.dumps("a-model") in settings
+        page.troubles.clear()
+        next(opened, None)
+    finally:
+        running.kill()

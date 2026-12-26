@@ -1,0 +1,57 @@
+name: The app in a browser
+
+on:
+  push:
+    branches: ["feat/app-**", "fix/app-**", "release/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.11.32"
+  PLAYWRIGHT: "1.66.1"
+  AXE_CORE: "4.14.1"
+
+jobs:
+  browser:
+    name: ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, browser: msedge } # what the window shows on Windows
+          - { os: ubuntu-24.04, browser: webkit } # and its relative on Linux
+          - { os: ubuntu-24.04, browser: firefox }
+    defaults:
+      run:
+        shell: bash
+    env:
+      BROWSER: ${{ matrix.browser }}
+      PICTURES: pictures
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        run: pipx install "uv==$UV_VERSION"
+      - name: Install the locked packages
+        run: uv sync --locked --extra cpu
+      - name: Install the browser
+        run: |
+          uv pip install "playwright==$PLAYWRIGHT"
+          uv run --no-sync playwright install --with-deps "$BROWSER"
+          mkdir -p axe && npm install --prefix axe --ignore-scripts --no-audit --no-fund "axe-core@$AXE_CORE"
+      - name: Use the app
+        env:
+          AXE: axe/node_modules/axe-core/axe.min.js
+        run: uv run --no-sync pytest tests/browser --no-cov -q -rA
+      - name: Show the pictures
+        if: always()
+        run: uv run --no-sync python tools/show_pictures.py show pictures

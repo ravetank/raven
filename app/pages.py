@@ -15,10 +15,10 @@ from pathlib import Path, PurePosixPath
 import httpx
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from pydantic import Field
 
-from app import access, asking, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store
+from app import access, adding, answering, asking, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store
 from app.answering import Answering
 from app.errors import RavenError
 from config import own, settings
@@ -38,6 +38,10 @@ RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)  #
 # ── the pages ──────────────────────────────────────────────────────────────────
 
 @router.get("/app")
+def door() -> RedirectResponse:
+    return RedirectResponse("/app/")
+
+
 @router.get("/app/")
 def front() -> HTMLResponse:
     page = (WEB / "index.html").read_text("utf-8").replace("{{name}}", product.NAME)
@@ -127,6 +131,25 @@ async def ask(asked: Question) -> StreamingResponse:
             work.stop()  # also when the person left or pressed Stop, which ends this connection
 
     return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+class LeaveOut(asking.Request):
+    answer: str = Field(max_length=1_000_000)
+    citations: list[dict]
+    check: dict
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+    conversation: str = ""
+    number: int = 0
+
+
+@router.post("/app/api/leave-out")
+def leave_out(wanted: LeaveOut) -> dict:
+    """Take a sentence out of an answer that goes further than its source."""
+    left = answering.without(wanted.answer, wanted.citations, wanted.check, wanted.start, wanted.end)
+    if wanted.conversation:
+        conversations.change(wanted.conversation, wanted.number, left)
+    return left
 
 
 @router.get("/app/api/conversations")
@@ -234,13 +257,14 @@ def _drop_folder(title: str) -> Path:
     return settings.DATA_DIR / "dropped" / library.name_for(title)
 
 
-@router.put("/app/api/drop/{title}/{file:path}")
-async def drop(title: str, file: str, request: Request) -> dict:
+@router.put("/app/api/drop")
+async def drop(to: str, file: str, request: Request) -> dict:
     """Take in one file that was dropped or chosen. A browser doesn't tell where it lies, so Raven keeps a copy."""
     parts = [part for part in PurePosixPath(file.replace("\\", "/")).parts if part not in ("/", ".")]
     if not parts or any(part == ".." or ":" in part or part.startswith(".") or RESERVED.fullmatch(part) or part != part.rstrip(". ") or "\0" in part for part in parts):
         raise RavenError(f"Raven can't take in a file with this name: {file}", 400, "bad_name")
-    there = _drop_folder(title).joinpath(*parts)
+    folder = await run_in_threadpool(_drop_folder, to)
+    there = folder.joinpath(*parts)
     if there.suffix.lower() not in _readable_kinds():
         raise RavenError(f"Raven can't read files that end in {there.suffix or 'nothing'}.", 415, "unreadable_kind")
     there.parent.mkdir(parents=True, exist_ok=True)
@@ -253,6 +277,7 @@ async def drop(title: str, file: str, request: Request) -> dict:
                     raise RavenError("This file is larger than 4 GB.", 413, "too_large")
                 await run_in_threadpool(out.write, some)
         unfinished.replace(there)
+        await run_in_threadpool(adding.take_back, folder.name, there.resolve())
     finally:
         unfinished.unlink(missing_ok=True)
     return {"file": "/".join(parts), "size": size}
@@ -275,6 +300,13 @@ def add(wanted: Add, request: Request) -> dict:
     if not wanted.path.strip() or not path.is_absolute() or not path.exists():
         raise RavenError(f"There is nothing at {wanted.path.strip() or 'that place'}.", 404, "not_found")
     return jobs.begin("files", str(path), wanted.to).as_dict()
+
+
+@router.post("/app/api/examples")
+def add_examples() -> dict:
+    """The invented manuals that come with Raven, to try it with."""
+    folder = next(each for each in (settings.BASE_DIR / "examples" / "synths", settings.BASE_DIR / "benchmark" / "documents" / "synths") if each.is_dir())
+    return jobs.begin("files", str(folder), "Examples: invented synthesizers").as_dict()
 
 
 @router.post("/app/api/collections/{name}/update")

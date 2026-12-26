@@ -7,12 +7,14 @@ the check at the end. Everything it tells is kept with the conversation.
 
 import logging
 import queue
+import re
 import threading
 import time
 from collections.abc import Iterator
 from dataclasses import asdict
 
-from app import conversations
+from app import conversations, library
+from app.citations import MARK
 from app.errors import RavenError
 from app.query import NOTHING_FOUND, QueryEngine
 from config import settings
@@ -63,7 +65,7 @@ class Answering:
         if self._stopped.is_set():
             raise _Stop
         if kind == "found":
-            self._details["sources"] = about
+            about = self._details["sources"] = _named(about)
         self._news.put({"kind": kind, "about": about})
 
     def _work(self) -> None:
@@ -108,6 +110,30 @@ class Answering:
 
     def _finish(self, answer, check: dict) -> None:
         self._details |= {
-            "sources": answer.sources, "citations": [each.as_data() for each in answer.citations],
+            "sources": _named(answer.sources), "citations": [each.as_data() for each in answer.citations],
             "steps": [asdict(step) for step in answer.steps], "check": check, "finish": answer.finish_reason,
         }
+
+
+def _named(sources: list[dict]) -> list[dict]:
+    """The sources, with a title for those that only have the name of their file."""
+    return [each | {"title": library.shown_title(settings.RAW_DIR / each["folder"] / each["file"], each["title"])} if each.get("file") else each for each in sources]
+
+
+def without(answer: str, citations: list[dict], check: dict, start: int, end: int) -> dict:
+    """An answer without one of its sentences, and with what is said about the others moved along."""
+    while end < len(answer) and answer[end] in " \t":
+        end += 1
+    first, last = answer.rfind("\n", 0, start) + 1, answer.find("\n", end)
+    last = len(answer) if last < 0 else last
+    if re.fullmatch(r"\s*(?:[-*+•]|\d+[.)])?\s*", answer[first:start] + answer[end:last]):  # nothing else stood on its line
+        start, end = first, min(last + 1, len(answer))
+    marks = [found.start() for found in MARK.finditer(re.sub(r"```.*?(?:```|\Z)|`[^`\n]*`", lambda code: " " * len(code[0]), answer, flags=re.S))]
+    before, inside = sum(at < start for at in marks), sum(start <= at < end for at in marks)
+    weak = [each | {"start": each["start"] - (end - start if each["start"] >= end else 0), "end": each["end"] - (end - start if each["start"] >= end else 0)}
+            for each in check.get("weak", []) if each["end"] <= start or each["start"] >= end]
+    return {
+        "answer": answer[:start] + answer[end:],
+        "citations": citations[:before] + citations[before + inside:],
+        "check": check | {"weak": weak, "checked": max(check.get("checked", 1) - 1, 0)},
+    }

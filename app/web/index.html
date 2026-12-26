@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{name}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#170d1c">
+<meta name="application-name" content="{{name}}">
+<link rel="icon" href="/app/files/icons/favicon.ico" sizes="any">
+<link rel="icon" href="/app/files/icons/icon-small.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/files/icons/icon-180.png">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="stylesheet" href="/app/files/look.css">
+<link rel="preload" href="/app/files/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+<script type="module" src="/app/files/js/app.js"></script>
+</head>
+<body class="app">
+<a class="skip" href="#main">Skip to the page</a>
+<nav class="side" id="side" aria-label="{{name}}">
+<a class="brand" href="#/"><img src="/app/files/icons/bird-small.svg" alt="" width="32" height="32"><span>{{name}}</span></a>
+<noscript>{{name}} needs JavaScript to show its pages. Nothing is loaded from the internet for it.</noscript>
+</nav>
+<div class="page" id="page"></div>
+<div id="said" class="unseen" role="status" aria-live="polite"></div>
+</body>
+</html>

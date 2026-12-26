@@ -95,7 +95,7 @@ def test_the_service_starts_and_answers(filled):
         "runpy.run_path('main.py', run_name='__main__')\n"
     )
     service = subprocess.Popen(
-        [sys.executable, "-X", "utf8", "-c", code], cwd=ROOT, env=os.environ,
+        [sys.executable, "-X", "utf8", "-c", code], cwd=ROOT, env=os.environ | {"RAVEN_SERVING": "1"},
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     try:

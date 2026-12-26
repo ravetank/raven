@@ -63,6 +63,17 @@ def finish(conversation: str, number: int, answer: str, state: str, details: dic
                       (answer, state, json.dumps(details, ensure_ascii=False), conversation, number))
 
 
+def change(conversation: str, number: int, new: dict) -> None:
+    """Note an answer that the person changed."""
+    with _notes() as notes:
+        row = notes.execute("SELECT details FROM turns WHERE conversation = ? AND number = ?", (conversation, number)).fetchone()
+        if not row:
+            raise _unknown()
+        details = json.loads(row[0]) | {name: value for name, value in new.items() if name != "answer"}
+        notes.execute("UPDATE turns SET answer = ?, details = ? WHERE conversation = ? AND number = ?",
+                      (new["answer"], json.dumps(details, ensure_ascii=False), conversation, number))
+
+
 def drop_turn(conversation: str, number: int) -> None:
     """Take the last question out, to ask it again."""
     with _notes() as notes:

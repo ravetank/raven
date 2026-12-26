@@ -85,6 +85,15 @@ def _warm_up() -> None:
         log.exception("Raven started, but couldn't look at its collections")
 
 
+def _worth_noting(entry: logging.LogRecord) -> bool:
+    """The app asks every second how far the work is, which would bury everything else in the log."""
+    asked = str(entry.args[2]) if isinstance(entry.args, tuple) and len(entry.args) > 2 else ""
+    return not asked.startswith(("/app/api/jobs", "/app/api/setup", "/app/files/"))
+
+
+logging.getLogger("uvicorn.access").addFilter(_worth_noting)
+
+
 def _tidy_up() -> None:
     """Forget what was removed a day ago, and take up work that was waiting."""
     for work in (conversations.tidy, library.tidy, jobs.take_up):

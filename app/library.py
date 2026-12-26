@@ -146,6 +146,20 @@ def documents(name: str) -> list[Document]:
     return found
 
 
+def shown_title(path: Path, known: str = "") -> str:
+    """What to call a document: its known title, or its first heading, or the name of its file."""
+    if known and known != path.name:
+        return " ".join(known.split())
+    try:
+        with open(path, encoding="utf-8", errors="replace") as text:
+            first = next((line.strip() for line in text if line.strip()), "")
+    except OSError:
+        first = ""
+    if path.suffix.lower() == ".md" and (heading := re.fullmatch(r"#\s+(.{2,200}?)\s*#*", first)):
+        return heading[1]
+    return path.stem
+
+
 def _document(folder: str, file: str, path: Path, listed: dict | None, passages: int) -> Document:
     details = ingest._read_sidecar(path)
     came_from, state, note = (listed or {}).get("from", ""), READY if passages else WAITING, ""
@@ -164,7 +178,7 @@ def _document(folder: str, file: str, path: Path, listed: dict | None, passages:
     sort = str(details.get("source_type") or "")
     kind = KINDS.get(sort) or KINDS.get(ending) or ("Web page" if details.get("url") else "Text")
     return Document(
-        folder, file, " ".join(str(details.get("title") or Path(file).stem).split()), kind,
+        folder, file, shown_title(path, str(details.get("title") or "")), kind,
         datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"), passages,
         int(details.get("pages") or details.get("slides") or 0), state, note, came_from or str(details.get("url") or ""),
     )

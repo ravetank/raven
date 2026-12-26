@@ -20,6 +20,7 @@ log = logging.getLogger("raven")
 
 AGAIN = 75  # what the service ends with when it wants to be started again
 SERVING = "RAVEN_SERVING"  # set for the service itself
+LOOKED_AFTER = "RAVEN_LOOKED_AFTER"  # and when a program waits for it that starts it again
 
 _server = None  # the running uvicorn server
 _again = threading.Event()
@@ -29,9 +30,10 @@ _working = threading.Lock()
 
 def look_after() -> int:
     """Run the service, again and again for as long as it asks for that."""
-    env = os.environ | {SERVING: "1"}
+    env = os.environ | {SERVING: "1", LOOKED_AFTER: "1"}
     while True:
-        running = subprocess.Popen([sys.executable, str(settings.BASE_DIR / "app" / "cli.py"), "start"], env=env)
+        # The service ends when this pipe closes, so it never goes on alone, even when this program is killed
+        running = subprocess.Popen([sys.executable, str(settings.BASE_DIR / "app" / "cli.py"), "start"], env=env, stdin=subprocess.PIPE)
         while True:
             try:
                 code = running.wait()
@@ -48,12 +50,20 @@ def serve(app: str, **options) -> int:
     import uvicorn
 
     _server = uvicorn.Server(uvicorn.Config(app, **options))
+    if os.environ.get(LOOKED_AFTER):
+        threading.Thread(target=_end_with_the_other, name="looked after", daemon=True).start()
     _server.run()
     return AGAIN if _again.is_set() else 0
 
 
+def _end_with_the_other() -> None:
+    while os.read(0, 1024):
+        pass
+    _server.should_exit = True
+
+
 def restart() -> None:
-    if not _server or os.environ.get(SERVING) != "1":
+    if not _server or not os.environ.get(LOOKED_AFTER):
         raise RavenError("Raven can't start itself again here. Stop it and start it by hand.", 501, "cannot_restart")
     _again.set()
     _server.should_exit = True
