@@ -59,7 +59,7 @@ jobs:
         run: |
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           brew install --quiet ollama
-          sudo apt-get install -qq strace > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -qq strace > /dev/null
           OLLAMA_CONTEXT_LENGTH=12288 nohup ollama serve > ollama.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:11434/api/version
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"

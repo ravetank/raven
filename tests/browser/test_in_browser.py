@@ -452,6 +452,150 @@ def test_another_device_gives_the_key_once(browser, full, tmp_path_factory):
     context.close()
 
 
+@pytest.fixture(scope="session")
+def changing(tmp_path_factory):
+    """A Raven of its own, because these tests change its settings."""
+    home = tmp_path_factory.mktemp("changing")
+    running, servers = stand.start(PORT + 2, home)
+    yield f"http://127.0.0.1:{PORT + 2}/app/", home, servers
+    running.terminate()
+
+
+@pytest.fixture
+def settings_page(browser, changing):
+    address, home, _ = changing
+    opened = _opened(browser, address)
+    page = next(opened)
+    httpx.post(f"{address}api/settings", json={"changes": {name: None for name in ("RERANK_TOP_N", "GUIDED_SEARCH", "TEMPERATURE", "FACTS_SERVER_URL", "FACTS_MODEL", "FACTS_API_KEY")}}, trust_env=False)
+    go(page, "#/settings", "Settings")
+    yield page
+    next(opened, None)
+
+
+def test_every_setting_is_on_the_screen(settings_page):
+    page = settings_page
+    from config import explained
+
+    go(page, "#/settings/all", "Settings")
+    expect(page.locator(".job-list button")).to_have_count(8)
+    shown = set(page.evaluate("[...document.querySelectorAll('.setting')].map((e) => e.dataset.name)"))
+    for each in explained.read():
+        if each.name not in shown:
+            page.locator("#find-setting").fill(each.name)
+            expect(page.locator(f"[data-name={each.name}]")).to_be_visible()
+    page.locator("#find-setting").fill("no such thing at all")
+    expect(page.get_by_text("No setting matches")).to_be_visible()
+    page.locator("#find-setting").fill("")
+    expect(page.locator(".job h3")).to_have_text("Writing answers")
+    looks_right(page, "settings-all")
+    page.evaluate("document.querySelectorAll('.sections > section')[4].scrollIntoView()")
+    picture(page, "settings-all-lower")
+
+
+def test_a_setting_is_checked_saved_reset_and_used(settings_page, changing):
+    page, home = settings_page, changing[1]
+    looks_right(page, "settings")
+    field = page.get_by_label("Passages sent with a question")
+    field.fill("180")
+    field.press("Enter")
+    expect(page.locator("#rerank_top_n-wrong")).to_have_text("This has to be a number from 1 to 100. Raven still uses 10.")
+    looks_right(page, "settings-wrong")
+    field.fill("12")
+    field.press("Tab")
+    expect(page.get_by_text("1 new setting saved.")).to_be_visible()
+    assert "RERANK_TOP_N = 12" in (home / "settings.toml").read_text("utf-8")
+    page.get_by_label("Look again before answering").uncheck()
+    expect(page.get_by_text("2 new settings saved.")).to_be_visible()
+    looks_right(page, "settings-waiting")
+    page.get_by_role("button", name="Take the last change back").click()
+    expect(page.get_by_text("1 new setting saved.")).to_be_visible()
+    expect(page.get_by_label("Look again before answering")).to_be_checked()
+    page.get_by_role("link", name="Library").click()
+    expect(page.get_by_text("1 new setting not in use yet")).to_be_visible()
+    page.get_by_role("button", name="Use now").click()
+    expect(page.get_by_text("not in use yet")).to_be_hidden(timeout=60000)
+    page.keyboard.press("Control+,")
+    expect(page.get_by_label("Passages sent with a question")).to_have_value("12")
+    expect(page.get_by_text("new setting saved")).to_be_hidden()
+    page.get_by_role("button", name="Reset to 10").click()
+    expect(page.get_by_label("Passages sent with a question")).to_have_value("10")
+
+
+def test_a_model_is_listed_tried_and_kept(settings_page, changing):
+    page, (_, home, (_, model, _)) = settings_page, changing
+    go(page, "#/settings/all/FACTS", "Settings")
+    expect(page.locator(".job h3")).to_have_text("Collecting facts")
+    expect(page.locator("#job-model")).to_have_count(0)
+    page.get_by_label("Where it runs").select_option("other")
+    page.locator("#job-url").fill(f"{model.url}/v1")
+    expect(page.get_by_text("This server lists 1 model")).to_be_visible(timeout=10000)
+    expect(page.get_by_text("Nothing leaves this computer.").last).to_be_visible()
+    page.locator("#job-model").fill("a-model")
+    page.locator("#job-key").fill("secret-of-facts")
+    page.get_by_role("button", name="Test it").click()
+    expect(page.locator(".job [role=status]")).to_contain_text("a-model answered", timeout=60000)
+    assert "FACTS" not in (home / "settings.toml").read_text("utf-8"), "a trial keeps nothing"
+    looks_right(page, "settings-job")
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.locator(".job [role=status]")).to_have_text("Saved.")
+    assert 'FACTS_API_KEY = "secret-of-facts"' in (home / "settings.toml").read_text("utf-8")
+    assert "secret-of-facts" not in page.content() and page.locator("#job-key").input_value() == ""
+    page.locator("#job-url").fill("https://elsewhere.example.com/v1")
+    expect(page.get_by_text("go to elsewhere.example.com")).to_be_visible(timeout=10000)
+
+
+def test_what_a_setup_would_change_is_shown_first(settings_page):
+    page = settings_page
+    go(page, "#/settings/all", "Settings")
+    page.get_by_label("Use a setup").select_option("Quick answers")
+    expect(page.locator("dialog")).to_contain_text("settings would change")
+    expect(page.locator("dialog")).to_contain_text("Look again before answering")
+    looks_right(page, "settings-setup")
+    page.get_by_role("button", name="Use it").click()
+    expect(page.locator(".waiting")).to_contain_text("new settings saved")
+    page.get_by_role("button", name="Reset all").click()
+    page.get_by_role("button", name="Cancel").click()
+    page.get_by_role("button", name="Take the last change back").click()
+    expect(page.locator(".waiting")).to_be_hidden()
+
+
+def test_an_explanation_opens_and_closes_by_keyboard(settings_page):
+    page = settings_page
+    go(page, "#/settings/all", "Settings")
+    mark = page.get_by_role("button", name="About Freedom of words")
+    mark.scroll_into_view_if_needed()
+    mark.focus()
+    page.keyboard.press("Enter")
+    bubble = page.locator(".bubble:visible")
+    expect(bubble).to_contain_text("Higher: The words vary more")
+    looks_right(page, "settings-tip")
+    page.keyboard.press("Escape")
+    expect(bubble).to_have_count(0)
+
+
+def test_light_is_a_choice_and_dark_comes_back(settings_page):
+    page = settings_page
+    page.get_by_label("Colours").select_option("light")
+    shade = "getComputedStyle(document.body).backgroundColor"
+    assert page.evaluate(shade) == "rgb(244, 240, 245)"
+    looks_right(page, "light-settings")
+    page.reload()
+    assert page.evaluate(shade) == "rgb(244, 240, 245)"
+    go(page, "#/library", "Library")
+    looks_right(page, "light-library")
+    go(page, "#/settings", "Settings")
+    page.get_by_label("Colours").select_option("dark")
+    assert page.evaluate(shade) == "rgb(23, 13, 28)"
+
+
+def test_an_answer_in_light(page):
+    page.evaluate("localStorage.setItem('raven-look', 'light'); dispatchEvent(new Event('raven-look'))")
+    looks_right(page, "light-home")
+    ask(page, "How do I change the filter?", "Papers")
+    answered(page)
+    looks_right(page, "light-answer")
+
+
 def test_the_first_start_and_a_stop_in_between(browser, tmp_path):
     running, (_, model, _) = stand.start(PORT + 1, tmp_path / "new", empty=True)
     address = f"http://127.0.0.1:{PORT + 1}/app/"

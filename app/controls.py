@@ -400,6 +400,8 @@ def models(job: str, changes: dict) -> dict:
         url = f"{str(now[parts['home']]).rstrip('/')}/v1"
     if not url:
         return {"models": []}
+    if urlsplit(url).hostname == "api.anthropic.com":  # which is given with and without the end
+        url = f"{url.rstrip('/').removesuffix('/v1')}/v1"
     key = now[parts["key"]] or (getattr(settings, parts["key"]) if parts["url"] not in wanted and parts["key"] not in wanted else "")
     headers = {"x-api-key": key, "anthropic-version": "2023-06-01"} if urlsplit(url).hostname == "api.anthropic.com" else {"Authorization": f"Bearer {key}"} if key else {}
     try:

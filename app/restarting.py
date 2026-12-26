@@ -20,6 +20,7 @@ from config import own, settings
 log = logging.getLogger("raven")
 
 AGAIN = 75  # what the service ends with when it wants to be started again
+ENDED = (0, -15, 15, -2, 3221225786)  # "raven stop" or Ctrl+C
 SERVING = "RAVEN_SERVING"  # set for the service itself
 LOOKED_AFTER = "RAVEN_LOOKED_AFTER"  # and when a program waits for it that starts it again
 WENT_BACK = "RAVEN_WENT_BACK"  # and when it couldn't start with the newest settings
@@ -34,25 +35,26 @@ _working = threading.Lock()
 
 def look_after() -> int:
     """Run the service, again and again for as long as it asks for that."""
-    env = os.environ | {SERVING: "1", LOOKED_AFTER: "1"}
     changed = False  # whether it was asked for with new settings, which nobody saw working yet
+    env = os.environ | {SERVING: "1", LOOKED_AFTER: str(os.getpid())}
     while True:
-        # The service ends when this pipe closes, so it never goes on alone, even when this program is killed
-        running = subprocess.Popen([sys.executable, str(settings.BASE_DIR / "app" / "cli.py"), "start"], env=env, stdin=subprocess.PIPE)
+        # The service ends when this program does, even when it is killed: it sees this pipe close, or on Windows the program end
+        running = subprocess.Popen([sys.executable, str(settings.BASE_DIR / "app" / "cli.py"), "start"], env=env,
+                                   stdin=subprocess.DEVNULL if sys.platform == "win32" else subprocess.PIPE)
         while True:
             try:
                 code = running.wait()
                 break
             except KeyboardInterrupt:  # the service heard it too, and is closing
                 continue
-        if code not in (0, AGAIN) and changed and _go_back():
+        if code not in (*ENDED, AGAIN) and changed and _go_back():
             print("Raven couldn't start with the newest settings, so it goes on with the ones before.", file=sys.stderr)
             env, changed = env | {WENT_BACK: "1"}, False
             continue
         env.pop(WENT_BACK, None)
         changed = True
         if code != AGAIN:
-            return 0 if code in (0, -15, 15, -2, 3221225786) else code  # stopped by "raven stop" or Ctrl+C
+            return 0 if code in ENDED else code
 
 
 def serve(app: str, **options) -> int:
@@ -66,7 +68,7 @@ def serve(app: str, **options) -> int:
     if os.environ.get(LOOKED_AFTER):
         threading.Thread(target=_end_with_the_other, name="looked after", daemon=True).start()
     _server.run()
-    return AGAIN if _again.is_set() else 0
+    return AGAIN if _again.is_set() else 0 if _server.started else 1
 
 
 def _remember_good() -> None:
@@ -92,8 +94,19 @@ def _go_back() -> bool:
 
 
 def _end_with_the_other() -> None:
-    while os.read(0, 1024):
-        pass
+    if sys.platform == "win32":
+        # Not the pipe: while a thread reads from it, Windows holds up every other look at it, and with it the loading of numpy
+        import ctypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        synchronize, forever = 0x00100000, 0xFFFFFFFF
+        if other := kernel.OpenProcess(synchronize, False, int(os.environ[LOOKED_AFTER])):
+            kernel.WaitForSingleObject(other, forever)
+    else:
+        while os.read(0, 1024):
+            pass
     _server.should_exit = True
 
 

@@ -188,7 +188,7 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 ## Who can reach Raven
 
-**Who can reach Raven**, `API_HOST`, usually `"127.0.0.1"`. "127.0.0.1" lets only programs on this computer reach Raven. "0.0.0.0" opens it to your network, and Raven then asks for a key. In the environment: `RAVEN_HOST`.
+**Who can reach Raven**, `API_HOST`, usually `"127.0.0.1"`. Only this computer with "127.0.0.1", or your whole network with "0.0.0.0". Then Raven asks other devices for a key, which is in the file api_key in its data folder. In the environment: `RAVEN_HOST`.
 
 **Port**, `API_PORT`, usually `8765`. The port it answers on. Higher: any free number does. Lower: numbers under 1024 often need an administrator.
 

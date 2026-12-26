@@ -103,7 +103,7 @@ jobs:
           ! curl -s http://127.0.0.1:8765/health
       - name: Open the app
         run: |
-          sudo apt-get install -y -qq libwebkit2gtk-4.1-0 xvfb xdotool openbox imagemagick
+          sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-0 xvfb xdotool openbox imagemagick
           grep Exec ~/.local/share/applications/raven.desktop
           xvfb-run -s '-screen 0 1440x960x24' dbus-run-session -- sh -c 'openbox & sleep 1; python3 tools/try_window.py pictures raven open'
           python3 -m pip install --quiet --break-system-packages pillow && python3 tools/show_pictures.py show pictures

@@ -7,7 +7,7 @@ import { atWork, learn, refresh, state, watch } from './state.js';
 
 const PLACES = { // servers that need no looking up. Each only fills in the address
   here: [['TabbyAPI', 'http://localhost:5000/v1'], ['Ollama', 'http://localhost:11434/v1'], ['LM Studio', 'http://localhost:1234/v1'], ['llama.cpp', 'http://localhost:8080/v1'], ['vLLM', 'http://localhost:8000/v1']],
-  away: [['Claude', 'https://api.anthropic.com/v1'], ['OpenAI', 'https://api.openai.com/v1'], ['OpenRouter', 'https://openrouter.ai/api/v1']],
+  away: [['Claude', 'https://api.anthropic.com'], ['OpenAI', 'https://api.openai.com/v1'], ['OpenRouter', 'https://openrouter.ai/api/v1'], ['Google', 'https://generativelanguage.googleapis.com/v1beta/openai']],
 };
 const WITHOUT = { EMBED: 'Ollama', RERANKER: 'Inside Raven', SCAN: 'Inside Raven', FACTS: 'The model that writes answers', RESEARCH: 'The model that writes answers' };
 const LEAVES = {

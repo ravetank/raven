@@ -230,8 +230,8 @@ RESEARCH_MODEL_PRICE = (0.0, 0.0)
 
 # ── Who can reach Raven ────────────────────────────────────────────────────────
 
-# "127.0.0.1" lets only programs on this computer reach Raven. "0.0.0.0" opens it to your network, and Raven then asks for
-# a key.
+# Only this computer with "127.0.0.1", or your whole network with "0.0.0.0". Then Raven asks other devices for a key, which
+# is in the file api_key in its data folder.
 API_HOST            = os.environ.get("RAVEN_HOST", "127.0.0.1")
 # The port it answers on.
 API_PORT            = 8765
