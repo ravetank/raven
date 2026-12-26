@@ -13,7 +13,7 @@ h2{font-size:20px;line-height:1.25;font-weight:700}h3{font-size:16px;font-weight
 h1:focus{outline:none}
 a{color:var(--main)}b{font-weight:700}[hidden]{display:none!important}
 .soft{color:var(--soft)}.small{font-size:14px}.warned{color:var(--warn)}
-.mono,code,pre{font-family:'Atkinson Hyperlegible Mono',Consolas,monospace;font-size:15px}
+code{overflow-wrap:anywhere}.mono,code,pre{font-family:'Atkinson Hyperlegible Mono',Consolas,monospace;font-size:15px}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip{position:fixed;left:12px;top:-80px;z-index:20;padding:12px 18px;border-radius:10px;background:var(--main);color:var(--onmain);font-weight:700}.skip:focus{top:12px}
 :focus-visible{outline:3px solid var(--main);outline-offset:2px}
