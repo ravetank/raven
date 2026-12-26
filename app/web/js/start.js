@@ -10,10 +10,13 @@ const sleep = (time) => new Promise((done) => { setTimeout(done, time); });
 export async function restart() {
   const { run } = state;
   await post('restart');
-  for (let tries = 0; tries < 200; tries += 1) {
-    await sleep(700);
-    try { if ((await refresh({ silent: true })).run !== run) return; } catch (error) { if (error.code !== 'away') throw error; }
-  }
+  state.starting = true;
+  try {
+    for (let tries = 0; tries < 200; tries += 1) {
+      await sleep(700);
+      try { if ((await refresh({ silent: true })).run !== run) return; } catch (error) { if (error.code !== 'away') throw error; }
+    }
+  } finally { state.starting = false; }
   throw Object.assign(new Error(`${state.name} doesn’t answer after its new start. Close it and open it again.`), { code: 'away' });
 }
 
