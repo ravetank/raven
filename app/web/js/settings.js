@@ -1,8 +1,8 @@
 // Every setting: the few that most people change, and all of them. What there is, what it is called and what it takes comes from the engine.
 
-import { get, post, reach, send } from './api.js';
+import * as api from './api.js';
 import { askFor, button, count, dialog, h, later, say, saveAs } from './dom.js';
-import { restart } from './start.js';
+import { patient, restart } from './start.js';
 import { atWork, learn, refresh, state, watch } from './state.js';
 
 const PLACES = { // servers that need no looking up. Each only fills in the address
@@ -16,6 +16,7 @@ const LEAVES = {
 };
 const PARTS = { url: 'Address', key: 'Key', model: 'Model', home: 'Address of Ollama', device: 'Graphics card', options: 'More that it takes', version: 'Exact version', price: 'Price', service: 'Service' };
 
+const { get, reach } = api, post = (...what) => patient(() => api.post(...what)), send = (...what) => patient(() => api.send(...what)); // a change made during a new start is kept after it
 let told = null; // what the engine says about all settings
 const own = (words) => words.replaceAll('{name}', state.name);
 const one = (name) => told.settings.find((each) => each.name === name);
@@ -216,6 +217,7 @@ export async function show(page, which = '', first = '') {
   const find = h('input', { type: 'search', id: 'find-setting', autocomplete: 'off', placeholder: 'Try “model”, “longer” or “key”', oninput: later(() => draw(), 150) });
 
   function changed() {
+    if (!inside.isConnected && page.dataset.shown) { if (location.hash.startsWith('#/settings')) dispatchEvent(new HashChangeEvent('hashchange')); return; } // the page was drawn again meanwhile, with the values before
     learn({ waiting: told.waiting });
     if (state.starting) { wait.hidden = false; wait.replaceChildren(h('p', { role: 'status' }, `${state.name} starts again …`)); return; }
     wait.hidden = !told.waiting;
@@ -281,6 +283,7 @@ export async function show(page, which = '', first = '') {
       button('Reset all', async () => preview('Back to the usual values', await post('settings/compare', {}), 'Reset them', redraw), 'btn bare'))),
   notices, h('div', { class: 'stack tight finder' }, h('label', { for: 'find-setting' }, `Find one of the ${told.settings.length} settings`), find), status, inside, wait));
   redraw();
+  page.dataset.shown = 'yes';
   if (first) requestAnimationFrame(() => document.getElementById('jobs')?.scrollIntoView());
   return () => {};
 }
@@ -293,7 +296,7 @@ export async function use(beside) {
   const { settings } = told ?? await get('settings'), port = settings.find((each) => each.name === 'API_PORT').value;
   if (location.port && port !== location.port && state.here) {
     const there = `${location.protocol}//${location.hostname}:${port}/app/#/settings`;
-    await post('restart');
+    await api.post('restart');
     words.replaceChildren(`${state.name} starts again at another address: `, h('a', { href: there }, there));
     setTimeout(() => { location.href = there; }, 12000);
     return;

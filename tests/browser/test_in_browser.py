@@ -606,6 +606,14 @@ def test_a_setting_is_checked_saved_reset_and_used(settings_page, changing):
     expect(page.get_by_text("new setting saved")).to_be_hidden()
     page.get_by_role("button", name="Reset to 10").click()
     expect(page.get_by_label("Passages sent with a question")).to_have_value("10")
+    page.get_by_role("button", name="Use now").click()
+    page.get_by_label("Passages sent with a question").fill("14")  # while the new start goes on
+    page.get_by_label("Passages sent with a question").press("Enter")
+    expect(page.get_by_text("1 new setting saved.")).to_be_visible(timeout=60000)
+    expect(page.get_by_label("Passages sent with a question")).to_have_value("14")
+    page.get_by_role("button", name="Reset to 10").click()
+    expect(page.get_by_text("new setting saved")).to_be_hidden()
+    expect(page.get_by_label("Passages sent with a question")).to_have_value("10")
 
 
 def test_a_model_is_listed_tried_and_kept(settings_page, changing):
@@ -668,7 +676,7 @@ def test_connections(settings_page, changing):
         stand.finished(base, httpx.post(f"{base}/app/api/add", json={"path": str(home / f"{title}.md"), "to": title}, trust_env=False).json())
     page.reload()
     go(page, "#/connect", "What Raven is connected to")
-    expect(page.get_by_text("Nothing. Your documents, your questions and the answers stay here.")).to_be_visible()
+    expect(page.get_by_text("Your documents, your questions and the answers stay on this computer.")).to_be_visible()
     looks_right(page, "connections")
     page.get_by_role("button", name="Copy the address for chat apps").click()
 

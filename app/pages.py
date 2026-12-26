@@ -85,7 +85,7 @@ def state(request: Request) -> dict:
 
     return {
         "name": product.NAME, "engine": product.ENGINE, "version": cli.version(), "run": RUN, "here": _is_here(request), "collections": library.collections(),
-        "leaves": outside.what_leaves(), "offline": settings.OFFLINE, "remembers": settings.REMEMBER_CONVERSATIONS,
+        "leaves": outside.what_leaves(), "stays": outside.stays(), "offline": settings.OFFLINE, "remembers": settings.REMEMBER_CONVERSATIONS,
         "ready": bool(settings.ANSWER_MODEL or "ANSWER_SERVER_URL" in own.read(settings.OWN_FILE)), "jobs": [job.as_dict() for job in jobs.everything()],
         "kinds": sorted(_readable_kinds()), "waiting": controls.waiting(), "went_back": bool(os.environ.get(restarting.WENT_BACK)),
     }
@@ -729,7 +729,7 @@ def connections(request: Request) -> dict:
     here, mine = _is_here(request), own.read(settings.OWN_FILE)
     titles = {each.name: each.title for each in explained.read()}
     return {
-        "leaves": [each | {"because": titles.get(each["setting"], "")} for each in outside.leaving()],
+        "leaves": [each | {"because": titles.get(each["setting"], "")} for each in outside.leaving()], "stays": outside.stays(), "on_the_web": outside.on_the_web(),
         "offline": settings.OFFLINE, "offline_next": bool(mine.get("OFFLINE", False)),
         "port": settings.API_PORT, "by_hand": connecting.by_hand() if here else None, "assistants": connecting.found() if here else [],
         "open": connecting.is_open(), "open_next": not access.is_this_computer(os.environ.get("RAVEN_HOST") or mine.get("API_HOST", "127.0.0.1")),

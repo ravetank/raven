@@ -151,6 +151,23 @@ def test_what_leaves_says_why(linked, monkeypatch):
     assert leaving == {"what": "The searches of your research", "to": "api.tavily.com", "setting": "SEARCH_SERVICE", "because": "Search service for research"}
 
 
+def test_what_stays_and_what_the_web_sees(linked, monkeypatch):
+    from config import settings
+
+    def told():
+        return linked.client.get("/app/api/connections").json()
+
+    for name, url, stays in [("ANSWER_SERVER_URL", "http://127.0.0.1:1/v1", "on this computer"), ("ANSWER_SERVER_URL", "http://192.168.1.20:8080/v1", "in your own network"),
+                             ("ANSWER_SERVER_URL", "http://localhost:1/v1", "on this computer"), ("SCAN_SERVER_URL", "http://scanner:8000/v1", "in your own network")]:
+        monkeypatch.setattr(settings, name, url)
+        assert told()["stays"] == stays and linked.client.get("/app/api/state").json()["stays"] == stays
+    assert "the sites that are read see a visit" in told()["on_the_web"] and "SearXNG" not in told()["on_the_web"]
+    monkeypatch.setattr(settings, "SEARCH_SERVICE", "searxng")
+    assert "search engines get the search words" in told()["on_the_web"]
+    monkeypatch.setattr(settings, "OFFLINE", True)
+    assert told()["on_the_web"] == ""
+
+
 def test_the_command(linked, capsys):
     from app import cli
 

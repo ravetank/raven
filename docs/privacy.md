@@ -7,10 +7,10 @@ Out of the box, only downloads: the installer, the packages and the models. Your
 That changes only when you choose it:
 
 - **A model on the internet** gets your questions and the passages that fit them.
-- **A search service** gets the words that `raven research` searches for, and the sites it reads see a visitor by the name of `RavenCollector`.
+- **A search service** gets the words that `raven research` searches for, and the sites it reads see a visitor by the name of `RavenCollector`. Your own SearXNG passes the words on to the search engines it is set up with.
 - **An assistant on the internet** sends what it finds in Raven to its maker.
 
-**Connections** in the app and `raven status` list every service on the internet that your settings name. Raven sends no reports to anyone.
+**Connections** in the app and `raven status` list every service on the internet that your settings name. The app also says whether the rest stays on this computer or in your own network. Raven sends no reports to anyone.
 
 ## Offline mode
 
