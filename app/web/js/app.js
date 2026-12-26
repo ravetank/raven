@@ -47,7 +47,7 @@ async function go() {
   const place = h('div', { class: 'page-inside' });
   page.append(place);
   try {
-    const { show } = await load();
+    const { show } = await load().catch((error) => { console.warn(error); throw Object.assign(new Error('The program behind this page doesn’t answer. It may have been stopped.'), { code: 'away' }); });
     const cleaner = await show(place, ...rest);
     if (mine !== going) { cleaner?.(); place.remove(); return; }
     clean = cleaner;
@@ -56,8 +56,12 @@ async function go() {
   } catch (error) {
     if (mine !== going) return;
     place.replaceChildren(trouble(error));
+    if (error.code === 'away') wait();
   }
 }
+
+/** Go on by itself as soon as the program behind the pages answers again. */
+function wait() { setTimeout(() => { if (page.querySelector('.trouble[role=alert]')) begin(); }, 3000); }
 
 function trouble(error) {
   if (!error.code) console.error(error);
@@ -115,9 +119,14 @@ onKeyWanted((wrong) => {
 document.querySelector('.skip').addEventListener('click', (event) => { event.preventDefault(); document.getElementById('main')?.focus(); });
 
 async function begin() {
-  try { await refresh(); document.body.dataset.name = state.name; await go(); } catch (error) {
+  try {
+    await refresh();
+    document.body.dataset.name = state.name;
+    await go();
+    Object.values(PAGES).forEach((load) => load()); // so that every page opens at once, and also when the program has stopped
+  } catch (error) {
     page.replaceChildren(trouble(error));
-    if (error.code === 'away') setTimeout(() => { if (page.querySelector('.trouble')) begin(); }, 3000);
+    if (error.code === 'away') wait();
   }
 }
 addEventListener('hashchange', go);
