@@ -18,7 +18,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -38,7 +38,7 @@ from config.settings import (
     OFFLINE,
     RERANK_TOP_N,
 )
-from app import access, asking, assistants, conversations, embedder, jobs, library, model_server, outside, pages, sources, store, unanswered
+from app import access, asking, assistants, connecting, conversations, embedder, jobs, library, model_server, outside, pages, sources, store, unanswered
 from app.checker import Check
 from app.errors import RavenError
 from app.query import QueryEngine
@@ -478,9 +478,10 @@ def chat_completions(request: ChatCompletionRequest):
 
 
 @app.get("/v1/collections")
-def list_collections():
-    """List the collections with the number of passages in each."""
-    return {"collections": [{"name": name, "count": count} for name, count in store.sizes().items()]}
+def list_collections(by: str = Query("", max_length=60)):
+    """List the collections with the number of passages in each. `by` is an assistant that may see only some."""
+    connecting.WHO.set(by)
+    return {"collections": [{"name": each.name, "count": each.passages} for each in assistants.collections().collections]}
 
 
 class SearchRequest(asking.Request):
@@ -490,8 +491,9 @@ class SearchRequest(asking.Request):
 
 
 @app.post("/v1/search")
-def search(request: SearchRequest) -> assistants.Results:
+def search(request: SearchRequest, by: str = Query("", max_length=60)) -> assistants.Results:
     """The passages that fit a question best, without an answer. AI assistants get the same at /mcp."""
+    connecting.WHO.set(by)
     return assistants.search(request.query, request.collection, request.limit)
 
 
@@ -501,8 +503,9 @@ class FetchRequest(asking.Request):
 
 
 @app.post("/v1/fetch")
-def fetch(request: FetchRequest) -> assistants.Document:
+def fetch(request: FetchRequest, by: str = Query("", max_length=60)) -> assistants.Document:
     """What stands around a passage that a search found."""
+    connecting.WHO.set(by)
     return assistants.fetch(request.id, request.around)
 
 

@@ -22,7 +22,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import Field
 
-from app import access, adding, answering, asking, autostart, controls, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store, unanswered
+from app import access, adding, answering, asking, autostart, connecting, controls, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store, unanswered
 from app.answering import Answering
 from app.errors import RavenError
 from config import own, settings
@@ -585,6 +585,62 @@ def set_autostart(wanted: Autostart, request: Request) -> dict:
     if not _is_here(request):
         raise RavenError("This can only be changed on the computer that Raven runs on.", 403, "not_here")
     return {"said": autostart.switch(wanted.on, now=False), "on": autostart.is_on()}
+
+
+# ── other programs and devices ─────────────────────────────────────────────────
+
+def _only_here(request: Request) -> None:
+    if not _is_here(request):
+        raise RavenError("This can only be done on the computer that Raven runs on.", 403, "not_here")
+
+
+@router.get("/app/api/connections")
+def connections(request: Request) -> dict:
+    from config import explained
+
+    here, mine = _is_here(request), own.read(settings.OWN_FILE)
+    titles = {each.name: each.title for each in explained.read()}
+    return {
+        "leaves": [each | {"because": titles.get(each["setting"], "")} for each in outside.leaving()],
+        "offline": settings.OFFLINE, "offline_next": bool(mine.get("OFFLINE", False)),
+        "port": settings.API_PORT, "by_hand": connecting.by_hand() if here else None, "assistants": connecting.found() if here else [],
+        "open": connecting.is_open(), "open_next": not access.is_this_computer(os.environ.get("RAVEN_HOST") or mine.get("API_HOST", "127.0.0.1")),
+        "host_set_outside": bool(os.environ.get("RAVEN_HOST")),
+    }
+
+
+class ForAssistant(asking.Request):
+    connected: bool = True
+    only: list[str] | None = Field(None, max_length=1000)
+
+
+@router.post("/app/api/connections/assistants/{key}")
+def connect_assistant(key: str, wanted: ForAssistant, request: Request) -> dict:
+    """Connect an assistant or take Raven out of it. This writes into that program's own file."""
+    _only_here(request)
+    said = connecting.connect(key) if wanted.connected else connecting.disconnect(key)
+    return connections(request) | {"said": said}
+
+
+@router.put("/app/api/connections/assistants/{key}")
+def limit_assistant(key: str, wanted: ForAssistant, request: Request) -> dict:
+    """Choose which collections an assistant sees. It counts at once."""
+    _only_here(request)
+    connecting.show_only(key, wanted.only)
+    return connections(request)
+
+
+@router.get("/app/api/connections/phones")
+def phones(request: Request) -> dict:
+    _only_here(request)
+    return connecting.for_phones()
+
+
+@router.post("/app/api/connections/phones/key")
+def another_key(request: Request) -> dict:
+    _only_here(request)
+    access.new_key()
+    return connecting.for_phones()
 
 
 @router.post("/app/api/read-again")

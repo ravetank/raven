@@ -140,6 +140,26 @@ def test_a_program_passes_everything_on(library, address, monkeypatch):
     assert wrong.is_error and "no collection named 'nowhere'" in wrong.content[0].text
 
 
+def test_an_assistant_with_a_name_sees_what_was_chosen_for_it(library, address):
+    """By address and by program."""
+    from mcp import StdioServerParameters
+
+    from app import connecting
+
+    connecting.show_only("lm-studio", ["garden"])
+    connecting.show_only("claude-desktop", ["synths"])
+    program = StdioServerParameters(command=sys.executable, args=["-m", "app.assistants", "--as", "claude-desktop"], env={"RAVEN_ADDRESS": address}, cwd=str(library.settings.BASE_DIR))
+    for target, sees in ((f"{address}/mcp?as=lm-studio", "garden"), (program, "synths")):
+        _, (names, found, wrong) = calls(target, ("list_collections", {}), ("search", {"query": "water the beans"}),
+                                         ("search", {"query": "x", "collection": "synths" if sees == "garden" else "garden"}))
+        assert [each["name"] for each in names.structured_content["collections"]] == [sees]
+        assert {each["folder"] for each in found.structured_content["results"]} == {sees}
+        assert wrong.is_error
+    _, (names,) = calls(f"{address}/mcp", ("list_collections", {}))
+    assert len(names.structured_content["collections"]) == 2, "one without a name still sees everything"
+    assert all(each.get("last") for each in connecting._notes().values())
+
+
 def test_the_program_says_when_raven_isnt_running(library, monkeypatch):
     monkeypatch.setenv("RAVEN_ADDRESS", "http://127.0.0.1:9")
     with pytest.raises(library.assistants.RavenError, match="isn't running"):

@@ -122,6 +122,10 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--warn)}
 .facts-list>div{padding:6px 0;overflow-wrap:anywhere}.log:empty{display:none}.trouble-soft{box-shadow:inset 0 0 0 1.5px var(--edge)}progress.bar:indeterminate{background:linear-gradient(90deg,var(--line) 35%,var(--main) 50%,var(--line) 65%) 0/300% 100%;animation:along 1.6s linear infinite}@keyframes along{from{background-position:100% 0}to{background-position:-50% 0}}
 @media(max-width:1100px){.topics{flex:none}}
 
+/* connections */
+.paste{display:flex;gap:8px;align-items:flex-start;min-width:0}.paste>code,.paste>pre{flex:1 1 0;min-width:0;margin:0;padding:12px 14px;border-radius:10px;background:var(--well);overflow-x:auto;white-space:pre;font-size:15px;line-height:1.5}
+.qr{display:block;width:min(260px,100%);height:auto;border-radius:12px;background:#fff}.shows{display:flex;flex-direction:column;gap:6px}.shows label{display:flex;gap:10px;align-items:center;min-height:36px}
+
 /* light, for whoever chooses it */
 :root.light{--bg:#f4f0f5;--card:#fff;--ink:#21122a;--soft:#64546b;--line:#dcd1df;--edge:#8d7c94;--main:#5a34b8;--onmain:#fff;--mark:#e4f222;--markink:#21122a;--markline:transparent;--well:#ede3ef;--warn:#a83a0b;--tint:#ede3ef;--pop:#21122a;--onpop:#f4f0f5;--side:#2a1431;--press:#452596;color-scheme:light}
 .light .side{--ink:#f3e9f5;--soft:#cdb9d2;--tint:#4a2a55;--main:#c0a6ff;--card:#3a2044;--onmain:#21122a;--line:#5b3c66;color:var(--ink)}

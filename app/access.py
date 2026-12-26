@@ -65,6 +65,14 @@ def get_key() -> str:
     return key
 
 
+def new_key() -> str:
+    """Another key. Every device needs it, and links to documents that were made before stop working."""
+    if API_KEY:
+        raise RavenError("You chose this key yourself, in the settings or as RAVEN_API_KEY. Change it there.", 409, "own_key")
+    KEY_FILE.unlink(missing_ok=True)
+    return get_key()
+
+
 def pass_for(path: str) -> str:
     """
     A pass for one document, to go in a link to it. A browser that follows a

@@ -4,13 +4,14 @@ import { keepKey, onKeyWanted } from './api.js';
 import { button, count, dialog, h, picture } from './dom.js';
 import { atWork, listen, refresh, state } from './state.js';
 
-const PAGES = { '': () => import('./home.js'), q: () => import('./talk.js'), ask: () => import('./talk.js'), library: () => import('./library.js'), add: () => import('./add.js'), start: () => import('./start.js'), settings: () => import('./settings.js'), research: () => import('./research.js'), gaps: () => import('./gaps.js') };
-const TITLES = { '': 'Ask', library: 'Library', add: 'Add documents', start: 'First start', settings: 'Settings', research: 'Research', gaps: 'Gaps' };
+const PAGES = { '': () => import('./home.js'), q: () => import('./talk.js'), ask: () => import('./talk.js'), library: () => import('./library.js'), add: () => import('./add.js'), start: () => import('./start.js'), settings: () => import('./settings.js'), research: () => import('./research.js'), gaps: () => import('./gaps.js'), connect: () => import('./connect.js') };
+const TITLES = { '': 'Ask', library: 'Library', add: 'Add documents', start: 'First start', settings: 'Settings', research: 'Research', gaps: 'Gaps', connect: 'Connections' };
 const MENU = [
   ['', '#/', 'Ask', '<path d="M4 5h16v11H11l-5 4v-4H4z"/>'],
   ['library', '#/library', 'Library', '<path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3-1 2 15-3 1z"/>'],
   ['add', '#/add', 'Add documents', '<path d="M12 5v14M5 12h14"/>'],
   ['research', '#/research', 'Research', '<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5M11 8v6M8 11h6"/>'],
+  ['connect', '#/connect', 'Connections', '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4"/>'],
   ['settings', '#/settings', 'Settings', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'],
 ];
 const page = document.getElementById('page');
@@ -140,6 +141,14 @@ async function begin() {
     if (error.code === 'away') wait();
   }
 }
-addEventListener('hashchange', go);
+/** A phone that looked at the code on the screen comes with the key in its address. It is kept, and taken out of the address. */
+function bringsKey() {
+  const [, key] = /^#\/key\/([\w-]{20,200})$/.exec(location.hash) ?? [];
+  if (!key) return;
+  keepKey(key);
+  history.replaceState(null, '', '#/');
+}
+addEventListener('hashchange', () => { bringsKey(); go(); });
 document.body.dataset.name = document.title;
+bringsKey();
 begin();

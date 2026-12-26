@@ -627,6 +627,48 @@ def test_an_explanation_opens_and_closes_by_keyboard(settings_page):
     expect(bubble).to_have_count(0)
 
 
+def test_connections(settings_page, changing):
+    page, home = settings_page, changing[1]
+    go(page, "#/connect", "What Raven is connected to")
+    expect(page.get_by_text("Nothing. Your documents, your questions and the answers stay here.")).to_be_visible()
+    looks_right(page, "connections")
+    page.get_by_role("button", name="Copy the address for chat apps").click()
+
+    page.get_by_role("button", name="Connect LM Studio").click()
+    expect(page.get_by_text("Can search everything. Hasn’t asked anything yet.")).to_be_visible()
+    assert "raven" in json.loads((home / "person" / ".lmstudio" / "mcp.json").read_text("utf-8"))["mcpServers"]
+    page.get_by_role("button", name="Change what LM Studio may search").click()
+    looks_right(page, "connections-choose")
+    page.get_by_label("Everything, also what you add later").uncheck()
+    page.get_by_label("Workshop").uncheck()
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_text(re.compile("Can search .*Synths"))).to_be_visible()
+    page.get_by_text("Any other assistant").click()
+    looks_right(page, "connections-connected")
+    page.get_by_role("button", name="Disconnect LM Studio").click()
+    expect(page.get_by_role("button", name="Connect LM Studio")).to_be_visible()
+
+    page.get_by_role("switch", name="Reach it from your home network").check()
+    expect(page.get_by_text("On after the next start.")).to_be_visible()
+    page.locator(".waiting").get_by_role("button", name="Use now").click()
+    expect(page.locator(".qr")).to_be_visible(timeout=60000)
+    looks_right(page, "connections-phone")
+    page.get_by_role("button", name="Show or hide the key").click()
+    key = page.locator(".qr ~ * code").last.text_content()
+    assert len(key) > 20
+    page.get_by_role("switch", name="Reach it from your home network").uncheck()
+    page.locator(".waiting").get_by_role("button", name="Use now").click()
+    expect(page.get_by_text("Off. Only this computer can reach Raven.")).to_be_visible(timeout=60000)
+
+
+def test_a_phone_brings_the_key_in_its_address(browser, changing):
+    opened = _opened(browser, f"{changing[0]}#/key/{'k' * 43}")
+    page = next(opened)
+    expect(page.locator("#question")).to_be_visible()
+    assert page.evaluate("[localStorage.getItem('raven-key'), location.hash]") == ["k" * 43, "#/"]
+    next(opened, None)
+
+
 def test_light_is_a_choice_and_dark_comes_back(settings_page):
     page = settings_page
     page.get_by_label("Colours").select_option("light")

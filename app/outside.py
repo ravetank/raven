@@ -40,14 +40,19 @@ def search_address() -> str:
         settings.SEARCH_SERVICE, "")
 
 
-def what_leaves() -> list[str]:
-    """What Raven sends to servers on the internet, in plain words."""
-    return [f"{what} go to {urlsplit(url).hostname}" for url, what in (
-        (settings.ANSWER_SERVER_URL, "Your questions and the passages that fit them"),
-        (settings.EMBED_SERVER_URL or settings.OLLAMA_BASE_URL, "All your documents and questions"),
-        (settings.RERANKER_SERVER_URL, "Your questions and the passages found for them"),
-        (settings.FACTS_SERVER_URL, "All your documents, when their facts are collected,"),
-        (settings.SCAN_SERVER_URL, "Pictures of scanned pages"),
-        (settings.RESEARCH_SERVER_URL, "What you want researched, and the pages found for it,"),
-        (search_address(), "The searches of your research"),
+def leaving() -> list[dict]:
+    """What Raven sends to servers on the internet: what, to whom, and the setting that has it so."""
+    return [{"what": what, "to": urlsplit(url).hostname, "setting": setting} for url, what, setting in (
+        (settings.ANSWER_SERVER_URL, "Your questions and the passages that fit them", "ANSWER_SERVER_URL"),
+        (settings.EMBED_SERVER_URL or settings.OLLAMA_BASE_URL, "All your documents and questions", "EMBED_SERVER_URL" if settings.EMBED_SERVER_URL else "OLLAMA_BASE_URL"),
+        (settings.RERANKER_SERVER_URL, "Your questions and the passages found for them", "RERANKER_SERVER_URL"),
+        (settings.FACTS_SERVER_URL, "All your documents, when their facts are collected,", "FACTS_SERVER_URL"),
+        (settings.SCAN_SERVER_URL, "Pictures of scanned pages", "SCAN_SERVER_URL"),
+        (settings.RESEARCH_SERVER_URL, "What you want researched, and the pages found for it,", "RESEARCH_SERVER_URL"),
+        (search_address(), "The searches of your research", "SEARCH_SERVICE"),
     ) if url and is_outside(url)]
+
+
+def what_leaves() -> list[str]:
+    """The same in sentences."""
+    return [f"{each['what']} go to {each['to']}" for each in leaving()]

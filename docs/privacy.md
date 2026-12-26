@@ -10,7 +10,7 @@ That changes only when you choose it:
 - **A search service** gets the words that `raven research` searches for, and the sites it reads see a visitor by the name of `RavenCollector`.
 - **An assistant on the internet** sends what it finds in Raven to its maker.
 
-`raven status` lists every service on the internet that your settings name. Raven sends no reports to anyone.
+**Connections** in the app and `raven status` list every service on the internet that your settings name. Raven sends no reports to anyone.
 
 ## Offline mode
 
@@ -24,7 +24,7 @@ Raven then opens no connection to the internet at all. Servers on your own netwo
 
 **Out of the box, only programs on this computer.** They need no key.
 
-**From other computers, phones and containers:**
+**From other computers, phones and containers:** switch it on under **Connections** in the app, where a code for the phone's camera brings the address and the key. Or say
 
 ```
 raven set API_HOST 0.0.0.0

@@ -26,6 +26,16 @@ Earlier turns and the app's own system prompt go to the model. Temperature, leng
 
 Claude, ChatGPT, LM Studio and other assistants that speak the Model Context Protocol (MCP) can look things up in your collections. They can only read. They get three tools: `search`, `fetch` to read on around what was found, and `list_collections`.
 
+Open **Connections** in the app, or say
+
+```
+raven connect                                  what is here, and what to paste for every other one
+raven connect "LM Studio" --only synths        connect it, and let it see only this collection
+raven connect "LM Studio" --off                take Raven out of it again
+```
+
+Raven can connect LM Studio and, on Windows, Claude Desktop by itself. It keeps a copy of the file that it changes. What you let an assistant see is what it is shown. It isn't a lock, because any program on this computer can ask Raven for everything.
+
 **By address**, for an assistant on this computer that asks for one: `http://127.0.0.1:8765/mcp`. From another device it is Raven's address there, and Raven's key goes in as the bearer token.
 
 **By program**, for an assistant that starts one, this goes into its settings:

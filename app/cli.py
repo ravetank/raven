@@ -272,6 +272,31 @@ def _as_value(text: str, usual: object) -> object:
         return text  # which own.fitting then turns down, with what it should be
 
 
+def connect(given: argparse.Namespace) -> int:
+    """Connect an assistant on this computer, or say how the others are connected."""
+    from app import connecting
+
+    there = connecting.found()
+    if given.assistant:
+        one = next((each for each in there if given.assistant.lower() in (each["key"], each["title"].lower())), None)
+        if not one:
+            names = ", ".join(each["title"] for each in there) or "none"
+            print(f"There is no {given.assistant} that {NAME} knows how to connect. On this computer: {names}. For every other one: raven connect", file=sys.stderr)
+            return 1
+        after = connecting.disconnect(one["key"]) if given.off else connecting.connect(one["key"])
+        if not given.off and given.only:
+            connecting.show_only(one["key"], given.only)
+        print(f"{one['title']} is {'disconnected' if given.off else 'connected'}. {after}".rstrip())
+        return 0
+    print("On this computer:" if there else f"No assistant was found that {NAME} can connect by itself.")
+    for each in there:
+        print(f"  {each['title']}: " + ("connected" if each["connected"] else f'raven connect "{each["title"]}"'))
+    hand = connecting.by_hand()
+    print("\nWith one command:\n" + "\n".join(f"  {each['title']}: {each['line']}" for each in hand["commands"]))
+    print(f"\nAny other, by address:\n  {hand['address']}\n\nAny other, by program:\n{hand['program']}")
+    return 0
+
+
 def autostart(given: argparse.Namespace) -> int:
     from app import autostart
 
@@ -317,6 +342,10 @@ def main(arguments: list[str] | None = None) -> int:
     one.add_argument("name", nargs="?", help="such as ANSWER_MODEL")
     one.add_argument("value", nargs="?")
     one.add_argument("--default", action="store_true", help="take your value out again")
+    one = command("connect", connect, "connect an AI assistant on this computer, or say how")
+    one.add_argument("assistant", nargs="?", default="", help='such as "LM Studio"')
+    one.add_argument("--only", nargs="+", default=[], metavar="COLLECTION", help="it sees only these")
+    one.add_argument("--off", action="store_true", help="disconnect it")
     command("autostart", autostart, "start Raven when you sign in").add_argument("state", choices=["on", "off"])
     for name, (_, what) in ALSO.items():
         commands.add_parser(name, help=what, add_help=False)

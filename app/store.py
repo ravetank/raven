@@ -154,13 +154,14 @@ def old_collections() -> list[str]:
 
 
 def _folders_of(collection: str) -> list[tuple[str, str, str]]:
-    """The folders in a collection: their name, embedder and table."""
+    """The folders in a collection, or in several with commas between them: their name, embedder and table."""
+    names = collection.split(",")
     with _library() as library:
         if collection == EVERYTHING:
             return library.execute(f"SELECT name, embedder, passages_in FROM folders WHERE {IN_USE} ORDER BY name").fetchall()
         return library.execute(
-            "SELECT folders.name, embedder, passages_in FROM folders JOIN collections ON folder = folders.name "
-            "WHERE collections.name = ? ORDER BY folders.name", (collection,),
+            "SELECT DISTINCT folders.name, embedder, passages_in FROM folders JOIN collections ON folder = folders.name "
+            f"WHERE collections.name IN ({', '.join('?' * len(names))}) ORDER BY folders.name", names,
         ).fetchall()
 
 

@@ -62,6 +62,13 @@ A page that refuses is listed, and Raven doesn't try to get round it. Sorting an
 
 **What's missing**, in the library, looks at a collection the other way round: questions that had no answer, things that its documents name and never explain, and thin or old documents. Each leads to a search for sources.
 
+## Connections
+
+- **What leaves this computer** lists every service on the internet that your settings name, and the setting that has it so. **Stay offline** closes all of it.
+- **Chat apps** get an address to paste.
+- **AI assistants**: Raven finds Claude Desktop (on Windows) and LM Studio, and connects them with one press. It adds itself to their file of servers, keeps a copy of the file as it was, and changes nothing else in it. **Change** chooses which collections one may search, which counts at once. For every other assistant there is a line to copy.
+- **Phones and other computers**: switch it on, and point the phone's camera at the code. It holds the address and the key, so the phone asks for nothing more.
+
 ## The settings
 
 **Simple** shows what most people change. **Everything** shows every setting there is, in the order of [the handbook's list](settings.md), and says for each what it does and what a higher or lower number would do.

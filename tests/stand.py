@@ -93,7 +93,9 @@ def start(port: int, home: Path, empty: bool = False) -> tuple[subprocess.Popen,
         given |= {"ANSWER_SERVER_URL": f"{model.url}/v1", "ANSWER_MODEL": "a-model", "SEARCH_SERVICE": "searxng", "SEARCH_SERVER_URL": f"http://127.0.0.1:{web.port}"}
     (home / "settings.toml").write_text("".join(f"{name} = {json.dumps(value)}\n" for name, value in given.items()), "utf-8")
     env = {name: value for name, value in os.environ.items() if not name.startswith("RAVEN_")}
-    env |= {"RAVEN_HOME": str(home), "PYTHONUTF8": "1", "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost",
+    person = home / "person"  # so that nothing of the real person is touched: an assistant is installed there
+    (person / ".lmstudio").mkdir(parents=True, exist_ok=True)
+    env |= {"HOME": str(person), "USERPROFILE": str(person), "RAVEN_HOME": str(home), "PYTHONUTF8": "1", "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost",
             "HTTP_PROXY": f"http://127.0.0.1:{web.port}", "http_proxy": f"http://127.0.0.1:{web.port}"}  # the invented web
     log = open(home / "said.log", "w", encoding="utf-8")
     running = subprocess.Popen([sys.executable, str(ROOT / "app" / "cli.py"), "start"], env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)

@@ -25,6 +25,7 @@ from typing import Annotated, Any
 import httpx
 from pydantic import BaseModel, Field
 
+from app import connecting
 from app.asking import whole
 from app.errors import RavenError
 from app.guard import one_line
@@ -85,7 +86,8 @@ class Collections(BaseModel):
 def collections() -> Collections:
     from app import store
 
-    return Collections(collections=[CollectionInfo(name=name, passages=count) for name, count in store.sizes().items()])
+    seen = connecting.may_see()
+    return Collections(collections=[CollectionInfo(name=name, passages=count) for name, count in store.sizes().items() if seen is None or name in seen])
 
 
 def search(query: str, collection: str = EVERYTHING, limit: int = 8) -> Results:
@@ -94,8 +96,8 @@ def search(query: str, collection: str = EVERYTHING, limit: int = 8) -> Results:
     query, collection = " ".join(whole(query).split())[:2000], whole(collection)
     if not query:
         raise RavenError("Say what to search for.", 400, "empty_query")
-    _known(collection)
-    retriever = HybridRetriever(collection)
+    connecting.note(connecting.WHO.get())
+    retriever = HybridRetriever(_known(collection))
     passages = retriever.retrieve(query, top_n_rerank=max(1, min(limit, MOST)))
     sheets = retriever.connect(query, "", {passage.id for passage in passages}, FACTS_ROOM) if settings.CONNECT_FACTS and passages else []
     return Results(results=[_as_found(passage) for passage in passages], facts="\n\n".join(sheet.as_text for sheet in sheets))
@@ -107,7 +109,9 @@ def fetch(id: str, around: int = 3) -> Document:
     from app.splitting import join
 
     everything = store.Collection(EVERYTHING, get_embedder().name)
-    if not (found := everything.by_id([whole(id)])):
+    connecting.note(connecting.WHO.get())
+    found, seen = everything.by_id([whole(id)]), connecting.may_see()
+    if not found or (seen is not None and found[0].source not in {folder for name in seen for folder in store.folders_in(name)}):
         raise RavenError("There is no passage with this id any more. Search again.", 404, "passage_not_found")
     around = max(0, min(around, FARTHEST))
     near = sorted(everything.around(found[:1], around + 1), key=lambda each: each.number)
@@ -122,14 +126,17 @@ def fetch(id: str, around: int = 3) -> Document:
     )
 
 
-def _known(collection: str) -> None:
+def _known(collection: str) -> str:
+    """The collection to search, or those that this assistant may see."""
     from app import store
 
-    names = store.sizes()
+    seen = connecting.may_see()
+    names = [name for name in store.sizes() if seen is None or name in seen]
     if not names:
         raise RavenError("Raven has no collections yet.", 404, "no_collections")
     if collection not in names and collection != EVERYTHING:
         raise RavenError(f"There is no collection named '{collection}'. Collections: {', '.join(names)}, or all.", 404, "collection_not_found")
+    return collection if collection != EVERYTHING or seen is None else ",".join(names)
 
 
 def _as_found(passage) -> Found:
@@ -221,17 +228,20 @@ class Doorway:
             from fastapi.responses import JSONResponse
 
             return await JSONResponse(RavenError("Raven isn't ready yet.", 503, "not_ready").as_dict(), 503)(scope, receive, send)
+        from urllib.parse import parse_qs
+
+        connecting.WHO.set(parse_qs(scope.get("query_string", b"").decode("latin-1")).get("as", [""])[0][:60])
         await self._app(scope, receive, send)
 
 
 # ── for assistants that start a program ────────────────────────────────────────
 
-def _ask(path: str, body: dict | None = None) -> dict:
+def _ask(path: str, body: dict | None = None, by: str = "") -> dict:
     """Ask the Raven that is running."""
     address = os.environ.get("RAVEN_ADDRESS") or f"http://127.0.0.1:{settings.API_PORT}"
     key = os.environ.get("RAVEN_API_KEY") or settings.API_KEY
     try:
-        reply = httpx.request("POST" if body is not None else "GET", f"{address.rstrip('/')}{path}", json=body, timeout=120,
+        reply = httpx.request("POST" if body is not None else "GET", f"{address.rstrip('/')}{path}", params={"by": by} if by else None, json=body, timeout=120,
                               headers={"Authorization": f"Bearer {key}"} if key else {})
     except (httpx.HTTPError, httpx.InvalidURL) as error:
         raise RavenError(f"Raven isn't running at {address}. Start it, and ask again.", 503, "not_running") from error
@@ -247,13 +257,15 @@ def _ask(path: str, body: dict | None = None) -> dict:
 
 
 def main() -> int:
-    argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description=(
+    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description=(
         "Passes the questions of an AI assistant on to the Raven that is running, over MCP. The assistant starts it, and it isn't for typing. "
-        "RAVEN_ADDRESS and RAVEN_API_KEY say where Raven is, if that isn't this computer.")).parse_args()
+        "RAVEN_ADDRESS and RAVEN_API_KEY say where Raven is, if that isn't this computer."))
+    parser.add_argument("--as", dest="by", default="", metavar="ASSISTANT", help="who is asking, so that it sees only the collections you chose for it")
+    by = parser.parse_args().by
     server(
-        lambda query, collection, limit: Results(**_ask("/v1/search", {"query": query, "collection": collection, "limit": limit})),
-        lambda id, around: Document(**_ask("/v1/fetch", {"id": id, "around": around})),
-        lambda: Collections(collections=[{"name": each["name"], "passages": each["count"]} for each in _ask("/v1/collections")["collections"]]),
+        lambda query, collection, limit: Results(**_ask("/v1/search", {"query": query, "collection": collection, "limit": limit}, by)),
+        lambda id, around: Document(**_ask("/v1/fetch", {"id": id, "around": around}, by)),
+        lambda: Collections(collections=[{"name": each["name"], "passages": each["count"]} for each in _ask("/v1/collections", by=by)["collections"]]),
     ).run("stdio")
     return 0
 

@@ -173,6 +173,7 @@ Raven doesn't pass these on. The installer fetches the locked versions, with Pyt
 | [safetensors](https://github.com/huggingface/safetensors) | 0.8.0 | Apache Software License |
 | [scikit-learn](https://github.com/scikit-learn/scikit-learn) | 1.8.0 | BSD-3-Clause |
 | [scipy](https://github.com/scipy/scipy) | 1.17.1 | BSD License |
+| [segno](https://github.com/heuer/segno/) | 1.6.6 | BSD License |
 | [sentence-transformers](https://github.com/huggingface/sentence-transformers/) | 6.3.0 | Apache-2.0 |
 | [setuptools](https://github.com/pypa/setuptools) | 84.2.1 | MIT |
 | [shapely](https://github.com/shapely/shapely) | 2.2.0 | BSD-3-Clause |
