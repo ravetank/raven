@@ -38,7 +38,7 @@ GitHub runs these for every push, on Linux and Windows. The tests use the real R
 
 ## The app
 
-`uv run python -m tests.stand 8799` starts the whole of Raven with stand-ins for the models, with documents in it, for trying the pages at `http://127.0.0.1:8799/app/`. With `--empty` it is a first start, and with `--many` it has thirty collections.
+`uv run python -m tests.stand` starts the whole of Raven with stand-ins for the models, with documents in it, and says where its pages are. With `--empty` behind it, it is a first start, and with `--many` it has thirty collections.
 
 GitHub uses the app in Edge, Firefox and WebKit for every change to it (`tests/browser/`), looks for barriers with axe, and keeps a picture of every page. `python tools/show_pictures.py read LOG FOLDER` takes them out of the log. The window is built and opened on both systems with the installers.
 
