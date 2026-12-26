@@ -30,7 +30,7 @@ const menu = () => {
     if (job.of) { bar.max = job.of; bar.value = job.done; }
     busy.replaceChildren(h('span', {}, job.state === 'paused' ? 'Paused' : job.of ? `Reading, ${job.done} of ${job.of} done` : 'Reading'), bar);
   }
-  fresh.hidden = !state.waiting || location.hash.startsWith('#/settings');
+  fresh.hidden = !state.waiting || /^#\/(settings|connect)/.test(location.hash);
   if (!fresh.hidden && !state.starting && fresh.dataset.waiting !== String(state.waiting)) {
     fresh.dataset.waiting = String(state.waiting);
     fresh.replaceChildren(h('span', {}, `${count(state.waiting, 'new setting')} not in use yet`), button('Use now', async () => { const { use } = await PAGES.settings(); delete fresh.dataset.waiting; await use(fresh); }, 'btn bare'));

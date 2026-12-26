@@ -657,7 +657,7 @@ def test_connections(settings_page, changing):
     expect(page.get_by_text("On after the next start.")).to_be_visible()
     page.locator(".waiting").get_by_role("button", name="Use now").click()
     expect(page.locator(".qr")).to_be_visible(timeout=60000)
-    looks_right(page, "connections-phone")
+    looks_right(page, "connections-devices")
     page.get_by_role("button", name="Show or hide the key").click()
     key = page.locator(".qr ~ * code").last.text_content()
     assert len(key) > 20
