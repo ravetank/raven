@@ -312,7 +312,7 @@ def test_earlier_questions(page):
 
 def test_a_library_with_five_hundred_documents(page):
     go(page, "#/library", "Library")
-    expect(page.locator(".choices button")).to_have_count(30)
+    expect(page.locator(".choices button")).to_have_count(32)  # thirty made for this, the papers and the videos
     page.get_by_label("Find a collection").fill("harbour")
     page.locator(".choices button").first.click()
     expect(page.locator(".papers tbody tr")).to_have_count(50)
