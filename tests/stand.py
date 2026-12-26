@@ -180,7 +180,7 @@ def fill(base: str, home: Path, many: bool = False) -> None:
 
 def main() -> None:
     options = [each for each in sys.argv[1:] if each.startswith("--")]
-    port, *place = [each for each in sys.argv[1:] if not each.startswith("--")]
+    port, *place = [each for each in sys.argv[1:] if not each.startswith("--")] or ["8799"]
     home = Path(place[0]) if place else Path(tempfile.mkdtemp())
     running, _ = start(int(port), home, "--empty" in options)
     if "--empty" not in options:
