@@ -22,35 +22,53 @@ w = 1440
 h = 900
 [[rows.screens]]
 name = "Library"
-title = "Library"
+title = "Library, with many collections and documents"
 menu = "Library"
 w = 1440
-h = 860
+h = 960
+[[rows.screens]]
+name = "LibraryEmpty"
+title = "Library, with nothing in it"
+menu = "Library"
+w = 1440
+h = 640
 
 [[rows]]
 title = "Ask, and see the proof"
 [[rows.screens]]
+name = "Home"
+title = "Home: ask, and go back to earlier questions"
+menu = "Home"
+w = 1440
+h = 940
+[[rows.screens]]
+name = "Writing"
+title = "While the answer is being written"
+menu = "Home"
+w = 1440
+h = 760
+[[rows.screens]]
 name = "Ask"
 title = "An answer beside its source"
-menu = "Ask"
+menu = "Home"
 w = 1440
 h = 920
 [[rows.screens]]
 name = "AskVideo"
 title = "A source that is a video"
-menu = "Ask"
+menu = "Home"
 w = 1440
 h = 790
 [[rows.screens]]
 name = "AskNothing"
 title = "When the documents don’t say"
-menu = "Ask"
+menu = "Home"
 w = 1440
 h = 640
 [[rows.screens]]
 name = "Trouble"
 title = "When something breaks"
-menu = "Ask"
+menu = "Home"
 w = 1440
 h = 800
 [[rows.screens]]
@@ -72,21 +90,21 @@ h = 820
 name = "Results"
 title = "Sources, sorted by how well they fit"
 menu = "Research"
-sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
+sent = "Only your web research leaves this PC."
 w = 1440
 h = 1040
 [[rows.screens]]
 name = "Agree"
 title = "Agreed, disputed, single source"
 menu = "Research"
-sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
+sent = "Only your web research leaves this PC."
 w = 1440
 h = 880
 [[rows.screens]]
 name = "Gaps"
 title = "What a collection is missing"
 menu = "Library"
-sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
+sent = "Only your web research leaves this PC."
 w = 1440
 h = 930
 
@@ -96,35 +114,35 @@ title = "Facts, tuning, connections and settings"
 name = "Facts"
 title = "Facts with their version and date"
 menu = "Facts"
-sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
+sent = "Only your web research leaves this PC."
 w = 1440
 h = 900
 [[rows.screens]]
 name = "Quality"
 title = "How good is it on my documents?"
 menu = "Quality"
-sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
+sent = "Only your web research leaves this PC."
 w = 1440
 h = 1000
 [[rows.screens]]
 name = "Connect"
 title = "Connections"
 menu = "Connect"
-sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
+sent = "Only your web research leaves this PC."
 w = 1440
 h = 1130
 [[rows.screens]]
 name = "Settings"
 title = "Settings"
 menu = "Settings"
-sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
+sent = "Only your web research leaves this PC."
 w = 1440
 h = 1640
 [[rows.screens]]
 name = "Advanced"
 title = "Every setting, for people who want them"
 menu = "Settings"
-sent = "Out today: 24 searches, 12 web page visits and 3 passages. No whole document."
+sent = "Only your web research leaves this PC."
 w = 1440
 h = 1720
 [[rows.screens]]
@@ -132,3 +150,9 @@ name = "Help"
 title = "How the longer explanations open"
 w = 1440
 h = 860
+[[rows.screens]]
+name = "Keys"
+title = "Keyboard shortcuts"
+menu = "Home"
+w = 1440
+h = 640

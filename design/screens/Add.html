@@ -1,12 +1,13 @@
 <main class="main">
-<div class="row between"><h1>Add to Synths</h1><a class="btn" href="Ask.dc.html">Ask while this runs</a></div>
+<div class="row between"><h1>Add documents</h1><a class="btn" href="Home.dc.html">Ask while this runs</a></div>
+<div class="row"><label for="into">Add to</label><select id="into" style="width: auto" onChange="{{ into }}"><option>Synths, 9 documents</option><option>House papers, 16 documents</option><option>Workshop, 12 documents</option><option>A new collection</option></select><sc-if value="{{ fresh }}" hint-placeholder-val="{{ false }}"><input type="text" aria-label="Name of the new collection" placeholder="Name of the new collection" style="width: 280px"></sc-if></div>
 <div class="row" style="align-items: stretch; gap: 16px">
 <div class="card stack" style="flex: 2 1 420px; border: 2px dashed var(--edge); justify-content: center; align-items: center; text-align: center; min-height: 190px">
-<h2>Drop files or folders here</h2><p class="soft">PDF, Word, text, web pages, pictures, captions</p><button class="btn go" type="button">Choose files</button></div>
+<h2>Drop files or folders here</h2><p class="soft">PDF, Word, Markdown, text, pictures of pages</p><button class="btn go" type="button">Choose files</button></div>
 <form class="card stack" style="flex: 1 1 320px"><label for="link">Or paste a link</label><input type="text" id="link" defaultValue="https://example.com/tern-3/tips"><p class="soft small">A web page or whole site, a GitHub project, or a YouTube video or channel.</p><button class="btn" type="button" style="align-self: flex-start">Look at it first</button></form>
 </div>
 <section class="card stack" aria-label="Progress" style="gap: 16px">
-<div class="row between"><h2>Reading 9 documents, 6 done</h2><button class="btn" type="button" onClick="{{ toggle }}">{{ word }}</button></div>
+<div class="row between"><h2>Reading 9 documents into Synths, 6 done</h2><button class="btn" type="button" onClick="{{ toggle }}">{{ word }}</button></div>
 <div class="bar" role="img" aria-label="6 of 9 documents done"><i style="width: 67%"></i></div>
 <p class="soft">{{ line }}</p>
 <ul class="rule" style="list-style: none; padding: 0">
@@ -19,12 +20,13 @@
 </section>
 </main>
 <script>
-  state = { paused: false };
+  state = { paused: false, fresh: false };
   values() {
     const paused = this.state.paused;
     return {
       word: paused ? 'Carry on' : 'Pause',
       line: paused ? 'Paused. Close Raven if you like. It carries on from here.' : 'You can ask about the finished ones now. If the PC restarts, Raven carries on from here.',
+      fresh: this.state.fresh, into: (event) => this.setState({ fresh: event.target.value === 'A new collection' }),
       toggle: () => this.setState({ paused: !paused }),
     };
   }

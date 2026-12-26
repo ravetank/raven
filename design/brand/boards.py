@@ -6,7 +6,8 @@ Names given after the folder are shown beside each sign, to see how it wears ano
 stay out of this file on purpose, because the repository is public and none of them is claimed yet.
 
 The app pages are the approved-for-looking screens from ../screens with other colours, type and
-sign. The words on them are the same, so only the brand differs.
+sign. The words on them are the same, so only the brand differs. The canvas shows the screens as they were
+on December 26, 2026, before the design was corrected.
 """
 
 import json
@@ -118,9 +119,9 @@ def screen(key: str, name: str) -> tuple[str, str]:
         logic, body = found[1].strip("\n"), body[:found.start()]
     if about.get("menu"):
         body = build.menu(about["menu"], build.NOTHING) + body
-        body, n = re.subn(r'<span class="word">Raven</span>', f'<div style="padding: 0 0 4px 8px">{brand(key, 26)}</div>', body)
+        body, n = re.subn(r'<span class="brand".*?</svg><span>Raven</span></span>', f'<div style="padding: 0 0 4px 8px">{brand(key, 26)}</div>', body)
     else:
-        body, n = re.subn(r'<span class="word"[^>]*>Raven</span>', f'<div style="margin-bottom: 14px">{brand(key, 46)}</div>', body)
+        body, n = re.subn(r"<brand \d+>", f'<div style="margin-bottom: 14px">{brand(key, 46)}</div>', body)
     assert n == 1
     body = body.replace("#d9c6de", "var(--soft)")
     if LOOKS[key].get("wide"):

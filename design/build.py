@@ -13,11 +13,16 @@ import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "brand"))
+import logo  # noqa: E402
+
+NAME = "Raven"  # the only place that decides what the product is called on the screens
 FONTS = ("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800"
-         "&amp;family=Atkinson+Hyperlegible+Mono&amp;display=swap")
-NOTHING = "Nothing has left this PC today."
+         "&amp;family=Atkinson+Hyperlegible+Mono&amp;family=Bricolage+Grotesque:wght@800&amp;display=swap")
+NOTHING = "With your settings, nothing leaves this PC."
+PAID = "Questions and passages go to api.example.com."
 MENU = {
-    "Ask": ("Ask", '<path d="M4 5h16v11H11l-5 4v-4H4z"/>'),
+    "Home": ("Ask", '<path d="M4 5h16v11H11l-5 4v-4H4z"/>'),
     "Library": ("Library", '<path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3-1 2 15-3 1z"/>'),
     "Research": ("Research", '<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5M11 8v6M8 11h6"/>'),
     "Facts": ("Facts", '<path d="M4 5h16v14H4zM4 10h16M10 5v14"/>'),
@@ -28,17 +33,24 @@ MENU = {
 }
 
 
+def brand(size: int = 24) -> str:
+    """The bird and the name."""
+    small = size * 1.32 <= 48
+    bird = logo.picture(logo.bird(small, ground=None if small else "var(--bg)")).strip()
+    return f'<span class="brand" style="font-size: {size}px">{bird}<span>{NAME}</span></span>'
+
+
 def menu(current: str, sent: str) -> str:
-    """The menu at the side, with the open part marked, and what has left the PC today."""
-    log = '<a href="Connect.dc.html" style="padding: 0; text-decoration: underline">See what went out</a>'
+    """The menu at the side, with the open part marked, and what can leave the PC with these settings."""
+    log = '<a href="Connect.dc.html" style="padding: 0; text-decoration: underline">Change that</a>'
     lines = []
     for name, (label, icon) in MENU.items():
         here = ' aria-current="page"' if name == current else ""
         lines.append(f'<li><a href="{name}.dc.html"{here}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" '
                      f'stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" '
                      f'aria-hidden="true">{icon}</svg>{label}</a></li>')
-    return (f'<nav class="side" aria-label="Raven"><span class="word">Raven</span>\n<ul>\n{chr(10).join(lines)}\n</ul>\n'
-            f'<div class="small" style="margin-top: auto; padding: 0 12px; color: #d9c6de"><p>{sent}</p>'
+    return (f'<nav class="side" aria-label="{NAME}">{brand()}\n<ul>\n{chr(10).join(lines)}\n</ul>\n'
+            f'<div class="small" style="margin-top: auto; padding: 0 12px; color: #c8b5cd"><a href="Keys.dc.html" style="padding: 0">Keyboard shortcuts</a><p>{sent}</p>'
             f'{"" if sent == NOTHING else log}</div></nav>')
 
 
@@ -50,9 +62,10 @@ def page(name: str, about: dict) -> str:
         logic, body = found[1].strip("\n"), body[:found.start()]
     props = {"light": {"editor": "boolean", "default": False},
              "$preview": {"width": about["w"], "height": about["h"]}}
+    body = re.sub(r"<brand (\d+)>", lambda size: brand(int(size[1])), body)
     side = menu(about["menu"], about.get("sent", NOTHING)) if about.get("menu") else ""
     logic = logic or "  values() {\n    return {};\n  }"
-    return f"""<!doctype html>
+    whole = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -84,6 +97,7 @@ class Component extends DCLogic {{
 </body>
 </html>
 """
+    return whole.replace("Raven", NAME)
 
 
 def main(out: Path) -> None:

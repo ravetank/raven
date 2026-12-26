@@ -1,15 +1,42 @@
-<main class="main">
-<div class="row between"><h1>Library</h1><div class="row"><a class="btn" href="Research.dc.html">Find sources on the web</a><a class="btn go" href="Add.dc.html">Add documents</a></div></div>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 16px">
-<article class="card stack" style="gap: 14px"><h2>Synths</h2><p>Manuals, release notes and studio notes for the Tern, Sandpiper and Dunlin.</p><p class="soft">9 documents. Newest from May 2026.</p><p style="color: var(--warn)">2 gaps found</p><div class="row" style="margin-top: auto"><a class="btn" href="Ask.dc.html">Ask</a><a class="btn bare" href="Gaps.dc.html">See the gaps</a></div></article>
-<article class="card stack" style="gap: 14px"><h2>House papers</h2><p>The lease, insurance, bills, school letters and the vet.</p><p class="soft">16 documents. Newest from January 2026.</p><p class="soft">2 older versions kept: the lease and the contents insurance.</p><div class="row" style="margin-top: auto"><a class="btn" href="Ask.dc.html">Ask</a><a class="btn bare" href="Facts.dc.html">Dates and amounts</a></div></article>
-<article class="card stack" style="gap: 14px"><h2>Workshop</h2><p>Price lists, invoices, minutes, machines and the handbook.</p><p class="soft">12 documents. Newest from January 2026.</p><div class="row" style="margin-top: auto"><a class="btn" href="Ask.dc.html">Ask</a></div></article>
-<article class="card stack" style="gap: 14px"><h2>Videos</h2><p>Streaming, soldering, bread and turntables, with every spoken line.</p><p class="soft">14 videos. A click on a source plays the moment.</p><div class="row" style="margin-top: auto"><a class="btn" href="AskVideo.dc.html">Ask</a></div></article>
-</div>
-<section class="stack"><h2>Documents in Synths</h2>
-<div style="overflow-x: auto"><table><thead><tr><th scope="col" style="width: 28%">Document</th><th scope="col" style="width: 20%">About</th><th scope="col" style="width: 16%">Version or date</th><th scope="col" style="width: 26%">State</th><th scope="col" style="width: 10%"><br></th></tr></thead>
-<tbody><tr><th scope="row">Tern 3 owner’s manual</th><td>Tern 3</td><td>2023</td><td>Up to date</td><td><button class="btn bare" type="button" style="margin: -10px 0">Remove</button></td></tr>
-<tr><th scope="row">Tern system release notes</th><td>Tern 1, 2 and 3</td><td>May 2026</td><td>Changed today, read again</td><td><button class="btn bare" type="button" style="margin: -10px 0">Remove</button></td></tr>
-<tr><th scope="row">Studio notes</th><td>Your own notes</td><td>March 2026</td><td>Up to date</td><td><button class="btn bare" type="button" style="margin: -10px 0">Remove</button></td></tr>
-<tr><th scope="row">Halden buying guide</th><td>All models</td><td>2026</td><td>Up to date</td><td><button class="btn bare" type="button" style="margin: -10px 0">Remove</button></td></tr></tbody></table></div></section>
+<main class="main" style="gap: 20px">
+<div class="row between"><h1>Library</h1><div class="row"><a class="btn" href="Research.dc.html">Find sources on the web</a><button class="btn" type="button">New collection</button><a class="btn go" href="Add.dc.html">Add documents</a></div></div>
+<div class="row" style="align-items: flex-start; gap: 24px">
+<section class="stack" aria-label="Collections" style="flex: 1 1 260px; min-width: 0; gap: 10px">
+<input type="text" aria-label="Find a collection" placeholder="Find a collection">
+<ul style="list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{ all }}" as="one" hint-placeholder-count="6"><li><button type="button" aria-pressed="{{ one.on }}" onClick="{{ one.pick }}" style="{{ one.look }}"><b class="cut">{{ one.name }}</b><span class="soft small">{{ one.about }}</span></button></li></sc-for></ul>
+<p class="soft small">23 collections, the last used first</p>
+</section>
+<section class="stack" aria-label="Documents" style="flex: 3 1 560px; min-width: 0; gap: 14px">
+<div class="row between"><div class="grow" style="flex-basis: 260px"><h2 style="font-size: 26px">{{ name }}</h2><p class="soft">{{ says }}</p></div><div class="row" style="gap: 4px"><a class="btn go" href="Home.dc.html">Ask it</a><button class="btn bare" type="button">Rename</button><a class="btn bare" href="Gaps.dc.html">Gaps, 2</a><button class="btn bare" type="button" onClick="{{ drop }}">Remove</button></div></div>
+<sc-if value="{{ dropped }}" hint-placeholder-val="{{ false }}"><div class="card row between" role="status"><p class="grow">{{ name }} is removed. Your own files are untouched.</p><button class="btn" type="button" onClick="{{ undo }}">Undo</button></div></sc-if>
+<div class="row"><input type="text" aria-label="Find a document" placeholder="Find a document" style="flex: 1 1 220px; width: auto"><select aria-label="Show" style="width: auto"><option>All states</option><option>Couldn’t be read</option><option>File is gone</option></select><select aria-label="Order" style="width: auto"><option>Newest first</option><option>By name</option><option>Largest first</option></select></div>
+<div style="overflow-x: auto"><table><thead><tr><th scope="col" style="width: 44%">Document</th><th scope="col" style="width: 16%">Kind</th><th scope="col" style="width: 16%">Added</th><th scope="col" style="width: 24%">State</th></tr></thead>
+<tbody><tr><th scope="row"><input type="checkbox" aria-label="Choose Tern 3 owner’s manual" style="width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px; accent-color: var(--main)">Tern 3 owner’s manual</th><td>PDF, 31 pages</td><td>Today</td><td>Ready</td></tr>
+<tr><th scope="row"><input type="checkbox" aria-label="Choose Tern system release notes" style="width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px; accent-color: var(--main)">Tern system release notes</th><td>Website</td><td>Today</td><td>Changed, read again</td></tr>
+<tr><th scope="row"><input type="checkbox" aria-label="Choose Sync, clock and MIDI: everything I pieced together about running the Tern 3 beside older gear, second attempt with corrections" style="width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px; accent-color: var(--main)">Sync, clock and MIDI: everything I pieced together about running the Tern 3 beside older gear, second attempt with corrections</th><td>Text</td><td>Yesterday</td><td>Ready</td></tr>
+<tr><th scope="row"><input type="checkbox" aria-label="Choose patch-chart-photo" style="width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px; accent-color: var(--main)">patch-chart-photo</th><td>Picture</td><td>Yesterday</td><td><span style="color: var(--warn)">2 lines too blurred to read</span></td></tr>
+<tr><th scope="row"><input type="checkbox" aria-label="Choose Halden buying guide" style="width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px; accent-color: var(--main)">Halden buying guide</th><td>PDF, 4 pages</td><td>Dec 20</td><td>Ready</td></tr>
+<tr><th scope="row"><input type="checkbox" aria-label="Choose Studio notes" style="width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px; accent-color: var(--main)">Studio notes</th><td>Word</td><td>Dec 12</td><td><span style="color: var(--warn)">The file isn’t there any more</span></td></tr></tbody></table></div>
+<div class="row between"><p class="soft">1 to 50 of 512</p><div class="row"><button class="btn" type="button" disabled style="opacity: .55">Before</button><button class="btn" type="button">Next 50</button></div></div>
+</section></div>
 </main>
+<script>
+  state = { at: 0, dropped: false };
+  values() {
+    const all = [
+      ['Synths', '512 documents, used today', 'Manuals, release notes and studio notes for the Tern, Sandpiper and Dunlin.'],
+      ['House papers', '16 documents, used today', 'The lease, insurance, bills, school letters and the vet.'],
+      ['Videos', '14 videos, used yesterday', 'Streaming, soldering, bread and turntables, with every spoken line.'],
+      ['Workshop', '12 documents', 'Price lists, invoices, minutes, machines and the handbook.'],
+      ['Halifax harbour history, newspapers and shipping registers 1880 to 1920', '1,204 documents', 'Scans from the public archive.'],
+      ['Recipes', '88 documents', 'Bread, preserves and what Mum wrote down.'],
+    ];
+    const { at, dropped } = this.state;
+    const look = 'font: inherit; color: var(--ink); text-align: left; display: flex; flex-direction: column; width: 100%; min-width: 0; overflow: hidden; min-height: 56px; padding: 8px 14px; border: 0; border-radius: 10px; cursor: pointer; background: ';
+    return {
+      all: all.map(([name, about], i) => ({ name, about, on: i === at, look: look + (i === at ? 'var(--tint); box-shadow: inset 0 0 0 1.5px var(--main)' : 'none'), pick: () => this.setState({ at: i, dropped: false }) })),
+      name: all[at][0], says: all[at][2], dropped, drop: () => this.setState({ dropped: true }), undo: () => this.setState({ dropped: false }),
+    };
+  }
+</script>

@@ -1,5 +1,7 @@
 <main class="main">
-<div class="row between"><h1>Settings</h1><div class="row" style="gap: 8px"><a class="btn" href="Settings.dc.html">Simple</a><a class="btn go" href="Advanced.dc.html" aria-current="page">Everything</a></div></div>
+<div class="row between"><h1>Settings</h1><div class="row" style="gap: 8px"><a class="btn" href="Settings.dc.html">Simple</a><a class="btn go" href="Advanced.dc.html" aria-current="page">Everything</a><button class="btn bare" type="button">Reset all</button></div></div>
+<div class="stack" style="gap: 6px; max-width: 560px"><label for="find2">Find one of the 82 settings</label><input type="text" id="find2" placeholder="Try “passage”, “key” or “TEMPERATURE”" onChange="{{ search }}"></div>
+<p class="soft" role="status">{{ told }}</p>
 <section class="card stack" style="gap: 14px" aria-label="Setup"><div class="row" style="gap: 12px; align-items: flex-end">
 <div class="stack grow" style="gap: 6px; flex-basis: 280px"><label for="setup">Setup in use</label><select id="setup"><option>Studio PC, tuned</option><option>Raven’s defaults</option><option>Quick answers</option><option>Most careful</option></select></div>
 <button class="btn" type="button">Save as</button><button class="btn" type="button">Load from a file</button><button class="btn" type="button">Save to a file</button></div>
@@ -12,7 +14,7 @@
 <div class="stack" style="gap: 6px"><label for="place">Where it runs</label><select id="place" value="{{ now.place }}" onChange="{{ setPlace }}"><sc-for list="{{ places }}" as="place" hint-placeholder-count="4"><option>{{ place }}</option></sc-for></select></div>
 <sc-if value="{{ now.outside }}" hint-placeholder-val="{{ true }}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px">
 <div class="stack" style="gap: 6px"><label for="address">Address</label><input type="text" id="address" value="{{ now.address }}" onChange="{{ setAddress }}"></div>
-<div class="stack" style="gap: 6px"><label for="key">Key</label><div class="row" style="flex-wrap: nowrap; gap: 8px"><input type="text" id="key" value="{{ now.key }}" placeholder="None needed" onChange="{{ setKey }}"><button class="btn" type="button">Paste</button></div></div></div></sc-if>
+<div class="stack" style="gap: 6px"><label for="key">Key</label><div class="row" style="flex-wrap: nowrap; gap: 8px"><input type="password" id="key" autoComplete="off" value="{{ now.key }}" placeholder="{{ now.keyHint }}" onChange="{{ setKey }}"><sc-if value="{{ now.kept }}" hint-placeholder-val="{{ false }}"><button class="btn bare" type="button">Forget it</button></sc-if></div></div></div></sc-if>
 <sc-if value="{{ now.choose }}" hint-placeholder-val="{{ true }}"><div class="stack" style="gap: 6px"><label for="model">Model</label><input type="text" id="model" value="{{ now.model }}" onChange="{{ setModel }}"><p class="soft">Pick one the server lists, or type any name it knows.</p></div></sc-if>
 <p><b>{{ now.leaves }}</b> {{ now.cost }}</p>
 <div class="row"><button class="btn go" type="button" onClick="{{ test }}">Test it</button><button class="btn" type="button">Change its instructions</button><p role="status">{{ now.result }}</p></div>
@@ -25,22 +27,24 @@
 <div class="row" style="flex: 0 1 430px; min-width: 0; gap: 8px 12px"><input type="text" inputMode="decimal" id="{{ one.id }}" value="{{ one.value }}" onChange="{{ one.type }}" style="width: 110px"><span class="grow soft" style="flex-basis: 150px">{{ one.unit }}</span><sc-if value="{{ one.changed }}" hint-placeholder-val="{{ false }}"><button class="btn bare" type="button" onClick="{{ one.reset }}">Reset to {{ one.normal }}</button></sc-if></div>
 <sc-if value="{{ one.wrong }}" hint-placeholder-val="{{ false }}"><p role="alert" style="flex: 1 0 100%; color: var(--warn)">{{ one.wrong }}</p></sc-if></div></sc-for>
 </div></section></sc-for>
+<section class="card stack" style="gap: 6px"><h2>The other 73</h2><p class="soft">They open in the same way, by the same headings as the handbook: the model that searches, the one that sorts, the one that writes, how answers look, searching, reading documents, connecting facts, research on the web, and who can reach Raven.</p></section>
 </main>
 <script>
   state = {
-    job: 0, pinned: '', hovered: '', tested: {}, typed: { size: '600' },
+    job: 0, pinned: '', hovered: '', tested: {}, typed: { size: '300' }, find: '',
     jobs: [
       { name: 'Writing answers', says: 'Reads the passages Raven found and writes the reply.', place: 'A server on this PC', address: 'http://localhost:5000/v1', key: '', model: 'Mistral-Small-3.1-24B', cost: '' },
       { name: 'Finding passages', says: 'Turns text into something Raven can search by meaning.', place: 'A server on this PC', address: 'http://localhost:11434', key: '', model: 'qwen3-embedding:0.6b', cost: 'Another model here means every collection is read again, about 12 minutes for yours.' },
       { name: 'Second reading', says: 'Puts the best passages first, by reading each one next to the question.', place: 'Inside Raven', address: '', key: '', model: 'Raven’s pick for this PC', cost: '' },
-      { name: 'Planning research', says: 'Turns a request into web searches and sorts what comes back.', place: 'Same as writing answers', address: '', key: '', model: '', cost: 'The searches themselves go to your search service.' },
+      { name: 'Planning research', says: 'Turns a request into web searches and sorts what comes back.', place: 'A paid service', address: 'https://api.example.com/v1', key: '', kept: true, model: 'large-planner', cost: 'The searches themselves go to your search service.' },
       { name: 'Checking answers', says: 'Marks sentences that go further than their source.', place: 'Inside Raven', address: '', key: '', model: 'Raven’s pick for this PC', cost: '' },
       { name: 'Reading scans', says: 'Reads text from pictures and scanned pages.', place: 'Inside Raven', address: '', key: '', model: 'Raven’s pick for this PC', cost: '' },
       { name: 'Collecting facts', says: 'Reads each document once and keeps what it states, with versions and dates.', place: 'Same as writing answers', address: '', key: '', model: '', cost: '' },
     ],
   };
   values() {
-    const { job, jobs, pinned, hovered, tested, typed } = this.state;
+    const { job, jobs, pinned, hovered, tested, typed, find } = this.state;
+    const fits = (one) => `${one.name} ${one.more}`.toLowerCase().includes(find.trim().toLowerCase());
     const places = ['Inside Raven', 'A server on this PC', 'Another computer of mine', 'A paid service'].concat(job ? ['Same as writing answers'] : []);
     const leaves = (one) => ({
       'A paid service': 'What this job reads leaves this PC and goes to that service.',
@@ -70,26 +74,27 @@
       test: () => this.setState({ tested: { [job]: true } }),
       jobs: jobs.map((one, i) => ({ name: one.name, uses: uses(one), on: i === job, look: look + (i === job ? 'var(--tint)' : 'none'), pick: () => this.setState({ job: i }) })),
       now: {
-        ...now, outside: !['Inside Raven', 'Same as writing answers'].includes(now.place), choose: now.place !== 'Same as writing answers',
+        ...now, keyHint: now.kept ? 'Saved. Type a new one to replace it' : 'None needed', outside: !['Inside Raven', 'Same as writing answers'].includes(now.place), choose: now.place !== 'Same as writing answers',
         leaves: leaves({ ...now, follows: true }), result: tested[job] ? 'This is a drawing. In Raven, the answer and its speed appear here.' : '',
       },
+      search: (event) => this.setState({ find: event.target.value }), told: find.trim() ? 'This drawing searches the nine below.' : 'Each says what it changes, what is usual, and when to raise or lower it.',
       groups: [
         { name: 'How documents are cut', rows: [
-          row('size', 'Passage size', 'tokens, about 450 words', '1000', 100, 4000, 'A passage is the piece of a document that Raven searches and shows the model.', 'to keep a long procedure in one piece.', 'to find a single line in a table more exactly. Every collection is read again after a change.'),
-          row('overlap', 'Shared between neighbours', 'tokens', '150', 0, 1000, 'The end of one passage is repeated at the start of the next, so a sentence on the cut isn’t lost.', 'if answers miss the second half of a step.', 'to make collections smaller. Every collection is read again after a change.'),
+          row('size', 'Passage size', 'tokens, about 300 words', '400', 50, 8000, 'A passage is the piece of a document that Raven searches and shows the model.', 'to keep a long procedure in one piece.', 'to find a single line in a table more exactly. Every collection is read again after a change.'),
+          row('overlap', 'Shared between neighbours', 'tokens', '60', 0, 8000, 'The end of one passage is repeated at the start of the next, so a sentence on the cut isn’t lost.', 'if answers miss the second half of a step.', 'to make collections smaller. Every collection is read again after a change.'),
         ] },
         { name: 'How Raven searches', rows: [
-          row('meaning', 'Found by meaning', 'passages', '20', 0, 200, 'These match what the question means, even in other words.', 'for vague questions.', 'for speed. With 0, Raven searches by words only.'),
-          row('words', 'Found by exact words', 'passages', '20', 0, 200, 'These hold the words you typed, such as a part number or an error code.', 'for codes, names and versions.', 'for speed. With 0, Raven searches by meaning only.'),
-          row('kept', 'Kept after the second reading', 'passages, sent with the question', '10', 1, 60, 'The second reading sorts everything found. Only the best go to the model.', 'for questions that need many documents.', 'for faster answers, or a small model.'),
+          row('meaning', 'Found by meaning', 'passages', '30', 1, 500, 'These match what the question means, even in other words.', 'for vague questions.', 'for speed.'),
+          row('words', 'Found by exact words', 'passages', '30', 1, 500, 'These hold the words you typed, such as a part number or an error code.', 'for codes, names and versions.', 'for speed.'),
+          row('kept', 'Kept after the second reading', 'passages, sent with the question', '10', 1, 100, 'The second reading sorts everything found. Only the best go to the model.', 'for questions that need many documents.', 'for faster answers, or a small model.'),
         ] },
         { name: 'How answers are written', rows: [
-          row('temperature', 'Temperature', 'from 0 to 2', '0.2', 0, 2, 'How freely the model picks its words.', 'for livelier wording. It also strays further from the documents.', 'for the same answer every time.'),
-          row('reply', 'Longest reply', 'tokens', '4096', 100, 32000, 'The model stops here, even in the middle of a sentence. Raven tells you when that happens.', 'for long lists or whole files.', 'to stop a model that rambles.'),
-          row('history', 'Earlier conversation', 'tokens, the newest first', '4000', 0, 100000, 'How much of the talk so far goes along with a new question.', 'if Raven forgets what you said.', 'to leave more room for passages.'),
-          row('wait', 'Longest silence', 'seconds', '300', 5, 3600, 'If the model says nothing for this long, Raven stops and tells you.', 'for a big model that loads slowly.', 'to hear about a stopped server sooner.'),
+          row('temperature', 'Temperature', 'from 0 to 5', '0.2', 0, 5, 'How freely the model picks its words.', 'for livelier wording. It also strays further from the documents.', 'for the same answer every time.'),
+          row('reply', 'Longest reply', 'tokens', '4096', 1, 1000000, 'The model stops here, even in the middle of a sentence. Raven tells you when that happens.', 'for long lists or whole files.', 'to stop a model that rambles.'),
+          row('history', 'Earlier conversation', 'tokens, the newest first', '4000', 0, 1000000, 'How much of the talk so far goes along with a new question.', 'if Raven forgets what you said.', 'to leave more room for passages.'),
+          row('wait', 'Longest silence', 'seconds', '300', 1, 1000000, 'If the model says nothing for this long, Raven stops and tells you.', 'for a big model that loads slowly.', 'to hear about a stopped server sooner.'),
         ] },
-      ],
+      ].map((group) => ({ ...group, rows: group.rows.filter(fits) })).filter((group) => group.rows.length),
     };
   }
 </script>

@@ -1,0 +1,46 @@
+<main class="main" style="gap: 32px">
+<form class="card stack" style="gap: 14px; padding: 26px 28px">
+<h1><label for="q" style="font-weight: inherit">Ask your documents</label></h1>
+<textarea id="q" rows="2" style="font-size: 20px; line-height: 1.4" placeholder="How do I wipe a Tern 3 back to factory, and what do I lose?"></textarea>
+<div class="row between"><div class="row"><label for="wh">Search in</label><select id="wh" style="width: auto"><option>Synths, 9 documents</option><option>House papers, 16 documents</option><option>All collections</option></select></div>
+<div class="row"><span class="soft small">Enter sends, Shift+Enter starts a new line</span><a class="btn go" href="Writing.dc.html">Ask</a></div></div>
+</form>
+<div class="row" style="align-items: flex-start; gap: 32px">
+<section class="stack" style="flex: 2 1 480px; min-width: 0; gap: 14px" aria-label="Your questions">
+<div class="row between"><h2>Your questions</h2><input type="text" aria-label="Find a question" placeholder="Find a question" style="width: 260px" onChange="{{ search }}"></div>
+<sc-if value="{{ gone }}" hint-placeholder-val="{{ false }}"><div class="row card" role="status" style="padding: 10px 18px"><span class="grow">“{{ gone }}” is removed.</span><button class="btn bare" type="button" onClick="{{ undo }}">Undo</button></div></sc-if>
+<ul class="card rule" style="list-style: none; padding: 2px 22px">
+<sc-for list="{{ asked }}" as="one" hint-placeholder-count="6"><li class="row" style="flex-wrap: nowrap; gap: 8px"><a class="pick grow" href="{{ one.to }}"><b>{{ one.q }}</b><span class="soft">{{ one.about }}</span></a><button class="btn bare" type="button" aria-label="Rename: {{ one.q }}">Rename</button><button class="btn bare" type="button" aria-label="Remove: {{ one.q }}" onClick="{{ one.drop }}">Remove</button></li></sc-for>
+<sc-if value="{{ none }}" hint-placeholder-val="{{ false }}"><li style="padding: 18px 0">No question of yours holds those words.</li></sc-if>
+</ul>
+<p class="soft small">Kept on this PC until you remove them. Settings can turn that off.</p>
+</section>
+<section class="stack" style="flex: 1 1 280px; min-width: 0; gap: 14px" aria-label="Collections">
+<div class="row between"><h2>Collections</h2><a href="Library.dc.html">All 4</a></div>
+<ul class="card rule" style="list-style: none; padding: 2px 22px">
+<li><a class="pick" href="Library.dc.html"><b>Synths</b><span class="soft">9 documents, 2 gaps found</span></a></li>
+<li><a class="pick" href="Library.dc.html"><b>House papers</b><span class="soft">16 documents</span></a></li>
+<li><a class="pick" href="Library.dc.html"><b>Workshop</b><span class="soft">12 documents</span></a></li>
+<li><a class="pick" href="Library.dc.html"><b>Videos</b><span class="soft">14 videos</span></a></li></ul>
+<a class="btn" href="Add.dc.html">Add documents</a>
+</section>
+</div>
+</main>
+<script>
+  state = { find: '', gone: [] };
+  values() {
+    const all = [
+      { q: 'How do I wipe a Tern 3 back to factory, and what do I lose?', about: 'Synths, today at 4:31 PM, 2 follow-ups', to: 'Ask.dc.html' },
+      { q: 'Boiler says F4, what do I do?', about: 'House papers, today at 7:42 AM. No answer yet: the model had stopped', to: 'Trouble.dc.html' },
+      { q: 'My Loomcast stream stutters. Is it my computer or my internet?', about: 'Videos, yesterday', to: 'AskVideo.dc.html' },
+      { q: 'When will the Tern 4 come out?', about: 'Synths, December 22. The documents don’t say', to: 'AskNothing.dc.html' },
+      { q: 'Which of the three quotes for the new lathe includes delivery, installation and the first year of service?', about: 'Workshop, December 20', to: 'Ask.dc.html' },
+    ];
+    const { find, gone } = this.state;
+    const shown = all.filter((one) => !gone.includes(one.q) && one.q.toLowerCase().includes(find.trim().toLowerCase()));
+    return {
+      asked: shown.map((one) => ({ ...one, drop: () => this.setState({ gone: [...gone, one.q] }) })), none: !shown.length,
+      search: (event) => this.setState({ find: event.target.value }), gone: gone[gone.length - 1] || '', undo: () => this.setState({ gone: gone.slice(0, -1) }),
+    };
+  }
+</script>

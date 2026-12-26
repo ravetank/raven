@@ -13,7 +13,8 @@ an argument, so changing it means running one command.
 | --- | --- | --- |
 | Night | `#170d1c` | The ground of every screen, page and picture |
 | Plum | `#2b1840` | The tile behind the bird on an icon |
-| Raven violet | `#b79bff` | The bird. In the app: buttons, links, the open menu line, focus rings |
+| Raven violet | `#b79bff` | The bird |
+| Light violet | `#c0a6ff` | The same violet, one step lighter so that it can be read: buttons, links, the open menu line, focus rings |
 | Highlighter | `#e4f222` | The bird's eye, and the words that prove an answer. Nothing else |
 | Paper | `#f5eef7` | Words |
 | Dusk | `#c8b5cd` | Quieter words |

@@ -1,5 +1,5 @@
 <main class="main">
-<div class="row between"><h1>{{ found }} for the Tern 3 on version 3.4</h1><a class="btn go" href="Library.dc.html">{{ collect }}</a></div>
+<div class="row between"><h1>{{ found }} for the Tern 3 on version 3.4</h1><div class="row"><label for="into2">Into</label><select id="into2" style="width: auto" onChange="{{ into }}"><option>Synths</option><option>House papers</option><option>A new collection</option></select><a class="btn go" href="Library.dc.html">{{ collect }}</a></div></div>
 <section class="card stack" aria-label="How strict to be" style="gap: 14px">
 <div class="row between"><h2>How strict should Raven be?</h2><p class="soft">Moving this re-sorts what was read. It doesn’t search again.</p></div>
 <div role="group" aria-label="Strictness" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 8px">
@@ -52,7 +52,7 @@
     const why = { fits: 'It fits, because it says', silent: '', not: 'It doesn’t fit, because it says' };
     const fits = count('fits');
     return {
-      found: `${fits} sources fit`, collect: `Collect ${fits} into Synths`, meaning: meanings[stop],
+      found: `${fits} sources fit`, collect: `Collect ${fits} sources`, into: () => {}, meaning: meanings[stop],
       stops: ['Exact', 'Close', 'Related', 'Wide'].map((word, i) => ({ word, on: i === stop, look: look(i === stop), pick: () => this.setState({ stop: i }) })),
       piles: [['fits', 'Fits'], ['silent', 'Doesn’t say'], ['not', 'Doesn’t fit']].map(([id, word]) => ({
         word: `${word}, ${count(id)}`, on: id === pile, look: look(id === pile), pick: () => this.setState({ pile: id }) })),

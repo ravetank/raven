@@ -1,21 +1,22 @@
 <main class="main" style="padding-block: clamp(28px, 6vw, 72px); gap: 36px; align-items: center">
 <div class="stack" style="gap: 14px; width: 100%; max-width: 980px">
-<span class="word" style="margin: 0 0 14px; font-size: 34px">Raven</span>
+<div style="margin-bottom: 14px"><brand 46></div>
 <h1 style="font-size: clamp(34px, 5vw, 52px); line-height: 1.05; max-width: 15em">Ask your own documents, and see the words that prove the answer</h1>
-<p style="font-size: 19px; max-width: 36em">Everything stays on this PC. Three steps, and you can ask your first question.</p>
+<p style="font-size: 19px; max-width: 36em">Three steps, and you can ask your first question.</p>
 </div>
 <ol class="card rule" style="list-style: none; padding: 4px 28px; width: 100%; max-width: 980px">
 <li class="row" style="padding: 24px 0; gap: 24px; align-items: flex-start">
 <div style="flex: 1 1 260px"><h2>1. The model that writes answers</h2><p class="soft">Raven looked for one on this PC.</p></div>
 <div class="stack" style="flex: 2 1 380px">
-<label class="row" style="flex-wrap: nowrap; font-weight: 400; align-items: flex-start"><input type="radio" name="model" defaultChecked="{{ yes }}" style="width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--main)"><span><b>Use Mistral Small on TabbyAPI</b><br><span class="soft">Found running. It answered a test question in 1.4 seconds.</span></span></label>
-<label class="row" style="flex-wrap: nowrap; font-weight: 400; align-items: flex-start"><input type="radio" name="model" style="width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--main)"><span><b>Let Raven fetch one that fits this PC</b><br><span class="soft">A 14 GB download, for your 24 GB graphics card.</span></span></label>
-<label class="row" style="flex-wrap: nowrap; font-weight: 400; align-items: flex-start"><input type="radio" name="model" style="width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--main)"><span><b>Use a paid service with my own key</b><br><span class="soft">The passages behind each answer would leave this PC.</span></span></label>
+<label class="row" style="flex-wrap: nowrap; font-weight: 400; align-items: flex-start"><input type="radio" name="model" onChange="{{ here }}" defaultChecked="{{ yes }}" style="width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--main)"><span><b>Use Mistral Small on TabbyAPI</b><br><span class="soft">Found running on this PC. It answered a test question in 1.4 seconds.</span></span></label>
+<label class="row" style="flex-wrap: nowrap; font-weight: 400; align-items: flex-start"><input type="radio" name="model" onChange="{{ fetch }}" style="width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--main)"><span><b>Let Raven fetch one that fits this PC</b><br><span class="soft">A 14 GB download, for your 24 GB graphics card.</span></span></label>
+<label class="row" style="flex-wrap: nowrap; font-weight: 400; align-items: flex-start"><input type="radio" name="model" onChange="{{ paid }}" style="width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--main)"><span><b>Use a paid service with my own key</b><br><span class="soft">Good answers without a graphics card.</span></span></label>
+<p role="status" style="padding-left: 34px"><b>What leaves this PC:</b> {{ leaves }}</p>
 </div>
 </li>
 <li class="row" style="padding: 24px 0; gap: 24px">
-<div style="flex: 1 1 260px"><h2>2. Your documents</h2><p class="soft">PDF, Word, web pages, notes, pictures and videos.</p></div>
-<div class="row" style="flex: 2 1 380px"><a class="btn" href="Add.dc.html">Choose files or a folder</a><a class="btn bare" href="Ask.dc.html">Try it with the example documents</a></div>
+<div style="flex: 1 1 260px"><h2>2. Your documents</h2><p class="soft">PDF, Word, text, pictures of pages, and links to websites and videos.</p></div>
+<div class="row" style="flex: 2 1 380px"><a class="btn" href="Add.dc.html">Choose files or a folder</a><a class="btn bare" href="Home.dc.html">Try it with the example documents</a></div>
 </li>
 <li class="row" style="padding: 24px 0; gap: 24px">
 <div style="flex: 1 1 260px"><h2>3. Your first question</h2><p class="soft">Opens when the first document has been read.</p></div>
@@ -23,3 +24,15 @@
 </li>
 </ol>
 </main>
+<script>
+  state = { pick: 'here' };
+  values() {
+    const told = {
+      here: 'nothing. Your documents, your questions and the answers all stay here.',
+      fetch: 'nothing. The download comes in, and after that Raven works without the internet.',
+      paid: 'your questions, and the passages that fit them. They go to the service you choose. The documents themselves stay here.',
+    };
+    const pick = (name) => () => this.setState({ pick: name });
+    return { here: pick('here'), fetch: pick('fetch'), paid: pick('paid'), leaves: told[this.state.pick] };
+  }
+</script>
