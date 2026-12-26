@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import build  # noqa: E402
+import logo as done  # noqa: E402
 from marks import svg  # noqa: E402
 
 OTHERS = sys.argv[2:] or ["Another name"]
@@ -191,6 +192,29 @@ def site(key: str) -> str:
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 40px">{cards}</div></div>"""
 
 
+def finished() -> list[tuple[str, str, int, int, str]]:
+    """The chosen logo as it will be used, drawn by logo.py."""
+    def sized(svg_text: str, wide: int, high: int | None = None) -> str:
+        return svg_text.replace("<svg ", f'<svg width="{wide}" height="{high or wide}" style="flex: none" ', 1)
+
+    words = done.logo("Raven")
+    left, top, wide, high = map(float, re.search(r'viewBox="([^"]+)"', words)[1].split())
+    def named(svg_text: str, tall: int) -> str:
+        return sized(svg_text, round(tall * wide / high), tall)
+
+    sizes = "".join(f'<div class="stack" style="align-items: center; gap: 14px">{sized(done.icon(s), s)}<span class="soft small">{s}</span></div>'
+                    for s in (256, 128, 64, 48, 32, 24, 20, 16))
+    grounds = "".join(f'<div style="background: {ground}; border-radius: 14px; padding: 44px; display: flex; justify-content: center; align-items: center">{named(done.logo("Raven", *how), 90)}</div>'
+                      for ground, how in (("#0f0713", ()), ("#2b1840", ()), ("#ffffff", ("#000000", None, "#000000")), ("#8c2f39", ("#ffffff", None, "#ffffff"))))
+    paint = "".join(f'<div class="stack" style="gap: 8px"><div style="height: 120px; border-radius: 14px; background: {value}; box-shadow: inset 0 0 0 1.5px var(--line)"></div><b>{name}</b><span class="soft">{value}</span><span class="soft small">{use}</span></div>'
+                    for name, value, use in (("Night", done.NIGHT, "The ground"), ("Plum", done.TILE, "The icon’s tile"), ("Raven violet", done.VIOLET, "The bird, buttons and links"),
+                                             ("Highlighter", done.YELLOW, "The eye, and the words that prove an answer. Nothing else"), ("Paper", done.PAPER, "Words")))
+    return [("Logo", "The finished logo", 1200, 640, f'<div class="sheet" style="align-items: center; justify-content: center">{named(words, 260)}</div>'),
+            ("Icon", "The icon at every size", 1200, 640, f'<div class="sheet" style="justify-content: center"><div class="row" style="gap: 40px; align-items: flex-end">{sizes}</div></div>'),
+            ("Grounds", "On dark, in black and in white", 1200, 640, f'<div class="sheet" style="justify-content: center"><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 28px">{grounds}</div></div>'),
+            ("Colours", "Colours", 1440, 640, f'<div class="sheet" style="justify-content: center"><div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 28px">{paint}</div></div>')]
+
+
 def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     boards, order, notes, y = {}, [], {}, 0
@@ -213,6 +237,15 @@ def main(out: Path) -> None:
         notes[key] = {"x": 0, "y": y - 240, "text": look["title"], "kind": "title1", "maxW": 4000}
         notes[f"{key}-why"] = {"x": -480, "y": y, "w": 400, "text": look["note"]}
         y += 960 + 420
+    x, y = 0, -2 * (960 + 420)
+    for kind, title, w, h, body in finished():
+        file = f"Final{kind}.dc.html"
+        (out / file).write_text(page("raven", title, w, h, body), encoding="utf-8")
+        boards[file] = {"x": x, "y": y, "w": w, "h": h, "title": title, "expand": "fill"}
+        order.append(file)
+        x += w + 80
+    notes["final"] = {"x": 0, "y": y - 240, "text": "The finished logo", "kind": "title1", "maxW": 4000}
+    notes["final-why"] = {"x": -480, "y": y, "w": 400, "text": "The raven, finished: the throat feathers are two curved feathers now, the beak is shorter, and the bird sits by its weight on the tile. “Raven” is a stand-in until the name is settled."}
     canvas = {"v": 3, "createdOnFiles": {"v": 1, "at": "2026-12-26T15:40:00Z"}, "title": "Raven logo directions",
               "launch": {"view": "canvas"}, "pages": [], "boards": boards, "order": order, "notes": notes, "designSystems": []}
     (out / "canvas.json").write_text(json.dumps(canvas, indent=1, ensure_ascii=False), encoding="utf-8")

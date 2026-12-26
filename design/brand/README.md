@@ -1,6 +1,7 @@
-# Three directions for the brand
+# The brand
 
-These are drawings to choose from. Nothing here is used by Raven yet.
+The raven was chosen on December 26, 2026. **[BRAND.md](BRAND.md) has the finished logo, its files and its rules.**
+The rest of this page is about the three directions it was chosen from.
 
 | Direction | What it stands for | Colours | Type of the name |
 | --- | --- | --- | --- |
@@ -10,6 +11,7 @@ These are drawings to choose from. Nothing here is used by Raven yet.
 | Beam | A light on the exact words. It has no bird in it, so it fits any name | Midnight blue, amber | Unbounded |
 
 - `marks.py` draws every sign from numbers: in colour, in one colour, small, and on its icon tile. At small sizes (up to 32 pixels, or 48 for the raven) it uses a simpler drawing, because fine lines turn to fog there.
+- `logo.py` draws the finished logo and writes every file of it.
 - `boards.py` puts them on pages for a design canvas: the logo, Windows icons, one colour, the app, the first start and a download page.
 - All of it is dark. In each direction words have at least 7 to 1 against what is behind them, and edges at least 3 to 1.
 - All signs are original drawings. The three typefaces are under the SIL Open Font License, which allows a sale.
