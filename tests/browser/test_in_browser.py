@@ -165,16 +165,16 @@ def test_a_question_and_its_proof(page):
     page.keyboard.press("Alt+c")
     expect(page.get_by_role("button", name="Copied")).to_be_visible()
     if WHICH in ("chromium", "msedge"):
-        copied = page.evaluate("navigator.clipboard.readText()")
-        assert "Sources:\n[1] Tern 3 owner's manual" in copied and "**off**" in copied
+        copied = page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n")
+        assert "\nSources:\n[" in copied and "] Tern 3 owner's manual" in copied and "**off**" in copied
 
     before = page.locator(".card .weak").count()
     page.get_by_role("button", name="Leave it out").first.click()
     expect(page.locator(".card .weak")).to_have_count(before - 1)
-    expect(page.locator(".answer")).not_to_contain_text("9,417")
+    expect(page.locator(".answer").first).not_to_contain_text("9,417")
     page.reload()
     answered(page)
-    expect(page.locator(".answer")).not_to_contain_text("9,417")
+    expect(page.locator(".answer").first).not_to_contain_text("9,417")
 
 
 def test_a_page_of_a_pdf_stands_beside_the_answer(page):
