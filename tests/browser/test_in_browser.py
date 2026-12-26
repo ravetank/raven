@@ -629,6 +629,11 @@ def test_an_explanation_opens_and_closes_by_keyboard(settings_page):
 
 def test_connections(settings_page, changing):
     page, home = settings_page, changing[1]
+    base = changing[0].removesuffix("/app/")
+    for title in ("Synths", "Workshop"):
+        (home / f"{title}.md").write_text(f"# {title}\n\nA note about {title}.\n", "utf-8")
+        stand.finished(base, httpx.post(f"{base}/app/api/add", json={"path": str(home / f"{title}.md"), "to": title}, trust_env=False).json())
+    page.reload()
     go(page, "#/connect", "What Raven is connected to")
     expect(page.get_by_text("Nothing. Your documents, your questions and the answers stay here.")).to_be_visible()
     looks_right(page, "connections")
