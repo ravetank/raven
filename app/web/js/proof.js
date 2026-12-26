@@ -8,7 +8,7 @@ const SHADE = 'raven-pages-as-printed', LARGER = [1, 1.35, 1.8, 2.4];
 
 export function whereIn(source) {
   const parts = [];
-  if (source.place) parts.push(`Section “${source.place}”`);
+  if (source.place && !/^(page )?[\d:]+$/.test(source.place)) parts.push(`Section “${source.place}”`);
   if (source.page) parts.push(`page ${source.page}`);
   if (timed(source)) parts.push(`at ${clock(source.second)}`);
   return parts.join(', ');
@@ -79,6 +79,8 @@ async function show(side, body, source, at, quote) {
 
 const bring = (side, mark) => { // only the side moves, never the answer beside it
   if (!mark) return;
+  const at = mark.getBoundingClientRect(), within = side.getBoundingClientRect();
+  if (at.top >= Math.max(0, within.top) && at.bottom <= Math.min(innerHeight, within.bottom)) return;
   const scrolls = side.scrollHeight > side.clientHeight + 4 ? side : null;
   const top = mark.getBoundingClientRect().top - (scrolls ? side.getBoundingClientRect().top : 0);
   if (scrolls) side.scrollTop += top - side.clientHeight * .33;
@@ -104,7 +106,7 @@ function paper(side, body, { found: first, source, ask, quote, signal }) {
   const turn = async (page) => { now = page === first.page ? first : await ask({ page }); fillIn(); frame.focus({ preventScroll: true }); };
 
   async function draw() {
-    const width = Math.min(2400, Math.round((frame.clientWidth || 700) * LARGER[size] * Math.min(devicePixelRatio || 1, 2) / 100) * 100 || 700), { page } = now;
+    const width = Math.min(2400, Math.round((frame.clientWidth || 700) * LARGER[size] * Math.min(window.devicePixelRatio || 1, 2) / 100) * 100 || 700), { page } = now;
     try {
       const reply = await reach(`page?${new URLSearchParams({ folder: source.folder, file: source.file, page, width })}`, { signal });
       const address = URL.createObjectURL(await reply.blob());
@@ -156,7 +158,7 @@ function film(side, body, { found, source }) {
   let from = Math.max(0, found.first - AROUND), to = Math.min(found.lines.length, Math.max(found.last, 0) + AROUND + 1);
   const line = ([at, words], i) => {
     const marked = i >= found.first && i <= found.last;
-    const time = found.video ? h('button', { type: 'button', class: 'time', 'aria-label': `Play from ${inWords(at)}`, onclick: () => { play(Math.floor(at)); screen.scrollIntoView({ block: 'nearest' }); } }, clock(at)) : h('b', { class: 'time' }, clock(at));
+    const time = found.video ? h('button', { type: 'button', class: 'time', 'aria-label': `${clock(at)}, play from here`, onclick: () => { play(Math.floor(at)); screen.scrollIntoView({ block: 'nearest' }); } }, clock(at)) : h('b', { class: 'time' }, clock(at));
     return h('li', { class: marked ? '' : 'soft' }, time, h('span', {}, marked ? h('mark', {}, words) : words));
   };
   const earlier = button('Earlier', () => { from = Math.max(0, from - 40); draw(); }, 'btn bare'), later = button('Later', () => { to = Math.min(found.lines.length, to + 40); draw(); }, 'btn bare');

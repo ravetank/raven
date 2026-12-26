@@ -224,7 +224,7 @@ def test_a_text_opens_at_the_words(page):
     expect(page.get_by_role("heading", name="What was found")).to_be_visible()
     page.locator(".cite").last.click()
     expect(page.locator(".proof mark").first).to_be_in_viewport()
-    expect(page.locator(".proof .sheet")).to_contain_text("Tern 3 owner")
+    expect(page.locator(".proof .sheet h3").first).to_contain_text("owner's manual")
 
 
 def test_a_follow_up_knows_what_went_before(page):
