@@ -202,7 +202,7 @@ jobs:
           python -m pip install --quiet pillow
           $entry = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Raven\Raven.lnk"
           if (-not (Test-Path $entry)) { throw "There is no menu entry" }
-          python tools/try_window.py pictures cmd /c start """" $entry; if ($LASTEXITCODE) { python tools/show_pictures.py show pictures; exit 1 }
+          python tools/try_window.py pictures $entry; if ($LASTEXITCODE) { python tools/show_pictures.py show pictures; exit 1 }
           python tools/show_pictures.py show pictures
       - name: Upgrade, go back, and remove
         run: |
