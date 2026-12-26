@@ -32,13 +32,17 @@ MOST_FILES = 200  # shown of one piece of work. Those with a problem always are
 KEPT = 20         # finished pieces that can still be looked at
 
 
+ABOUT_ONE = ("again", "facts", "tune")  # work on a collection that is there: reading it anew, collecting its facts, tuning its search
+BESIDE = ("facts", "tune")              # these have a line of their own, because each can take a night
+
+
 class Stopped(Exception):
     """The person wants no more of this."""
 
 
 @dataclass
 class Job:
-    kind: str        # "files", "website", "github", "videos", or "again" for reading a collection anew
+    kind: str        # "files", "website", "github", "videos", or one of ABOUT_ONE
     what: str        # a path, an address or a collection
     collection: str  # its plain name
     title: str       # what is shown
@@ -82,7 +86,7 @@ class Job:
 
 _jobs: list[Job] = []
 _changing = threading.Condition()
-_worker: threading.Thread | None = None
+_workers: dict[bool, threading.Thread] = {}
 
 
 def _place() -> Path:
@@ -109,13 +113,14 @@ def one(key: str) -> Job:
 
 def begin(kind: str, what: str, title: str, options: dict | None = None) -> Job:
     """Put something in line, for the collection that is called `title`."""
-    name = what if kind == "again" else library.name_for(title)
-    if kind not in ("files", "again"):
+    name = what if kind in ABOUT_ONE else library.name_for(title)
+    if kind != "files" and kind not in ABOUT_ONE:
         offline.refuse("Collecting from the web")
-    library.forget(name)  # a removed collection of this name can't come back once there is a new one
+    if kind not in BESIDE:
+        library.forget(name)  # a removed collection of this name can't come back once there is a new one
     if name not in store.sizes():
         library.describe(name, title=title)
-    job = Job(kind, what, name, title if kind == "again" else Path(what).name or what if kind == "files" else re.sub(r"^https?://(www\.)?", "", what).rstrip("/"), options or {})
+    job = Job(kind, what, name, title if kind in ABOUT_ONE else Path(what).name or what if kind == "files" else re.sub(r"^https?://(www\.)?", "", what).rstrip("/"), options or {})
     with _changing:
         same = next((each for each in _jobs if (each.kind, each.what, each.collection) == (kind, what, name) and each.state not in FINISHED), None)
         if same:
@@ -130,12 +135,12 @@ def begin(kind: str, what: str, title: str, options: dict | None = None) -> Job:
 
 
 def wake() -> None:
-    """See to it that somebody works."""
-    global _worker
+    """See to it that somebody works, in both lines."""
     with _changing:
-        if _worker is None or not _worker.is_alive():
-            _worker = threading.Thread(target=_work, name="jobs", daemon=True)
-            _worker.start()
+        for beside in (False, True):
+            if beside not in _workers or not _workers[beside].is_alive():
+                _workers[beside] = threading.Thread(target=_work, args=(beside,), name="jobs beside" if beside else "jobs", daemon=True)
+                _workers[beside].start()
         _changing.notify_all()
 
 
@@ -184,17 +189,17 @@ def is_changing(collection: str) -> bool:
     return any(job.collection == collection and job.state in (RUNNING, PAUSED) for job in _jobs)
 
 
-def _work() -> None:
+def _work(beside: bool = False) -> None:
     while True:
         with _changing:
-            job = next((each for each in _jobs if each.state == WAITING), None)
+            job = next((each for each in _jobs if each.state == WAITING and (each.kind in BESIDE) == beside), None)
             if not job:
                 _changing.wait(60)
                 continue
             job.state, job.began = RUNNING, time.time()
         try:
             job.keep_on()
-            {"files": _files, "again": _again, "website": _website, "github": _github, "videos": _videos}[job.kind](job)
+            {"files": _files, "again": _again, "website": _website, "github": _github, "videos": _videos, "facts": _facts, "tune": _tune}[job.kind](job)
             job.state = DONE
         except Stopped:
             job.state = STOPPED
@@ -240,6 +245,51 @@ def _again(job: Job) -> None:
         job.doing = "Reading it again"
         _then_searchable(job, ingest.source_folder(folder))
         job.done += 1
+
+
+def _facts(job: Job) -> None:
+    """Have the model collect the facts of a collection. What it has read counts, also when this is stopped."""
+    from app import facts
+
+    folders = store.folders_in(job.what)
+    before = 0
+    sizes = {each.folder: each.passages for each in facts.status(folders)}
+    job.of = sum(sizes.values())
+
+    def tell(done: int, _: int) -> None:
+        job.done = before + done
+        while not job._go.wait(.5):
+            if job._stop.is_set():
+                return
+
+    for folder in folders:
+        job.doing = "Reading for facts"
+        made = facts.build(folder, job._stop, log.info, tell)
+        before += sizes[folder]
+        job.done = max(job.done, before) if made.read == made.passages else job.done
+        job.result["facts"] = job.result.get("facts", 0) + made.facts
+        if job._stop.is_set():
+            raise Stopped
+
+
+def _tune(job: Job) -> None:
+    """Try other ways of searching a collection, and keep one only when it is clearly better."""
+    from app import ordering, tuning
+
+    def say(words: str) -> None:
+        job.keep_on()
+        job.doing = words.strip()
+        if found := re.match(r"(\d+) of (\d+) questions", job.doing):
+            job.done, job.of = int(found[1]), int(found[2])
+
+    verdict, found = tuning.tune(job.what, max(tuning.FEWEST, int(job.options.get("questions") or 120)),
+                                 [each for each in job.options.get("rerankers") or [] if each in tuning.TRY], 2.0, say,
+                                 bool(job.options.get("new")), job.keep_on)
+    job.keep_on()
+    better = verdict.is_better and verdict.best != ordering.Choice(settings.RERANKER_MODEL, ordering.USUAL)
+    ordering.keep(job.what, found if better else None)
+    ordering.write(job.what, (ordering.seen(job.what) or {}) | {"found": found})
+    job.result = {"better": better}
 
 
 def _run(job: Job, module: str, *options: str, hear: Callable[[str], None]) -> None:

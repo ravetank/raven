@@ -2,7 +2,7 @@
 
 import { get, post, reach } from './api.js';
 import { button, complain, count, h, say } from './dom.js';
-import { atWork, collection, isOver, learn, listen, state, watch } from './state.js';
+import { atWork, collection, isAbout, isOver, learn, listen, state, watch } from './state.js';
 
 const AT_ONCE = 3; // files sent side by side
 const NEW = '\n new';
@@ -117,7 +117,7 @@ export async function show(page, wanted) {
   const works = h('div', { class: 'stack' });
   const cards = new Map();
   const draw = () => {
-    const them = [...state.jobs].reverse();
+    const them = state.jobs.filter((each) => !isAbout(each)).reverse();
     for (const [key, card] of cards) if (!them.some((job) => job.id === key)) { card.place.remove(); cards.delete(key); }
     them.forEach((job) => { let card = cards.get(job.id); if (!card) { card = new Work(job); cards.set(job.id, card); } card.fill(job); });
     const order = them.map((job) => cards.get(job.id).place);

@@ -4,6 +4,7 @@ import json
 import re
 import sys
 import threading
+import time
 
 import pytest
 
@@ -256,3 +257,88 @@ def test_a_guided_search_looks_up_facts_for_what_is_missing(small_reader, monkey
     raven.model.answer = json.dumps({"missing": "the voltage", "searches": ["Tern 3 power supply"], "useful": []})
     engine.query("What is on loan?")
     assert looked[0] == "What is on loan?" and looked[-1] == "What is on loan?\nTern 3 power supply"
+
+
+# ── in the app ─────────────────────────────────────────────────────────────────
+
+def until(client, job, *states):
+    for _ in range(400):
+        found = next(each for each in client.get("/app/api/jobs").json()["jobs"] if each["id"] == job["id"])
+        if found["state"] in states:
+            return found
+        time.sleep(0.05)
+    raise AssertionError(found)
+
+
+def counting(body: dict) -> str:
+    found = re.search(r"The (Tern \d) holds (\d+) notes at once", body["messages"][-1]["content"].rpartition("PASSAGE:")[2])
+    return json.dumps({"facts": [fact(found[1], "notes at once", found[2], found[0])] if found else []})
+
+
+@pytest.fixture
+def terns(raven):
+    from fastapi.testclient import TestClient
+
+    raven.model.answer = counting
+    raven.add("synths", {f"tern-{n}.md": f"# Tern {n} manual\n\nThe Tern {n} holds {n * 8} notes at once." for n in range(1, 9)})
+    raven.client = TestClient(raven.api.app, base_url="http://localhost", client=("127.0.0.1", 50000))
+    raven.facts = sys.modules["app.facts"]
+    return raven
+
+
+def test_the_app_collects_shows_and_forgets(terns):
+    at, ask = "/app/api/collections/synths/facts", terns.client
+    before = ask.get(at).json()
+    assert (before["count"], before["read"], before["passages"], before["job"]) == (0, 0, 8, None)
+    done = until(ask, ask.post(at).json(), "done", "failed")
+    assert done["state"] == "done" and done["done"] == done["of"] == 8 and done["result"]["facts"] == 8, done
+
+    told = ask.get(at, params={"what": "notes at once"}).json()
+    assert [(each["about"], each["value"], each["title"]) for each in told["facts"]] == [(f"Tern {n}", str(n * 8), f"Tern {n} manual") for n in range(1, 9)]
+    assert told["subjects"][0] == {"key": "notes at once", "what": "notes at once", "facts": 8, "about": 8, "first": False} and told["read"] == 8
+    assert [each["about"] for each in ask.get(at, params={"find": "tern 2 NOTES"}).json()["facts"]] == ["Tern 2"]
+    assert ask.post(f"{at}/first", json={"key": "notes at once"}).json()["subjects"][0]["first"]
+    assert not ask.post(f"{at}/first", json={"key": "notes at once", "first": False}).json()["subjects"][0]["first"]
+
+    gone = ask.delete(at).json()
+    assert gone["count"] == gone["read"] == 0
+    assert ask.get("/app/api/collections/nowhere/facts").status_code == 404
+
+
+def test_collecting_is_paused_and_stopped_and_what_was_read_counts(terns, monkeypatch):
+    at, ask, go = "/app/api/collections/synths/facts", terns.client, threading.Semaphore(0)
+
+    def slowly(body):
+        go.acquire(timeout=20)
+        return counting(body)
+
+    terns.model.answer = slowly
+    monkeypatch.setattr(terns.facts, "FACTS_AT_ONCE", 1)
+    job = ask.post(at).json()
+    until(ask, job, "running")
+    assert ask.delete(at).status_code == 409, "not while it is at work"
+    go.release(2)
+    for _ in range(200):
+        if ask.get(at).json()["job"]["done"] >= 2:
+            break
+        time.sleep(0.05)
+    assert ask.post(f"/app/api/jobs/{job['id']}/pause").json()["state"] == "paused"
+    assert ask.post(f"/app/api/jobs/{job['id']}/go").json()["state"] == "running"
+    ask.post(f"/app/api/jobs/{job['id']}/stop")
+    go.release(20)
+    assert until(ask, job, "stopped", "done", "failed")["state"] == "stopped"
+    told = ask.get(at).json()
+    assert 2 <= told["count"] == told["read"] < 8
+
+
+def test_reading_files_doesnt_wait_for_a_night_of_facts(terns, tmp_path):
+    ask, go = terns.client, threading.Event()
+    terns.model.answer = lambda body: go.wait(20) and counting(body) or counting(body)
+    long = ask.post("/app/api/collections/synths/facts").json()
+    until(ask, long, "running")
+    (tmp_path / "beans.md").write_text("# Beans\n\nWater them in the morning.", "utf-8")
+    short = ask.post("/app/api/add", json={"to": "Garden", "path": str(tmp_path / "beans.md")}).json()
+    assert until(ask, short, "done", "failed")["state"] == "done"
+    assert until(ask, long, "running")
+    go.set()
+    until(ask, long, "done")

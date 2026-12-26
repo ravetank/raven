@@ -78,9 +78,24 @@ def keep(collection: str, found: dict | None) -> bool:
     return before is not None
 
 
+def write(collection: str, result: dict) -> None:
+    """Keep what the last tuning saw, for the app."""
+    WRITTEN.mkdir(parents=True, exist_ok=True)
+    (WRITTEN / f"{collection}.result.json").write_text(json.dumps(result, ensure_ascii=False), "utf-8")
+
+
+def seen(collection: str) -> dict | None:
+    try:
+        told = json.loads((WRITTEN / f"{collection}.result.json").read_text("utf-8"))
+        return told if isinstance(told, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
 def forget(collection: str) -> None:
     """Everything that tuning kept about a collection."""
     keep(collection, None)
+    (WRITTEN / f"{collection}.result.json").unlink(missing_ok=True)
     (WRITTEN / f"{collection}.json").unlink(missing_ok=True)
 
 

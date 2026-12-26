@@ -506,6 +506,39 @@ def test_research_from_a_request_to_a_collection(settings_page):
     expect(page.get_by_role("heading", name="Earlier research")).to_be_visible()
 
 
+def test_facts_are_collected_found_and_kept_at_the_top(page):
+    go(page, "#/library/synths", "Library")
+    page.get_by_role("link", name="Facts").click()
+    expect(page.locator("h1")).to_have_text("Facts in Synths")
+    looks_right(page, "facts-none")
+    page.get_by_role("button", name="Collect the facts").click()
+    expect(page.get_by_role("button", name="Pause")).to_be_visible()
+    expect(page.get_by_text("Every passage is read")).to_be_visible(timeout=90000)
+    expect(page.locator(".most table")).to_contain_text("Tern")
+    looks_right(page, "facts")
+    page.locator(".choices button").last.click()
+    page.get_by_role("button", name="Keep at the top").click()
+    expect(page.locator(".choices button").first).to_contain_text("at the top")
+    page.locator(".most summary").first.click()
+    expect(page.locator(".most mark").first).to_be_visible()
+    page.get_by_label("Find a fact").fill("tern 2")
+    expect(page.locator(".most h2")).to_contain_text("with “tern 2”")
+    page.get_by_label("Find a fact").fill("zebra")
+    expect(page.get_by_text("No fact holds those words.")).to_be_visible()
+
+
+def test_how_well_the_search_does(page):
+    go(page, "#/quality/synths", "How well Raven finds things in Synths")
+    page.get_by_text("More to try").click()
+    looks_right(page, "quality-none")
+    page.get_by_label("Questions", exact=True).select_option("60")
+    page.get_by_role("button", name="Begin").click()
+    expect(page.get_by_role("button", name="Stop")).to_be_visible()
+    expect(page.get_by_text("Try it again")).to_be_visible(timeout=120000)
+    expect(page.locator(".main")).to_contain_text("of 60")
+    looks_right(page, "quality")
+
+
 @pytest.fixture(scope="session")
 def changing(tmp_path_factory):
     """A Raven of its own, because these tests change its settings."""

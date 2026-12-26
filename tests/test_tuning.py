@@ -242,3 +242,64 @@ def test_a_damaged_file_costs_nothing_but_the_tuning(pumps, caplog):
     assert ordering.choice_for("pumps") == pumps.tuning.Choice(pumps.settings.RERANKER_MODEL, ordering.USUAL) and "can't read" in caplog.text
     ordering.TUNED.write_text(json.dumps({"pumps": {"embedder": pumps.settings.EMBED_MODEL, "usual_reranker": pumps.settings.RERANKER_MODEL, "reranker": "x"}}), "utf-8")
     assert ordering.choice_for("pumps").weights == ordering.USUAL
+
+
+# ── in the app ─────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def screen(forty):
+    from fastapi.testclient import TestClient
+
+    client = TestClient(forty.api.app, base_url="http://localhost", client=("127.0.0.1", 50000))
+
+    def finished(job):
+        for _ in range(1200):
+            found = next(each for each in client.get("/app/api/jobs").json()["jobs"] if each["id"] == job["id"])
+            if found["state"] in ("done", "stopped", "failed"):
+                return found
+            time.sleep(0.05)
+        raise AssertionError(found)
+
+    client.finished = finished
+    return client
+
+
+AT = "/app/api/collections/pumps/quality"
+
+
+def test_the_app_tries_the_search_and_takes_what_is_better(forty, screen, monkeypatch):
+    monkeypatch.setitem(forty.tuning.TRY, "good", 0.1)
+    first = screen.get(AT).json()
+    assert first["seen"] is None and not first["tuned"] and "good" in [each["name"] for each in first["rerankers"]]
+    done = screen.finished(screen.post(AT, json={"questions": 40, "rerankers": ["good", "one that nobody offered"]}).json())
+    assert done["state"] == "done" and done["result"] == {"better": True}, done
+    told = screen.get(AT).json()
+    assert told["tuned"] and told["seen"]["better"] and told["seen"]["other"] > told["seen"]["usual"] and told["seen"]["questions"] == 40
+    assert not told["old"] and "found" not in told["seen"]
+    assert not screen.put(AT, json={"key": "", "first": False}).json()["tuned"]
+    assert screen.put(AT, json={"key": "", "first": True}).json()["tuned"]
+
+
+def test_the_app_shows_what_the_search_had_trouble_with(forty, screen, monkeypatch):
+    monkeypatch.setattr(forty.tuning, "MEANING", (0.0,))  # no other way is any better
+    monkeypatch.setattr(forty.tuning, "WORDS", (0.0,))
+    screen.finished(screen.post(AT, json={"questions": 40}).json())
+    told = screen.get(AT).json()
+    assert not told["seen"]["better"] and told["seen"]["missed"], "the usual reranker is of no use here"
+    one = told["seen"]["missed"][0]
+    assert one["question"] and one["title"] and one["words"] in (forty.raw / one["folder"] / one["file"]).read_text("utf-8")
+
+
+def test_trying_the_search_can_be_stopped(forty, screen, monkeypatch):
+    def slow(asked, collection, usual=forty.tuning.case_for):
+        time.sleep(0.05)
+        return usual(asked, collection)
+
+    monkeypatch.setattr(forty.tuning, "case_for", slow)
+    job = screen.post(AT, json={"questions": 40}).json()
+    while not screen.get(AT).json()["job"]["doing"].startswith("Searching"):
+        time.sleep(0.02)
+    screen.post(f"/app/api/jobs/{job['id']}/stop")
+    assert screen.finished(job)["state"] == "stopped"
+    assert screen.get(AT).json()["seen"] is None
+    assert screen.put(AT, json={"key": "", "first": True}).status_code == 409

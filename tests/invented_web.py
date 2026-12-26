@@ -93,3 +93,22 @@ def reply(name: str, text: str) -> str:
     if name == "searches":
         return json.dumps({"searches": [{"words": "Tern 3 version 3.4", "why": "what the newest version brings"}, {"words": "Tern 3 tips", "why": "what its owners found out"}]})
     return "{}"
+
+
+def facts_in(text: str) -> str:
+    """What a model lists that collects facts: whatever a passage says a product holds, weighs or costs."""
+    passage = text.split("PASSAGE:")[-1]
+    found = []
+    for quote, about, does, value in re.findall(r"((The Tern \d|Tern \d|Dunlin \d)[^.\n]{0,60}? (holds|weighs|costs|has|needs) ([^.\n]{3,60}))", passage):
+        if any(each.isdigit() for each in value):
+            found.append({"about": about.removeprefix("The "), "version": "", "what": {"holds": "notes at once", "weighs": "weight", "costs": "price"}.get(does, does),
+                          "value": value, "date": "", "quote": quote})
+    return json.dumps({"facts": found[:20]})
+
+
+def question_about(text: str) -> str:
+    """What a model asks about a passage whose answer it knows: its longest sentence without the last words."""
+    lines = re.findall(r"^\[(\d+)\] (.+)$", text, re.M)
+    number, line = max(lines, key=lambda each: len(each[1]))
+    words = line.rstrip(".").split()
+    return json.dumps({"sentence": int(number), "question": " ".join(["what about", *words[:-2][:12]]), "answer": " ".join(words[-2:])})

@@ -22,7 +22,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -269,11 +269,13 @@ def compare(gains: dict[Choice, list[float]], usual: Choice, about: Sequence[str
     return Verdict(best_on(range(count)), gains[usual], honest, sum(draw > 1e-9 for draw in draws) / len(draws))
 
 
-def scores_of(reranker: str, cases: list[Case], within: float, say: Callable[[str], None]) -> tuple[list[dict[str, float]], float] | None:
+def scores_of(reranker: str, cases: list[Case], within: float, say: Callable[[str], None],
+              keep_on: Callable[[], None] = lambda: None) -> tuple[list[dict[str, float]], float] | None:
     """What a reranker makes of every case, and its usual time for one. Nothing when it is slower than `within` seconds."""
     model = get_reranker(reranker)
     made, times = [], []
     for case in cases:
+        keep_on()
         began = time.perf_counter()
         scores = model.score([case.asked.question], case.texts)[0] if case.texts else []
         times.append(time.perf_counter() - began)
@@ -290,8 +292,12 @@ def _middle(numbers: list[float]) -> float:
     return sorted(numbers)[len(numbers) // 2]
 
 
-def tune(name: str, count: int, rerankers: Sequence[str], within: float, say: Callable[[str], None] = print, new: bool = False) -> tuple[Verdict, dict]:
-    """Find what suits a collection. Says what it found, and what to keep of it, and changes nothing."""
+def tune(name: str, count: int, rerankers: Sequence[str], within: float, say: Callable[[str], None] = print, new: bool = False,
+         keep_on: Callable[[], None] = lambda: None) -> tuple[Verdict, dict]:
+    """
+    Find what suits a collection. Says what it found, and what to keep of it, and
+    changes nothing. `keep_on` is asked all the time, and may raise to end it.
+    """
     collection, usual = Collection(name, get_embedder().name), Choice(RERANKER_MODEL, ordering.USUAL)
     say("Writing questions about it" if new or not (WRITTEN / f"{name}.json").exists() else "Looking for the questions")
     asked = questions_for(name, collection, count, say, new)
@@ -300,12 +306,15 @@ def tune(name: str, count: int, rerankers: Sequence[str], within: float, say: Ca
             f"There are only {len(asked)} good questions about '{name}', and it takes {FEWEST} to tell luck from a better search. "
             "The collection is too small for tuning, or the model that writes the questions is.", status=422, code="too_few_questions")
     say(f"Searching for {len(asked)} questions")
-    cases = [case_for(each, collection) for each in asked]
+    cases = []
+    for each in asked:
+        keep_on()
+        cases.append(case_for(each, collection))
     gains: dict[Choice, list[float]] = {}
     times: dict[str, float] = {}
     for reranker in dict.fromkeys([usual.reranker, *rerankers]):
         try:
-            tried = scores_of(reranker, cases, float("inf") if reranker == usual.reranker else max(within, times[usual.reranker]), say) \
+            tried = scores_of(reranker, cases, float("inf") if reranker == usual.reranker else max(within, times[usual.reranker]), say, keep_on) \
                 if reranker else ([None] * len(cases), 0.0)
         except RavenError as error:
             if reranker == usual.reranker:
@@ -317,8 +326,11 @@ def tune(name: str, count: int, rerankers: Sequence[str], within: float, say: Ca
                 let_go(reranker)
         if tried:
             told, times[reranker] = tried
-            gains |= {way: [gain(case, each, way.weights) for case, each in zip(cases, told, strict=True)] for way in ways(reranker)}
+            for way in ways(reranker):
+                keep_on()
+                gains[way] = [gain(case, each, way.weights) for case, each in zip(cases, told, strict=True)]
     verdict = compare(gains, usual, [each.asked.passage for each in cases])
+    _write_down(name, verdict, usual, cases, gains)
     return verdict, {
         "embedder": EMBED_MODEL, "usual_reranker": RERANKER_MODEL, "reranker": verdict.best.reranker,
         "meaning": verdict.best.weights.meaning, "words": verdict.best.weights.words,
@@ -326,6 +338,20 @@ def tune(name: str, count: int, rerankers: Sequence[str], within: float, say: Ca
         "first_before": _first(verdict.usual), "first_after": _first(verdict.honest),
         "mean_before": round(sum(verdict.usual) / len(cases), 4), "mean_after": round(sum(verdict.honest) / len(cases), 4),
     }
+
+
+def _write_down(name: str, verdict: Verdict, usual: Choice, cases: list[Case], gains: dict[Choice, list[float]]) -> None:
+    """What the app shows: how well the search does, and the questions that it had trouble with."""
+    there = {p.id: p for p in Collection(name, get_embedder().name).by_id([case.asked.passage for case in cases])}
+    missed = [{"question": case.asked.question, "words": case.asked.words, "folder": p.source, "file": p.file, "title": p.details.get("title") or p.file,
+               "place": 0 if before == 0 else round(1 / before)}
+              for case, before, after in zip(cases, verdict.usual, verdict.honest, strict=True) if before < 1 and after < 1 and (p := there.get(case.asked.passage))]
+    ordering.write(name, {
+        "on": datetime.now(timezone.utc).isoformat(timespec="seconds"), "embedder": EMBED_MODEL, "reranker": RERANKER_MODEL,
+        "questions": len(cases), "ways": len(gains) - 1, "usual": sum(each == 1 for each in verdict.usual), "other": sum(each == 1 for each in verdict.honest),
+        "seen": sum(each > 0 for each in verdict.usual), "better": verdict.is_better, "same": verdict.best == usual,
+        "missed": sorted(missed, key=lambda each: each["place"] or 1000, reverse=True),
+    })
 
 
 def _first(gains: list[float]) -> int:

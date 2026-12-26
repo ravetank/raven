@@ -20,6 +20,7 @@ export const learn = (more) => { Object.assign(state, more); tell(); };
 
 const FINISHED = ['done', 'stopped', 'failed'];
 export const atWork = () => state.jobs.filter((job) => !FINISHED.includes(job.state));
+export const isAbout = (job) => ['facts', 'tune'].includes(job.kind); // work on a collection that has a page of its own
 export const isOver = (job) => FINISHED.includes(job.state);
 
 /** Look at the work once a second while there is some. */

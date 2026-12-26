@@ -375,6 +375,134 @@ def forget_question(name: str, question: str) -> dict:
     return {"unanswered": unanswered.questions(name)}
 
 
+# ── facts, and how well the search does ────────────────────────────────────────
+
+MOST_FACTS = 100
+
+
+def _about_one(name: str, kind: str) -> dict | None:
+    """The work of this kind on a collection that isn't over."""
+    job = next((each for each in jobs.everything() if (each.kind, each.collection) == (kind, name) and each.state not in jobs.FINISHED), None)
+    return job.as_dict() if job else None
+
+
+def _shown_first(name: str) -> Path:
+    return settings.DATA_DIR / "facts" / f"{re.sub(r'[^A-Za-z0-9_-]', '_', _there(name))}.json"
+
+
+@router.get("/app/api/collections/{name}/facts")
+def show_facts(name: str, find: str = "", what: str = "", skip: int = 0) -> dict:
+    """What the documents state, by subject. `what` shows one subject, and `find` those that hold these words."""
+    from app import facts
+
+    folders, name_of = store.folders_in(_there(name)), embedder.get_embedder().name
+    every = [fact for folder in folders for fact in store.facts_of(folder, name_of)]
+    subjects: dict[str, dict] = {}
+    for fact in every:
+        one = subjects.setdefault(facts.key(fact.what), {"what": fact.what, "facts": 0, "about": set()})
+        one["facts"] += 1
+        one["about"].add(fact.key)
+    try:
+        first = json.loads(_shown_first(name).read_text("utf-8"))
+    except (OSError, ValueError):
+        first = []
+    order = sorted(subjects, key=lambda each: (each not in first, -len(subjects[each]["about"]), -subjects[each]["facts"], each))
+    words = [re.compile(rf"(?<!\w){re.escape(word)}" + (r"(?!\d)" if word[-1].isdigit() else "")) for word in find.casefold().split()]
+    chosen = [fact for fact in every if (not what or facts.key(fact.what) == facts.key(what)) and all(word.search(f"{fact.as_text} {fact.quote}".casefold()) for word in words)] \
+        if words or what else []
+    chosen.sort(key=lambda fact: (fact.key, fact.version, fact.date, fact.value))
+    server = facts.reader()
+    progress = facts.status(folders)
+    return {
+        "count": len(every), "passages": sum(each.passages for each in progress), "read": sum(each.read for each in progress),
+        "model": server.model, "to": urlsplit(server.url).hostname if outside.is_outside(server.url) else "", "used": settings.CONNECT_FACTS,
+        "subjects": [{"key": each, "what": subjects[each]["what"], "facts": subjects[each]["facts"], "about": len(subjects[each]["about"]), "first": each in first} for each in order[:60]],
+        "found": len(chosen), "facts": [_fact(fact) for fact in chosen[max(0, skip):max(0, skip) + MOST_FACTS]], "job": _about_one(name, "facts"),
+    }
+
+
+def _fact(fact: store.Fact) -> dict:
+    title = library.shown_title(settings.RAW_DIR / fact.source / fact.file, "")
+    return {"about": fact.about, "version": fact.version, "what": fact.what, "value": fact.value, "date": fact.date, "quote": fact.quote,
+            "folder": fact.source, "file": fact.file, "title": title}
+
+
+class First(asking.Request):
+    key: str = Field(max_length=300)
+    first: bool = True
+
+
+@router.post("/app/api/collections/{name}/facts/first")
+def show_first(name: str, wanted: First) -> dict:
+    """Keep a subject at the top, or no longer."""
+    place = _shown_first(name)
+    try:
+        first = json.loads(place.read_text("utf-8"))
+    except (OSError, ValueError):
+        first = []
+    first = [each for each in first if each != wanted.key] + ([wanted.key] if wanted.first else [])
+    place.parent.mkdir(parents=True, exist_ok=True)
+    place.write_text(json.dumps(first, ensure_ascii=False), "utf-8")
+    return show_facts(name)
+
+
+@router.post("/app/api/collections/{name}/facts")
+def collect_facts(name: str) -> dict:
+    return jobs.begin("facts", _there(name), library.title_of(name)).as_dict()
+
+
+@router.delete("/app/api/collections/{name}/facts")
+def forget_facts(name: str) -> dict:
+    from app import facts
+
+    if _about_one(_there(name), "facts"):
+        raise RavenError("Facts are being collected here. Stop that first.", 409, "facts_running")
+    for folder in store.folders_in(name):
+        facts.forget(folder)
+    return show_facts(name)
+
+
+@router.get("/app/api/collections/{name}/quality")
+def show_quality(name: str) -> dict:
+    """How well the search finds things in a collection, from the last time that it was tried."""
+    from app import ordering, tuning
+
+    kept = ordering.tuned().get(_there(name))
+    usual = ordering.Choice(settings.RERANKER_MODEL, ordering.USUAL)
+    if seen := ordering.seen(name):
+        seen["missed"] = [each | {"title": library.shown_title(settings.RAW_DIR / each["folder"] / each["file"], each["title"])} for each in seen.get("missed", [])]
+    return {
+        "seen": {key: value for key, value in seen.items() if key != "found"} if seen else None,
+        "old": bool(seen) and (seen.get("embedder"), seen.get("reranker")) != (settings.EMBED_MODEL, settings.RERANKER_MODEL),
+        "other": bool(seen and seen.get("found") and not seen.get("same")), "tuned": bool(kept) and ordering.choice_for(name) != usual,
+        "fewest": tuning.FEWEST, "rerankers": [] if settings.RERANKER_SERVER_URL or not settings.RERANKER_MODEL else
+        [{"name": each, "size": size} for each, size in tuning.TRY.items() if each != settings.RERANKER_MODEL], "job": _about_one(name, "tune"),
+    }
+
+
+class Try(asking.Request):
+    questions: int = Field(120, ge=30, le=1000)
+    rerankers: list[str] = Field(default_factory=list, max_length=10)
+    new: bool = False
+
+
+@router.post("/app/api/collections/{name}/quality")
+def try_the_search(name: str, wanted: Try) -> dict:
+    return jobs.begin("tune", _there(name), library.title_of(name), wanted.model_dump()).as_dict()
+
+
+@router.put("/app/api/collections/{name}/quality")
+def use_the_other_way(name: str, wanted: First) -> dict:
+    """Use the best other way that was found, also when it wasn't clearly better, or go back to the usual one."""
+    from app import ordering
+
+    found = (ordering.seen(_there(name)) or {}).get("found")
+    if wanted.first and not found:
+        raise RavenError("There is no other way to use yet. Try the search first.", 409, "not_tried")
+    ordering.keep(name, found if wanted.first else None)
+    return show_quality(name)
+
+
 @router.get("/app/api/jobs")
 def list_jobs() -> dict:
     return {"jobs": [job.as_dict() for job in jobs.everything()]}

@@ -61,6 +61,9 @@ class Model(FakeModelServer):
         if form in invented_web.NAMES and "searched for already" not in asked:
             time.sleep(.1)
             self.answer = invented_web.reply(form, said)
+        elif form in ("facts", "question"):
+            time.sleep(.05)
+            self.answer = invented_web.facts_in(said) if form == "facts" else invented_web.question_about(said)
         elif not body.get("stream"):
             self.answer = json.dumps({"missing": "what a reset erases", "searches": ["own patches", "locked"], "useful": [1]} if "searched for already" not in asked else {"searches": []})
         elif "is my tern 3 broken" in asked:

@@ -2,10 +2,10 @@
 
 import { keepKey, onKeyWanted } from './api.js';
 import { button, count, dialog, h, picture } from './dom.js';
-import { atWork, listen, refresh, state } from './state.js';
+import { atWork, isAbout, listen, refresh, state } from './state.js';
 
-const PAGES = { '': () => import('./home.js'), q: () => import('./talk.js'), ask: () => import('./talk.js'), library: () => import('./library.js'), add: () => import('./add.js'), start: () => import('./start.js'), settings: () => import('./settings.js'), research: () => import('./research.js'), gaps: () => import('./gaps.js'), connect: () => import('./connect.js') };
-const TITLES = { '': 'Ask', library: 'Library', add: 'Add documents', start: 'First start', settings: 'Settings', research: 'Research', gaps: 'Gaps', connect: 'Connections' };
+const PAGES = { '': () => import('./home.js'), q: () => import('./talk.js'), ask: () => import('./talk.js'), library: () => import('./library.js'), add: () => import('./add.js'), start: () => import('./start.js'), settings: () => import('./settings.js'), research: () => import('./research.js'), gaps: () => import('./gaps.js'), connect: () => import('./connect.js'), facts: () => import('./facts.js'), quality: () => import('./quality.js') };
+const TITLES = { '': 'Ask', library: 'Library', add: 'Add documents', start: 'First start', settings: 'Settings', research: 'Research', gaps: 'Gaps', connect: 'Connections', facts: 'Facts', quality: 'Search quality' };
 const MENU = [
   ['', '#/', 'Ask', '<path d="M4 5h16v11H11l-5 4v-4H4z"/>'],
   ['library', '#/library', 'Library', '<path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3-1 2 15-3 1z"/>'],
@@ -19,6 +19,7 @@ let clean = null, going = 0;
 
 // ── the menu ──
 const items = h('ul', {}, MENU.map(([key, href, words, paths]) => h('li', {}, h('a', { href, 'data-key': key }, picture(paths), words))));
+const WORDS = { facts: 'Collecting facts', tune: 'Trying the search' };
 const busy = h('a', { class: 'busy', href: '#/add', hidden: true }), leaves = h('p', {}), fresh = h('div', { class: 'busy', hidden: true }), under = h('div', { class: 'under' }, busy, fresh, button('Keyboard shortcuts', () => keys(), 'btn bare keys-hint'), leaves);
 document.getElementById('side').append(items, under);
 
@@ -26,9 +27,10 @@ const menu = () => {
   const work = atWork();
   busy.hidden = !work.length;
   if (work.length) {
-    const [job] = work, bar = h('progress', { class: 'bar', 'aria-label': 'How far it is' });
+    const job = work.find((each) => !isAbout(each)) ?? work[0], page = { facts: 'facts', tune: 'quality' }[job.kind], bar = h('progress', { class: 'bar', 'aria-label': 'How far it is' });
+    busy.setAttribute('href', page ? `#/${page}/${encodeURIComponent(job.collection)}` : '#/add');
     if (job.of) { bar.max = job.of; bar.value = job.done; }
-    busy.replaceChildren(h('span', {}, job.state === 'paused' ? 'Paused' : job.of ? `Reading, ${job.done} of ${job.of} done` : 'Reading'), bar);
+    busy.replaceChildren(h('span', {}, job.state === 'paused' ? 'Paused' : job.of ? `${WORDS[job.kind] ?? 'Reading'}, ${job.done} of ${job.of} done` : WORDS[job.kind] ?? 'Reading'), bar);
   }
   fresh.hidden = !state.waiting || location.hash.startsWith('#/settings');
   if (!fresh.hidden && !state.starting && fresh.dataset.waiting !== String(state.waiting)) {
@@ -52,7 +54,7 @@ async function go() {
   menu();
   page.replaceChildren();
   document.title = TITLES[key] ? `${TITLES[key]} · ${state.name}` : state.name;
-  for (const link of items.querySelectorAll('a')) { const here = link.dataset.key === ({ q: '', ask: '', gaps: 'library' }[key] ?? key); if (here) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); }
+  for (const link of items.querySelectorAll('a')) { const here = link.dataset.key === ({ q: '', ask: '', gaps: 'library', facts: 'library', quality: 'library' }[key] ?? key); if (here) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); }
   const place = h('div', { class: 'page-inside' });
   page.append(place);
   try {

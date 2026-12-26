@@ -41,7 +41,7 @@ export async function show(page, wanted) {
     if (!one) return;
     top.replaceChildren(h('div', { class: 'row between top' }, h('div', { class: 'title-side' }, h('h2', { class: 'lead', id: 'one-title' }, one.title), h('p', { class: 'soft' }, one.about || count(one.documents, 'document'))),
       h('div', { class: 'row tight' }, h('a', { class: 'btn go', href: '#/', onclick: () => keepPlace(name) }, 'Ask it'), h('a', { class: 'btn', href: `#/add/${encodeURIComponent(name)}` }, 'Add to it'), updating,
-        h('a', { class: 'btn bare', href: `#/gaps/${encodeURIComponent(name)}` }, 'What’s missing'), button('Rename', () => describe(), 'btn bare'), button('Remove', () => drop(), 'btn bare'))));
+        h('a', { class: 'btn bare', href: `#/gaps/${encodeURIComponent(name)}` }, 'What’s missing'), h('a', { class: 'btn bare', href: `#/facts/${encodeURIComponent(name)}` }, 'Facts'), h('a', { class: 'btn bare', href: `#/quality/${encodeURIComponent(name)}` }, 'Search quality'), button('Rename', () => describe(), 'btn bare'), button('Remove', () => drop(), 'btn bare'))));
   };
   const describe = () => {
     const one = now();

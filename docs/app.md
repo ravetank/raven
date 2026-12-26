@@ -62,6 +62,14 @@ A page that refuses is listed, and Raven doesn't try to get round it. Sorting an
 
 **What's missing**, in the library, looks at a collection the other way round: questions that had no answer, things that its documents name and never explain, and thin or old documents. Each leads to a search for sources.
 
+## Facts, and how well the search does
+
+**Facts**, in the library, has your model read every passage once and keep what it states, by subject, with the version, the date and the words. Look through them, find one, and keep the subjects that matter to you at the top. Raven uses them for questions that no single passage answers. It is a request for each passage, so a large collection takes a while. You can go on asking and adding documents meanwhile, pause it, and close the page.
+
+**Search quality** has your model write questions whose answers it knows, and counts how often the search puts the right passage first. It tries other ways of searching too, and takes one only when it is clearly better. Mostly none is, and the page then says so. It also shows the questions that the search had trouble with.
+
+[Answers](answers.md) says how both work.
+
 ## Connections
 
 - **What leaves this computer** lists every service on the internet that your settings name, and the setting that has it so. **Stay offline** closes all of it.

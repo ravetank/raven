@@ -180,9 +180,9 @@ def _mark(passage: Passage, server: Server) -> str:
     return hashlib.sha256(json.dumps([READER, server.model, _request(passage)]).encode()).hexdigest()
 
 
-def status() -> list[Progress]:
+def status(folders: list[str] | None = None) -> list[Progress]:
     server, embedder, found = reader(), get_embedder(), []
-    for folder in store.folders(embedder.name):
+    for folder in store.folders(embedder.name) if folders is None else folders:
         passages = store.passages_of(folder, embedder.name)
         read = store.read_for_facts(folder)
         found.append(Progress(folder, len(passages), sum(_mark(p, server) in read for p in passages),
@@ -190,20 +190,28 @@ def status() -> list[Progress]:
     return found
 
 
-def build(folder: str, stop: threading.Event | None = None, say: Callable[[str], None] = print) -> Progress:
+def forget(folder: str) -> None:
+    """Forget the facts of a folder, and what was read for them."""
+    store.replace_facts(folder, get_embedder().name, [], [])
+    store.forget_read(folder, keep=set())
+
+
+def build(folder: str, stop: threading.Event | None = None, say: Callable[[str], None] = print,
+          tell: Callable[[int, int], None] = lambda done, of: None) -> Progress:
     """
     Read what is new in a folder and bring its facts up to date. When `stop` is
     set, it ends after the passages it is reading, and what it has can be used.
+    `tell` hears after every passage how many are done, and may take its time.
     """
     lock = FileLock(DATA_DIR / "facts.lock")
     try:
         with lock.acquire(timeout=0):
-            return _build(folder, stop or threading.Event(), say)
+            return _build(folder, stop or threading.Event(), say, tell)
     except Timeout as error:
         raise RavenError("Facts are already being collected. Try again when that is done.", 409, "facts_running") from error
 
 
-def _build(folder: str, stop: threading.Event, say: Callable[[str], None]) -> Progress:
+def _build(folder: str, stop: threading.Event, say: Callable[[str], None], tell: Callable[[int, int], None]) -> Progress:
     server, embedder = reader(), get_embedder()
     passages = store.passages_of(folder, embedder.name)
     if not passages:
@@ -215,7 +223,7 @@ def _build(folder: str, stop: threading.Event, say: Callable[[str], None]) -> Pr
     read = store.read_for_facts(folder)
     left = [p for p in passages if marks[p.id] not in read]
     say(f"\n{folder}: {len(left)} of {len(passages)} passages to read")
-    trouble = _read_all(folder, left, marks, server, read, stop, say)
+    trouble = _read_all(folder, left, marks, server, read, stop, say, tell)
     found = [fact for p in passages for item in read.get(marks[p.id], []) if (fact := checked(item, p))]
     facts = list({(f.source, f.key, f.version.casefold(), f.what.casefold(), _squash(f.value), f.date): f
                   for f in reversed(found)}.values())
@@ -230,10 +238,17 @@ def _build(folder: str, stop: threading.Event, say: Callable[[str], None]) -> Pr
 
 
 def _read_all(folder: str, left: list[Passage], marks: dict[str, str], server: Server, read: dict[str, list[dict]],
-              stop: threading.Event, say: Callable[[str], None]) -> RavenError | None:
+              stop: threading.Event, say: Callable[[str], None], tell: Callable[[int, int], None]) -> RavenError | None:
     """Read passages side by side, and keep each result at once. Returns what made it end early, if anything."""
+    before = len(marks) - len(left)
+    ready = threading.Lock()  # held while `tell` takes its time, so that nothing new is begun
+
     def work(passage: Passage) -> tuple[Passage, list[dict]] | None:
+        with ready:
+            pass
         return None if stop.is_set() else (passage, _read(passage, server))
+
+    tell(before, len(marks))
 
     pool = ThreadPoolExecutor(FACTS_AT_ONCE)
     waiting = [pool.submit(work, passage) for passage in left]
@@ -243,6 +258,8 @@ def _read_all(folder: str, left: list[Passage], marks: dict[str, str], server: S
                 passage, items = result
                 store.keep_read(folder, marks[passage.id], items)
                 read[marks[passage.id]] = items
+                with ready:
+                    tell(before + count, len(marks))
                 if count % 25 == 0 or count == len(left):
                     say(f"  {count} of {len(left)} read")
     except RavenError as error:
@@ -342,7 +359,7 @@ def main() -> None:
     args = parser.parse_args()
     embedder = get_embedder()
     if args.remove:
-        store.replace_facts(args.remove, embedder.name, [], [])
+        forget(args.remove)
         store.forget_read(args.remove, keep=set())
         print(f"✓ The facts of '{args.remove}' are gone. The documents and their passages are still there")
         return

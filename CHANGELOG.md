@@ -20,6 +20,7 @@ Everything since the version of July 2026.
 - A library for many collections and thousands of documents, with find, sort, rename, and a way back from every removal.
 - Drop files or folders, paste a link, or name a folder that changes. You can ask about the first documents while the others are being read.
 - Research from a request in plain words: the pages that fit and why, how strict to be, what the sources agree on and where they contradict each other, and what a collection is missing.
+- The facts in a collection, by subject and with their sources, and a page that says how well the search finds things in it and whether another way does better.
 - Connections: what leaves your computer and why, the address for chat apps, AI assistants connected with one press and limited to the collections you choose, and a code that sets up a phone.
 - Every setting is in the app, explained, searchable and checked. Each job can have its own model or service, which you can try before you save it. Whole setups can be kept, compared and passed on, without keys.
 - The first start finds or fetches a model, and says what each choice would send where.
