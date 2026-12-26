@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import httpx
@@ -53,21 +54,26 @@ def _ollama() -> str:
 
 def look_around() -> list[Running]:
     """The model servers that run on this computer now, and the one in the settings."""
-    found, places = [], SERVERS | {"Ollama": f"{_ollama()}/v1"}
+    places = SERVERS | {"Ollama": f"{_ollama()}/v1"}
     if settings.ANSWER_SERVER_URL.rstrip("/") not in places.values():
         places["The server in your settings"] = settings.ANSWER_SERVER_URL.rstrip("/")
-    for name, url in places.items():
+
+    def look(place: tuple[str, str]) -> Running | None:
+        name, url = place
         headers = {"Authorization": f"Bearer {settings.ANSWER_API_KEY}"} if settings.ANSWER_API_KEY and url == settings.ANSWER_SERVER_URL else {}
         try:
             reply = httpx.get(f"{url}/models", timeout=3, headers=headers, trust_env=False)
             if reply.status_code in (401, 403):
-                found.append(Running(name, url, wants_key=True))
-            elif reply.is_success:
+                return Running(name, url, wants_key=True)
+            if reply.is_success:
                 names = [str(each["id"]) for each in reply.json()["data"] or []]
-                found.append(Running(name, url, [each for each in names if not NOT_A_WRITER.search(each)]))
+                return Running(name, url, [each for each in names if not NOT_A_WRITER.search(each)])
         except (httpx.HTTPError, ValueError, LookupError, TypeError):
-            continue
-    return found
+            pass
+        return None
+
+    with ThreadPoolExecutor(len(places)) as pool:  # Windows takes seconds to say that nobody answers
+        return [each for each in pool.map(look, places.items()) if each]
 
 
 def memory_of_card() -> int:
