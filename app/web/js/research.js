@@ -1,7 +1,7 @@
 // Research on the web: from a request in plain words to the sources that you approve, and what they agree on.
 
 import { get, post, send } from './api.js';
-import { button, count, dialog, h, later, say, when } from './dom.js';
+import { button, capital, count, dialog, h, later, say, when } from './dom.js';
 import { own, refresh, state } from './state.js';
 
 const R = '/v1/research';
@@ -106,7 +106,7 @@ async function one(page, id) {
       h('form', { class: 'row bottom', onsubmit: async (event) => { event.preventDefault(); await reply(() => field.value.trim())(); } }, h('div', { class: 'stack tight grow' }, h('label', { for: 'answer' }, 'Or in your own words'), field), h('button', { class: 'btn' }, 'Answer')));
   }
 
-  const why = (each) => { const [first, ...others] = each.why; return first ? [h('p', {}, `${{ fits: 'It fits: ', "doesn't fit": 'It doesn’t fit: ' }[pile] ?? ''}${own(first.reason)}`, first.words && [' ', h('mark', {}, `“${first.words}”`)]), others.filter((one) => one.words).slice(0, 2).map((one) => h('p', { class: 'soft' }, `${own(one.reason)} `, h('span', {}, `“${one.words}”`)))] : ''; };
+  const why = (each) => { const [first, ...others] = each.why; return first ? [h('p', {}, `${{ fits: 'It fits: ', "doesn't fit": 'It doesn’t fit: ' }[pile] ?? ''}${own(first.reason)}`, first.words && [' ', h('mark', {}, `“${first.words}”`)]), others.filter((one) => one.words).slice(0, 2).map((one) => h('p', { class: 'soft' }, `${capital(own(one.reason))} `, h('span', {}, `“${one.words}”`)))] : ''; };
 
   function sources() {
     const them = now.piles[pile];
