@@ -1,4 +1,4 @@
-"""Draws the three marks: in colour, in one colour, small, and on their icon tiles.
+"""Draws the marks: in colour, in one colour, small, and on their icon tiles.
 
     python design/brand/marks.py FOLDER     writes every version as an SVG file
 
@@ -12,6 +12,14 @@ from pathlib import Path
 BIRD = ("M122 24c33-3 62 9 80 34 24 6 42 21 49 43 1 5-1 7-6 6-15-3-29-1-42 5-5 60-55 102-143 124-7 2-10-5-4-9 "
         "40-29 60-58 64-91-33-2-58-25-58-57 0-31 26-52 60-55z")
 MOUTH = "M180 90c14 8 34 11 55 7"
+# The second version of the bird: a long, heavy beak with a small hook, a flat brow, a shaggy throat.
+RAVEN = ("M146 158C128 200 78 230 18 243C12 244 10 239 14 236C58 208 80 180 84 146C52 146 32 122 32 91C32 57 58 32 92 32"
+         "C110 32 126 36 140 45C182 44 228 56 252 88C254 92 251 95 247 93C241 91 235 91 228 93L170 109L186 131L163 125L172 152Z")
+RAVEN_SMALL = ("M172 108C158 170 100 226 18 243C12 244 10 239 14 236C58 208 80 180 84 146C52 146 32 122 32 91C32 57 58 32 92 32"
+               "C110 32 126 36 140 45C182 44 228 56 252 88C254 92 251 95 247 93C241 91 235 91 228 93Z")
+GAPE = "M148 80L230 87L148 87Z"
+EYE = "M113 62L137 67C135 74 130 78 124 77C117 76 113 70 113 62Z"
+EYE_SMALL = "M102 56L146 60C146 78 134 88 121 87C108 86 100 74 102 56Z"
 CONE = "M45 -60L73 -60L269 320L125 320z"
 
 
@@ -23,6 +31,16 @@ def bird(body="#b79bff", eye="#e4f222", ground="#170d1c", small=False, one=False
         return f'<path fill="{body}" fill-rule="evenodd" d="{BIRD}{eye_hole}{mouth_hole}"/>'
     mouth = "" if small else (f'<path d="{MOUTH}" stroke="{ground}" stroke-width="5.5" stroke-linecap="round" fill="none"/>')
     return f'<path fill="{body}" d="{BIRD}"/>{mouth}<circle cx="166" cy="70" r="{17 if small else 11}" fill="{eye}"/>'
+
+
+def raven(body="#b79bff", eye="#e4f222", ground="#170d1c", small=False, one=False) -> str:
+    """The same quotation mark, drawn sharper, so that nobody takes it for a pigeon."""
+    shape, look = (RAVEN_SMALL, EYE_SMALL) if small else (RAVEN, EYE)
+    gape = "" if small else GAPE
+    if one:
+        return f'<path fill="{body}" fill-rule="evenodd" d="{shape}{look}{gape}"/>'
+    mouth = f'<path fill="{ground}" d="{gape}"/>' if gape else ""
+    return f'<path fill="{body}" d="{shape}"/>{mouth}<path fill="{eye}" d="{look}"/>'
 
 
 def feather(body="#a9bdd1", lit="#57e6c4", small=False, one=False) -> str:
@@ -66,20 +84,20 @@ def beam(dim="#44516f", lit="#ffc05c", small=False, one=False, light=True) -> st
             f'<g fill="{lit if one else dim}">{bars(high * (.34 if one else 1))}</g><g fill="{lit}" clip-path="url(#ID)">{bars(high)}</g>')
 
 
-DRAW = {"bird": bird, "feather": feather, "beam": beam}
-TILE = {"bird": "#2b1840", "feather": "#0f282b", "beam": "#14203c"}
+DRAW = {"bird": bird, "raven": raven, "feather": feather, "beam": beam}
+TILE = {"bird": "#2b1840", "raven": "#2b1840", "feather": "#0f282b", "beam": "#14203c"}
 used = [0]
 
 
 def svg(name: str, size: float | str = 256, tile: bool = False, attrs: str = "", **how) -> str:
     """One mark as an SVG element, alone or on its icon tile. Every copy gets its own ids."""
     used[0] += 1
-    if tile and name == "bird":
-        how["ground"] = TILE["bird"]
+    if tile and name in ("bird", "raven"):
+        how["ground"] = TILE[name]
     inside = DRAW[name](**how).replace("IDg", f"g{used[0]}").replace('"ID"', f'"m{used[0]}"').replace("#ID)", f"#m{used[0]})")
     if tile:
         scale = .84 if how.get("small") else .74
-        nudge = {"bird": (-2, 4), "feather": (6, 0), "beam": (0, 0)}[name]
+        nudge = {"bird": (-2, 4), "raven": (-4, -6), "feather": (6, 0), "beam": (0, 0)}[name]
         shift = [(256 - 256 * scale) / 2 + n for n in nudge]
         inside = (f'<clipPath id="t{used[0]}"><rect width="256" height="256" rx="56"/></clipPath><g clip-path="url(#t{used[0]})">'
                   f'<rect width="256" height="256" fill="{TILE[name]}"/><g transform="translate({shift[0]:.1f} {shift[1]:.1f}) '
@@ -92,7 +110,7 @@ if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     for name in DRAW:
-        plain = {"bird": {"body": "#f5eef7"}, "feather": {"body": "#e9f3f1"}, "beam": {"lit": "#eef2fb"}}[name]
+        plain = {"bird": {"body": "#f5eef7"}, "raven": {"body": "#f5eef7"}, "feather": {"body": "#e9f3f1"}, "beam": {"lit": "#eef2fb"}}[name]
         for kind, how in {"": {}, "-small": {"small": True}, "-one-colour": {"one": True, **plain}, "-icon": {"tile": True},
                           "-icon-small": {"tile": True, "small": True}}.items():
             (out / f"{name}{kind}.svg").write_text(svg(name, **how) + "\n", encoding="utf-8")

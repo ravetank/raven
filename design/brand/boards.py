@@ -39,6 +39,8 @@ LOOKS = {
                     "main": "#a9c2ff", "onmain": "#0b1430", "mark": "#553807", "markink": "#ffe3ab", "markline": "#ffc05c", "well": "#060912",
                     "warn": "#ff9d8a", "tint": "#1c2742", "pop": "#2a3859", "side": "#060912", "sidehere": "#1c2742"}},
 }
+LOOKS["raven"] = LOOKS["bird"] | {
+    "title": "1, second version: a sharper raven", "note": "The same idea as the row below, drawn again: a longer, heavier beak with a small hook at its tip, a flat brow, ragged throat feathers and a smaller, harder eye."}
 FONTS = build.FONTS.replace("&amp;display=swap", "&amp;family=Bricolage+Grotesque:wght@800&amp;family=Newsreader:wght@600"
                             "&amp;family=Unbounded:wght@600&amp;display=swap")
 EXTRA = """
@@ -60,6 +62,8 @@ def colour(look: dict, css: str) -> str:
 
 
 def brand(key: str, size: int, name: str = "Raven", **how) -> str:
+    if key == "raven" and size < 40:
+        how["small"] = True  # its throat feathers need room
     return f'<span class="brand" style="font-size: {size}px">{svg(key, **how)}<span>{name}</span></span>'
 
 
@@ -128,7 +132,7 @@ def logo(key: str) -> str:
 
 
 def icons(key: str) -> str:
-    sizes = "".join(f'<div class="stack" style="align-items: center; gap: 14px">{svg(key, s, tile=True, small=s <= 32)}<span class="soft small">{s}</span></div>'
+    sizes = "".join(f'<div class="stack" style="align-items: center; gap: 14px">{svg(key, s, tile=True, small=s <= (48 if key == "raven" else 32))}<span class="soft small">{s}</span></div>'
                     for s in (256, 96, 48, 32, 24, 16))
     other = '<span style="width: 24px; height: 24px; border-radius: 6px; background: #3a3a42"></span>'
     bar = (f'<div class="row" style="justify-content: center; gap: 22px; height: 56px; background: #17171b; border-radius: 10px">'
@@ -141,7 +145,7 @@ def icons(key: str) -> str:
 
 
 def plain(key: str) -> str:
-    how = {"bird": {"body": "currentColor"}, "feather": {"body": "currentColor"}, "beam": {"lit": "currentColor"}}[key]
+    how = {"bird": {"body": "currentColor"}, "raven": {"body": "currentColor"}, "feather": {"body": "currentColor"}, "beam": {"lit": "currentColor"}}[key]
     others = "".join(f'<div>{brand(key, 46, n)}</div>' for n in OTHERS)
     return (f'<div class="sheet" style="justify-content: center; gap: 64px"><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px"><div class="stack" style="gap: 20px"><h3>In one colour</h3>'
             f'<div>{brand(key, 96, one=True, **how)}</div></div><div class="stack" style="gap: 20px"><h3>Small, in one colour</h3>'
@@ -158,7 +162,7 @@ PAGE = ["The Tern 3 starts in about nine seconds. To change what it", "shows fir
 
 def hero(key: str) -> str:
     source = '<p class="soft">Tern 3 owner’s manual, section “Factory reset”</p>'
-    if key == "bird":
+    if key in ("bird", "raven"):
         return (f'<div style="position: relative; padding: 56px 0 0 72px"><div style="position: absolute; left: -36px; top: -34px">{svg(key, 190)}</div>'
                 f'<div class="card stack" style="padding: 96px 40px 36px; gap: 20px"><p style="font-size: 23px; line-height: 1.5"><mark>{ANSWER[0].upper() + ANSWER[1:]}</mark></p>{source}</div></div>')
     if key == "feather":
@@ -191,6 +195,8 @@ def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     boards, order, notes, y = {}, [], {}, 0
     for key, look in LOOKS.items():
+        if key == "raven":
+            y = -(960 + 420)  # above the first version, so that nothing already there moves
         ask, first = screen(key, "Ask"), screen(key, "Main")
         kinds = [("Logo", "Logo", 1200, 640, (logo(key), "")), ("Icon", "As a Windows icon", 1200, 640, (icons(key), "")),
                  ("Plain", "In one colour, and with other names", 1200, 640, (plain(key), "")), ("App", "In the app", 1440, 920, ask),
