@@ -30,7 +30,7 @@ const menu = () => {
     busy.replaceChildren(h('span', {}, job.state === 'paused' ? 'Paused' : job.of ? `Reading, ${job.done} of ${job.of} done` : 'Reading'), bar);
   }
   fresh.hidden = !state.waiting || location.hash.startsWith('#/settings');
-  if (!fresh.hidden && fresh.dataset.waiting !== String(state.waiting)) {
+  if (!fresh.hidden && !state.starting && fresh.dataset.waiting !== String(state.waiting)) {
     fresh.dataset.waiting = String(state.waiting);
     fresh.replaceChildren(h('span', {}, `${count(state.waiting, 'new setting')} not in use yet`), button('Use now', async () => { const { use } = await PAGES.settings(); delete fresh.dataset.waiting; await use(fresh); }, 'btn bare'));
   }
@@ -69,10 +69,11 @@ async function go() {
 }
 
 /** Go on by itself as soon as the program behind the pages answers again. */
-function wait() { setTimeout(() => { if (page.querySelector('.trouble[role=alert]')) begin(); }, 3000); }
+function wait() { setTimeout(() => { if (page.querySelector('.trouble[role=alert], .starting')) begin(); }, state.starting ? 1000 : 3000); }
 
 function trouble(error) {
   if (!error.code) console.error(error);
+  if (state.starting && error.code === 'away') return h('main', { class: 'main starting', id: 'main', tabIndex: -1 }, h('h1', { tabIndex: -1 }, `${state.name} starts again …`), h('p', { class: 'soft', role: 'status' }, 'That takes a few seconds. This page then goes on by itself.'));
   const again = button('Try again', () => begin(), 'btn go');
   return h('main', { class: 'main', id: 'main', tabIndex: -1 }, h('h1', { tabIndex: -1 }, error.code === 'away' ? `${state.name} isn’t running` : 'This page can’t be shown'), h('div', { class: 'card stack trouble', role: 'alert' }, h('p', {}, error.message),
     error.code === 'away' && h('p', {}, `Close this window and open ${state.name} again, or run `, h('code', {}, 'raven start'), '. This page goes on by itself as soon as it answers.'), h('div', { class: 'row' }, again, h('a', { class: 'btn', href: '#/' }, 'First page'))));

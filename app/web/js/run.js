@@ -35,7 +35,7 @@ export class Run {
     try {
       for await (const news of follow('ask', this.about, this.leaving.signal)) {
         if (turn.state !== 'writing') break;
-        if (news.kind === 'begun') { Object.assign(this, { conversation: news.conversation, kept: news.kept }); turn.number = news.number; } else if (news.kind === 'found') turn.sources = news.about;
+        if (news.kind === 'begun') { Object.assign(this, { conversation: news.conversation, kept: news.kept }); turn.number = news.number; dispatchEvent(new Event('asked')); } else if (news.kind === 'found') turn.sources = news.about;
         else if (news.kind === 'searching') { turn.looked.push(...news.about); turn.doing = 'searching'; } else if (news.kind === 'words') { turn.answer += news.about; turn.doing = 'writing'; } else if (news.kind === 'over') { Object.assign(turn, news.about); break; } else turn.doing = news.kind;
         this.tell(news.kind);
       }
@@ -43,6 +43,7 @@ export class Run {
     } catch (error) {
       if (turn.state === 'writing') Object.assign(turn, { state: 'failed', problem: { message: error.message, code: error.code || '' } });
     } finally { running.delete(this); }
+    dispatchEvent(new Event('asked'));
     if (turn.state !== 'stopped') this.tell('over');
     if (turn.state === 'whole') say(turn.nothing ? 'Your documents don’t say.' : 'The answer is ready.');
     if (turn.state === 'failed') say(turn.problem?.message ?? 'There is no answer.');

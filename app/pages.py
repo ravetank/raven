@@ -10,6 +10,7 @@ this computer may, and another one needs the key.
 import json
 import os
 import re
+import secrets
 import sys
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -26,6 +27,7 @@ from app.answering import Answering
 from app.errors import RavenError
 from config import own, settings
 
+RUN = secrets.token_hex(4)  # another one after each start, so that the pages know the new Raven from the old
 router = APIRouter(include_in_schema=False)
 WEB = Path(__file__).with_name("web")
 KINDS = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png",
@@ -82,7 +84,7 @@ def state(request: Request) -> dict:
     from app import cli
 
     return {
-        "name": product.NAME, "engine": product.ENGINE, "version": cli.version(), "here": _is_here(request), "collections": library.collections(),
+        "name": product.NAME, "engine": product.ENGINE, "version": cli.version(), "run": RUN, "here": _is_here(request), "collections": library.collections(),
         "leaves": outside.what_leaves(), "offline": settings.OFFLINE, "remembers": settings.REMEMBER_CONVERSATIONS,
         "ready": bool(settings.ANSWER_MODEL or "ANSWER_SERVER_URL" in own.read(settings.OWN_FILE)), "jobs": [job.as_dict() for job in jobs.everything()],
         "kinds": sorted(_readable_kinds()), "waiting": controls.waiting(), "went_back": bool(os.environ.get(restarting.WENT_BACK)),
