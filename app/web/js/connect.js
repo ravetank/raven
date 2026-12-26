@@ -1,7 +1,7 @@
 // What leaves this computer, and what may reach the collections: chat apps, AI assistants, phones and other computers.
 
 import { get, post, send } from './api.js';
-import { button, copy, dialog, h, say, when } from './dom.js';
+import { button, copy, count, dialog, h, say, when } from './dom.js';
 import { learn, own, refresh, state } from './state.js';
 
 const paste = (words, about, block = false) => h('div', { class: 'paste' }, h(block ? 'pre' : 'code', block ? { tabIndex: 0, 'aria-label': about } : {}, words), button('Copy', async () => { await copy(words); say('Copied.'); }, 'btn', { 'aria-label': `Copy ${about}` }));
@@ -16,7 +16,7 @@ function drawn(rows, words) {
   return svg;
 }
 
-const usePending = () => (state.waiting ? h('div', { class: 'row card between waiting' }, h('p', { class: 'grow' }, `${state.name} uses this after a short new start.`), button('Use now', async (event) => { const { use } = await import('./settings.js'); await use(event.target.closest('.waiting')); }, 'btn go')) : '');
+const usePending = () => (state.waiting ? h('div', { class: 'row card between waiting' }, h('p', { class: 'grow' }, h('b', {}, `${count(state.waiting, 'new setting')} saved. `), `${state.name} uses ${state.waiting === 1 ? 'it' : 'them'} after a short new start.`), button('Use now', async (event) => { const { use } = await import('./settings.js'); await use(event.target.closest('.waiting')); }, 'btn go')) : '');
 
 export async function show(page) {
   let now = await get('connections'), ended = false;
