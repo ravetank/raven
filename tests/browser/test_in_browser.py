@@ -212,7 +212,9 @@ def test_an_answer_goes_on_while_another_page_is_open(page):
     page.keyboard.press("Alt+l")
     expect(page.locator("h1")).to_have_text("Library")
     page.keyboard.press("Control+k")
-    page.locator("a[href^='#/q/']").first.click()
+    first = page.locator("a[href^='#/q/']").first
+    expect(first).to_contain_text(QUESTION)
+    first.click()
     answered(page)
 
 
