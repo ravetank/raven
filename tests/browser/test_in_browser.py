@@ -100,6 +100,14 @@ def looks_right(page, name: str) -> None:
         assert not barriers, "\n".join([name, *barriers])
 
 
+def page_is_drawn(page) -> None:
+    for _ in range(100):  # the page's own rules forbid Playwright to wait for a function in it
+        if page.locator(".page-paper img").evaluate("each => each.naturalWidth") > 300:
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError("the picture of the page never came")
+
+
 def go(page, where: str, heading: str) -> None:
     page.evaluate("where => { location.hash = where }", where)
     expect(page.locator("h1").first).to_contain_text(heading)
@@ -183,7 +191,7 @@ def test_a_page_of_a_pdf_stands_beside_the_answer(page):
     expect(page.get_by_text("Page 2 of 2")).to_be_visible()
     expect(page.locator(".page-paper img")).to_be_visible()
     expect(page.locator(".proof-box")).to_have_count(2)
-    page.wait_for_function("document.querySelector('.page-paper img').naturalWidth > 300")
+    page_is_drawn(page)
     looks_right(page, "source-page")
     page.get_by_role("button", name="Page before").click()
     expect(page.get_by_text("Page 1 of 2")).to_be_visible()
@@ -203,7 +211,7 @@ def test_a_scan_stands_beside_the_answer(page):
     ask(page, "What does F4 on the boiler card mean?", "Papers")
     answered(page)
     expect(page.locator(".proof-box")).to_have_count(1)
-    page.wait_for_function("document.querySelector('.page-paper img')?.naturalWidth > 300")
+    page_is_drawn(page)
     looks_right(page, "source-scan")
 
 
