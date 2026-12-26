@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
@@ -20,7 +21,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import Field
 
-from app import access, adding, answering, asking, autostart, controls, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store
+from app import access, adding, answering, asking, autostart, controls, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store, unanswered
 from app.answering import Answering
 from app.errors import RavenError
 from config import own, settings
@@ -81,7 +82,7 @@ def state(request: Request) -> dict:
     from app import cli
 
     return {
-        "name": product.NAME, "version": cli.version(), "here": _is_here(request), "collections": library.collections(),
+        "name": product.NAME, "engine": product.ENGINE, "version": cli.version(), "here": _is_here(request), "collections": library.collections(),
         "leaves": outside.what_leaves(), "offline": settings.OFFLINE, "remembers": settings.REMEMBER_CONVERSATIONS,
         "ready": bool(settings.ANSWER_MODEL or "ANSWER_SERVER_URL" in own.read(settings.OWN_FILE)), "jobs": [job.as_dict() for job in jobs.everything()],
         "kinds": sorted(_readable_kinds()), "waiting": controls.waiting(), "went_back": bool(os.environ.get(restarting.WENT_BACK)),
@@ -337,6 +338,39 @@ def update(name: str) -> dict:
     if not places:
         raise RavenError("This collection wasn't made from folders on this computer.", 409, "nothing_to_update")
     return {"jobs": [jobs.begin("files", str(place), library.title_of(name)).as_dict() for place in places]}
+
+
+def _gaps_file(name: str) -> Path:
+    return settings.DATA_DIR / "gaps" / f"{re.sub(r'[^A-Za-z0-9_-]', '_', _there(name))}.json"
+
+
+@router.get("/app/api/collections/{name}/gaps")
+def show_gaps(name: str) -> dict:
+    """What was found missing the last time, and the questions without an answer."""
+    place = _gaps_file(name)
+    try:
+        found = json.loads(place.read_text("utf-8")) if place.exists() else None
+    except (OSError, ValueError):
+        found = None
+    return {"found": found, "unanswered": unanswered.questions(name)}
+
+
+@router.post("/app/api/collections/{name}/gaps")
+def look_for_gaps(name: str) -> dict:
+    """Look now. The model takes a while."""
+    from app.research import explore
+
+    place = _gaps_file(name)
+    found = explore.gaps(name).as_dict() | {"when": datetime.now(UTC).isoformat(timespec="seconds")}
+    place.parent.mkdir(exist_ok=True)
+    place.write_text(json.dumps(found, ensure_ascii=False), "utf-8")
+    return show_gaps(name)
+
+
+@router.delete("/app/api/collections/{name}/gaps/questions")
+def forget_question(name: str, question: str) -> dict:
+    unanswered.forget(_there(name), question)
+    return {"unanswered": unanswered.questions(name)}
 
 
 @router.get("/app/api/jobs")

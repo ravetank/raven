@@ -354,3 +354,21 @@ def test_it_is_started_again_only_when_it_asks(monkeypatch):
     assert restarting.look_after() == 0 and started == ["1", "1", "1"]
     ends[:] = [3]
     assert restarting.look_after() == 3
+
+
+def test_gaps_are_kept_until_the_next_look(raven, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import api, unanswered
+    from app.research import explore
+
+    raven.add("synths", {"manual.md": "# Manual\n\nThe Tern 3 has a comb filter."})
+    client = TestClient(api.app, base_url="http://localhost", client=("127.0.0.1", 50000))
+    unanswered.note("synths", "What does E07 mean?", False)
+    first = client.get("/app/api/collections/synths/gaps").json()
+    assert first["found"] is None and [each["question"] for each in first["unanswered"]] == ["What does E07 mean?"]
+    monkeypatch.setattr(explore, "gaps", lambda name: explore.Overview(name, 1, [explore.Topic("Comb filter", "It is named.", "comb filter")], [], [], []))
+    assert client.post("/app/api/collections/synths/gaps").json()["found"]["gaps"][0]["topic"] == "Comb filter"
+    assert client.get("/app/api/collections/synths/gaps").json()["found"]["when"]
+    assert client.delete("/app/api/collections/synths/gaps/questions", params={"question": "What does E07 mean?"}).json() == {"unanswered": []}
+    assert client.get("/app/api/collections/nowhere/gaps").status_code == 404

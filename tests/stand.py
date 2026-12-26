@@ -19,6 +19,7 @@ from pathlib import Path
 
 import httpx
 
+from tests import invented_web
 from tests.fakes import FakeModelServer, FakeOllama, _Server, words
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,7 +57,11 @@ class Model(FakeModelServer):
         said = body["messages"][-1]["content"]
         said = said if isinstance(said, str) else json.dumps(said)
         asked = said.lower()
-        if not body.get("stream"):
+        form = ((body.get("response_format") or {}).get("json_schema") or {}).get("name")
+        if form in invented_web.NAMES and "searched for already" not in asked:
+            time.sleep(.1)
+            self.answer = invented_web.reply(form, said)
+        elif not body.get("stream"):
             self.answer = json.dumps({"missing": "what a reset erases", "searches": ["own patches", "locked"], "useful": [1]} if "searched for already" not in asked else {"searches": []})
         elif "is my tern 3 broken" in asked:
             self.mode = "error"
@@ -82,12 +87,14 @@ def start(port: int, home: Path, empty: bool = False) -> tuple[subprocess.Popen,
     """The program and its stand-ins. It is ready when this comes back."""
     ollama, model, reranker = FakeOllama(), Model(), Reranker()
     home.mkdir(parents=True, exist_ok=True)
-    given = {"API_PORT": port, "OLLAMA_BASE_URL": ollama.url, "RERANKER_SERVER_URL": f"{reranker.url}/v1", "CHECKER_MODEL": ""}
+    given = {"API_PORT": port, "OLLAMA_BASE_URL": ollama.url, "RERANKER_SERVER_URL": f"{reranker.url}/v1", "CHECKER_MODEL": "", "RESEARCH_DELAY": 0}
+    web = invented_web.site()
     if not empty:
-        given |= {"ANSWER_SERVER_URL": f"{model.url}/v1", "ANSWER_MODEL": "a-model"}
+        given |= {"ANSWER_SERVER_URL": f"{model.url}/v1", "ANSWER_MODEL": "a-model", "SEARCH_SERVICE": "searxng", "SEARCH_SERVER_URL": f"http://127.0.0.1:{web.port}"}
     (home / "settings.toml").write_text("".join(f"{name} = {json.dumps(value)}\n" for name, value in given.items()), "utf-8")
     env = {name: value for name, value in os.environ.items() if not name.startswith("RAVEN_")}
-    env |= {"RAVEN_HOME": str(home), "PYTHONUTF8": "1", "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost"}
+    env |= {"RAVEN_HOME": str(home), "PYTHONUTF8": "1", "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost",
+            "HTTP_PROXY": f"http://127.0.0.1:{web.port}", "http_proxy": f"http://127.0.0.1:{web.port}"}  # the invented web
     log = open(home / "said.log", "w", encoding="utf-8")
     running = subprocess.Popen([sys.executable, str(ROOT / "app" / "cli.py"), "start"], env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"

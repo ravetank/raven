@@ -47,6 +47,21 @@ Collections and documents can be found, sorted and renamed. A collection keeps t
 
 **Remove** can be undone until the next day. Your own files are never touched, and a file that you took out stays out when its folder is read again.
 
+## Research
+
+Say in your own words what you want to know more about. Raven shows how it understood you, asks when it could mean two things, and says what the searches would cost. Then it reads the pages and shows which ones fit, with the words on the page that say so.
+
+- **How strict** goes from pages that match everything you said to pages that only touch on it. Moving it sorts again what was read, so it costs nothing.
+- **What always holds** lists what every page has to be about or must not be. Drop a rule, or add one.
+- **More like this** looks for pages like one that you like. **Remove** keeps a page out of later research too.
+- **You didn't ask, but** suggests side topics, each with the pages that led there. One that no page led to is called a hunch.
+- **What the sources agree on** compares their claims. It shows who says what, and which claims contradict each other.
+- **Collect** puts the pages that fit into a collection. Nothing gets in before that.
+
+A page that refuses is listed, and Raven doesn't try to get round it. Sorting and comparing are done by your model, so look at the words it shows before you rely on them. [Research on the web](research.md) says how it works, and does the same from the command line.
+
+**What's missing**, in the library, looks at a collection the other way round: questions that had no answer, things that its documents name and never explain, and thin or old documents. Each leads to a search for sources.
+
 ## The settings
 
 **Simple** shows what most people change. **Everything** shows every setting there is, in the order of [the handbook's list](settings.md), and says for each what it does and what a higher or lower number would do.
@@ -69,6 +84,7 @@ From another device you can change everything but who can reach Raven, and which
 | Ask a new question | Ctrl K |
 | Library | Alt L |
 | Add documents | Alt N |
+| Research | Alt R |
 | Settings | Ctrl , |
 | Next source, source before | Alt ↓, Alt ↑ |
 | Copy with sources | Alt C |

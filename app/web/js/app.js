@@ -4,12 +4,13 @@ import { keepKey, onKeyWanted } from './api.js';
 import { button, count, dialog, h, picture } from './dom.js';
 import { atWork, listen, refresh, state } from './state.js';
 
-const PAGES = { '': () => import('./home.js'), q: () => import('./talk.js'), ask: () => import('./talk.js'), library: () => import('./library.js'), add: () => import('./add.js'), start: () => import('./start.js'), settings: () => import('./settings.js') };
-const TITLES = { '': 'Ask', library: 'Library', add: 'Add documents', start: 'First start', settings: 'Settings' };
+const PAGES = { '': () => import('./home.js'), q: () => import('./talk.js'), ask: () => import('./talk.js'), library: () => import('./library.js'), add: () => import('./add.js'), start: () => import('./start.js'), settings: () => import('./settings.js'), research: () => import('./research.js'), gaps: () => import('./gaps.js') };
+const TITLES = { '': 'Ask', library: 'Library', add: 'Add documents', start: 'First start', settings: 'Settings', research: 'Research', gaps: 'Gaps' };
 const MENU = [
   ['', '#/', 'Ask', '<path d="M4 5h16v11H11l-5 4v-4H4z"/>'],
   ['library', '#/library', 'Library', '<path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3-1 2 15-3 1z"/>'],
   ['add', '#/add', 'Add documents', '<path d="M12 5v14M5 12h14"/>'],
+  ['research', '#/research', 'Research', '<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5M11 8v6M8 11h6"/>'],
   ['settings', '#/settings', 'Settings', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'],
 ];
 const page = document.getElementById('page');
@@ -50,7 +51,7 @@ async function go() {
   menu();
   page.replaceChildren();
   document.title = TITLES[key] ? `${TITLES[key]} · ${state.name}` : state.name;
-  for (const link of items.querySelectorAll('a')) { const here = link.dataset.key === (['q', 'ask'].includes(key) ? '' : key); if (here) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); }
+  for (const link of items.querySelectorAll('a')) { const here = link.dataset.key === ({ q: '', ask: '', gaps: 'library' }[key] ?? key); if (here) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); }
   const place = h('div', { class: 'page-inside' });
   page.append(place);
   try {
@@ -79,7 +80,7 @@ function trouble(error) {
 
 // ── keys. Every one needs Ctrl or Alt, or is Escape, so that typing or speaking never sets one off ──
 const SHORT = [
-  ['Anywhere', [['Ask a new question', 'Ctrl', 'K'], ['Library', 'Alt', 'L'], ['Add documents', 'Alt', 'N'], ['Settings', 'Ctrl', ','], ['This list', 'Ctrl', '/']]],
+  ['Anywhere', [['Ask a new question', 'Ctrl', 'K'], ['Library', 'Alt', 'L'], ['Add documents', 'Alt', 'N'], ['Research', 'Alt', 'R'], ['Settings', 'Ctrl', ','], ['This list', 'Ctrl', '/']]],
   ['In an answer', [['Stop writing', 'Esc'], ['Next source', 'Alt', '↓'], ['Source before', 'Alt', '↑'], ['Copy with sources', 'Alt', 'C']]],
 ];
 function keys() {
@@ -101,6 +102,7 @@ addEventListener('keydown', (event) => {
   if (ctrl && !event.shiftKey && letter === 'k') work = ask;
   else if (alt && event.code === 'KeyL') work = () => { location.hash = '#/library'; };
   else if (alt && event.code === 'KeyN') work = () => { location.hash = '#/add'; };
+  else if (alt && event.code === 'KeyR') work = () => { location.hash = '#/research'; };
   else if (alt && event.code === 'KeyC') work = clean?.keys?.copy;
   else if (alt && letter === 'arrowdown' && at.tagName !== 'SELECT') work = () => clean?.keys?.step(1);
   else if (alt && letter === 'arrowup' && at.tagName !== 'SELECT') work = () => clean?.keys?.step(-1);

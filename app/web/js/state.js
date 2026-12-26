@@ -2,7 +2,7 @@
 
 import { get } from './api.js';
 
-export const state = { name: document.title, collections: [], jobs: [], kinds: [], leaves: [], ready: true, here: true, remembers: true, version: '' };
+export const state = { name: document.title, engine: '', collections: [], jobs: [], kinds: [], leaves: [], ready: true, here: true, remembers: true, version: '' };
 const listeners = new Set();
 let timer = 0;
 
@@ -38,6 +38,9 @@ export function watch() {
     watch();
   }, 1000);
 }
+
+/** Words of the engine, with the name that this product goes by. */
+export const own = (words) => (state.engine ? words.replaceAll(state.engine, state.name) : words);
 
 export const collection = (name) => state.collections.find((each) => each.name === name);
 export const titleOf = (name) => (name === 'all' ? 'All collections' : collection(name)?.title ?? 'A removed collection');

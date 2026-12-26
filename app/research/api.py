@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, field
 from fastapi import APIRouter
 from pydantic import Field
 
-from app import asking, offline
+from app import asking, offline, store
 from app.errors import RavenError
 from app.research import explore, review, sort
 from app.research.find import Research, estimate, every, folder_of
@@ -281,5 +281,11 @@ def side_topics(name: str) -> dict:
 @router.post("/{name}/collect")
 def collect(name: str, wanted: Collect) -> dict:
     """Put the pages with these addresses into a collection. The reply comes when they can be asked about."""
-    result = review.collect(_free(name).run, wanted.collection, wanted.urls)
+    from app import library
+
+    plain = library.name_for(wanted.collection)
+    is_new = plain not in store.sizes()
+    result = review.collect(_free(name).run, plain, wanted.urls)
+    if is_new and result.saved and plain != wanted.collection.strip():
+        library.describe(result.collection, title=wanted.collection)
     return {"collection": result.collection, "saved": result.saved, "missed": result.missed, "passages": result.passages}

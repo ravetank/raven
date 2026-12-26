@@ -6,3 +6,4 @@ and settings keep theirs, because what people wrote down goes on working.
 """
 
 NAME = "Raven"
+ENGINE = "Raven"  # what the parts underneath call it in what they say; the screens put the name above in its place

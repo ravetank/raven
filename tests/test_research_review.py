@@ -572,6 +572,28 @@ def test_the_whole_way_over_http(desk):
         assert client.get("/v1/research").json() == {"research": []}
 
 
+def test_a_collection_from_your_own_folder_keeps_the_web_apart(desk, sorted_run, tmp_path):
+    """Otherwise the next look at the folder would take the pages for files that you deleted."""
+    from app import adding, library, store
+
+    (tmp_path / "Fantom notes").mkdir()
+    (tmp_path / "Fantom notes" / "mine.md").write_text("# Mine\n\nI keep the Fantom 8 under a cover.", "utf-8")
+    adding.add(tmp_path / "Fantom notes", "Fantom notes")
+    from fastapi.testclient import TestClient
+
+    from app import api
+
+    client = TestClient(api.app, base_url="http://localhost", client=("127.0.0.1", 50000))
+    url = "http://maker.example.com/fantom-8"
+    done = client.post(f"/v1/research/{sorted_run.folder.name}/collect", json={"collection": "Fantom notes", "urls": [url]}).json()
+    assert done["collection"] == library.name_for("Fantom notes") and done["saved"] == [url]
+    assert len(store.folders_in(done["collection"])) == 2
+    adding.add(tmp_path / "Fantom notes", "Fantom notes")
+    assert len(store.folders_in(done["collection"])) == 2, "both are still there"
+    done = client.post(f"/v1/research/{sorted_run.folder.name}/collect", json={"collection": "Of Fantoms & keys", "urls": [url]}).json()
+    assert library.title_of(done["collection"]) == "Of Fantoms & keys"
+
+
 def test_it_can_be_stopped_and_goes_on_later(desk):
     desk.results["Fantom 8 owner's manual"] = [f"http://slow.example.com/{n}" for n in range(12)]
     desk.sites["slow.example.com"] = {f"/{n}": lambda visit: (time.sleep(0.15), page(f"Fantom 8 part {visit.path}"))[1] for n in range(12)}

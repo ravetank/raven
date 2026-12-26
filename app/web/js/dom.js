@@ -90,7 +90,8 @@ const DAY = 86400000;
 /** "today at 4:31 PM", "yesterday", "December 22" */
 export function when(date, withTime = true) {
   if (!date) return '';
-  const then = new Date(date), now = new Date();
+  const then = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00` : date), now = new Date(); // a day alone is a day here, not in Greenwich
+  if (Number.isNaN(then.getTime())) return date;
   const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(then).setHours(0, 0, 0, 0)) / DAY);
   if (days === 0) return withTime ? `today at ${then.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'today';
   if (days === 1) return 'yesterday';

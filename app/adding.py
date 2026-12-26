@@ -249,6 +249,11 @@ def _kept(folder: Path, name: str, otherwise=()):
         return otherwise
 
 
+def is_from_here(folder: Path) -> bool:
+    """Whether a folder of documents is Raven's copy of something on this computer."""
+    return bool(_kept(folder, PLACES))
+
+
 def take_back(name: str, file: Path) -> None:
     """Let a file in again that was removed from a collection, because somebody added it anew."""
     there = settings.RAW_DIR / name

@@ -180,11 +180,13 @@ def collect(run: Research, name: str, urls: Iterable[str], tell: Callable[[str],
         raise RavenError("Choose at least one page.", 400, "nothing_approved")
     if off := [source.title for source in approved if source.removed]:
         raise RavenError(f"You removed this page: {off[0]}. Bring it back first.", 409, "source_removed")
-    from app import ingest
+    from app import adding, ingest
 
-    folder = settings.RAW_DIR / slug
+    folder, collection = settings.RAW_DIR / slug, ingest.collection_for(slug)
+    if adding.is_from_here(folder):  # what isn't in your own folder would be taken for removed when you add to it again
+        folder = settings.RAW_DIR / f"{slug}__from_the_web"
     folder.mkdir(parents=True, exist_ok=True)
-    result = Collected(ingest.collection_for(slug), folder, [], {})
+    result = Collected(collection, folder, [], {})
     for source in approved:
         try:
             _save(run, source, folder)

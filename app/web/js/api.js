@@ -18,7 +18,7 @@ export async function reach(path, about = {}) {
   let body = about.body;
   if (body !== undefined && !(body instanceof Blob)) { headers.set('Content-Type', 'application/json'); body = JSON.stringify(body); }
   let reply;
-  try { reply = await fetch(`/app/api/${path}`, { ...about, headers, body, cache: 'no-store' }); } catch (error) {
+  try { reply = await fetch(path.startsWith('/') ? path : `/app/api/${path}`, { ...about, headers, body, cache: 'no-store' }); } catch (error) {
     if (error.name === 'AbortError') throw error;
     throw new Problem('The program behind this page doesn’t answer. It may have been stopped.', 'away');
   }

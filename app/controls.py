@@ -49,7 +49,7 @@ def everything(here: bool = True) -> dict:
 def _named(told: object, name: str = product.NAME) -> object:
     """The same with the product's own name, which stands in one place."""
     if isinstance(told, str):
-        return told.replace("Raven", name)
+        return told.replace(product.ENGINE, name)
     if isinstance(told, list):
         return [_named(each) for each in told]
     return {key: each if key in ("value", "usual", "now", "then", "name") else _named(each) for key, each in told.items()} if isinstance(told, dict) else told
