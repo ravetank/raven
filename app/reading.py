@@ -83,7 +83,8 @@ def read_file(path: Path) -> Reading:
     from docling.exceptions import ConversionError
 
     if path.suffix.lower() == ".pdf":
-        _open_pdf(path).close()  # says what is wrong in plainer words than Docling
+        with _one_at_a_time():
+            _open_pdf(path).close()  # says what is wrong in plainer words than Docling
     try:
         result = _converter().convert(path)
     except ConversionError as error:
@@ -129,9 +130,16 @@ def written_in(path: Path) -> tuple[str, str, int]:
 
 def text_in(path: Path) -> str:
     """Only the text that is in a PDF, without its headings and tables. For where the models can't run."""
-    with contextlib.closing(_open_pdf(path)) as pdf:
+    with _one_at_a_time(), contextlib.closing(_open_pdf(path)) as pdf:
         texts = [page.get_textpage().get_text_bounded().replace("\r\n", "\n").strip() for page in pdf]
     return "\n\n".join(f"--- Page {number} ---\n\n{text}" for number, text in enumerate(texts, 1) if text)
+
+
+def _one_at_a_time():
+    """The library that opens PDFs falls over when two threads use it, and the app shows pages while others are read."""
+    from docling.utils.locks import pypdfium2_lock
+
+    return pypdfium2_lock
 
 
 def _open_pdf(path: Path) -> "PdfDocument":
@@ -357,17 +365,20 @@ class _PagePictures:
 
     def __enter__(self) -> "_PagePictures":
         if self.path.suffix.lower() == ".pdf":
-            self.pdf = _open_pdf(self.path)
+            with _one_at_a_time():
+                self.pdf = _open_pdf(self.path)
         return self
 
     def __exit__(self, *_) -> None:
         if self.pdf:
-            self.pdf.close()
+            with _one_at_a_time():
+                self.pdf.close()
 
     def _open(self, number: int) -> "Image":
         if number != self.number:
             if self.pdf:
-                self.page = self.pdf[number - 1].render(scale=settings.SCAN_DPI / 72).to_pil().convert("RGB")
+                with _one_at_a_time():
+                    self.page = self.pdf[number - 1].render(scale=settings.SCAN_DPI / 72).to_pil().convert("RGB")
             else:
                 from PIL import Image
 

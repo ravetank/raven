@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 import httpx
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import Field
 
 from app import access, adding, answering, asking, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store
@@ -27,9 +27,10 @@ router = APIRouter(include_in_schema=False)
 WEB = Path(__file__).with_name("web")
 KINDS = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png",
          ".ico": "image/x-icon", ".webmanifest": "application/manifest+json"}
-# Nothing but Raven's own files runs or is loaded, and no other site can put these pages in a frame
+# Nothing but Raven's own files runs or is loaded, and no other site can put these pages in a frame.
+# The one exception is a video that somebody presses Play on
 RULES = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self'; "
-         "manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+         "manifest-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 SAFE = {"Content-Security-Policy": RULES, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
 LARGEST_FILE = 4 * 1024**3
 RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)  # names that Windows gives to devices
@@ -183,6 +184,24 @@ def remove_conversation(key: str) -> dict:
 def bring_back_conversation(key: str) -> dict:
     conversations.bring_back(key)
     return conversations.one(key)
+
+
+# ── the source beside an answer ────────────────────────────────────────────────
+
+@router.get("/app/api/source")
+def show_source(folder: str, file: str, quote: str = "", page: int = 0, second: float | None = None, start: int = -1, end: int = -1) -> dict:
+    """What to show of a document, and where in it the words of a citation stand."""
+    from app import viewer
+
+    return viewer.look(folder, file, quote[:5000], page, second, start, end)
+
+
+@router.get("/app/api/page")
+def show_page(folder: str, file: str, page: int, width: int = 1400) -> Response:
+    """A page of a PDF or scan as a picture."""
+    from app import viewer
+
+    return Response(viewer.picture(folder, file, page, width), media_type="image/webp", headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
 
 
 # ── the library ────────────────────────────────────────────────────────────────
