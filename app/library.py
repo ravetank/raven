@@ -148,7 +148,7 @@ def documents(name: str) -> list[Document]:
 
 def shown_title(path: Path, known: str = "") -> str:
     """What to call a document: its known title, or its first heading, or the name of its file."""
-    if known and known != path.name:
+    if known and not known.endswith(path.name):
         return " ".join(known.split())
     try:
         with open(path, encoding="utf-8", errors="replace") as text:
