@@ -7,9 +7,11 @@ from __future__ import annotations
 
 # Seconds that the slow files took on GitHub's Windows computers. Any other counts as QUICK. A
 # number that is out of date makes the shares uneven, and never loses a test.
-SLOW = {"test_controls": 171, "test_research_review": 104, "test_reading": 96, "test_benchmark": 90, "test_adding": 61, "test_guard": 57, "test_installed": 56,
-        "test_videos": 54, "test_assistants": 53, "test_chat_api": 50, "test_access": 46, "test_facts": 43, "test_reranker": 31, "test_ingest": 30}
-QUICK = 12
+SLOW = {"test_controls": 189, "test_research_review": 97, "test_rebuilds": 96, "test_chat_api": 78, "test_benchmark": 68, "test_app": 61, "test_model_servers": 57,
+        "test_viewer": 54, "test_checker": 47, "test_adding": 46, "test_access": 45, "test_failures": 43, "test_guided": 31, "test_research": 31,
+        "test_research_web": 30, "test_installed": 30, "test_guard": 28, "test_explore": 26, "test_tuning": 25, "test_commands": 23, "test_citations": 22,
+        "test_connecting": 22, "test_facts": 21, "test_assistants": 20, "test_sources": 19}
+QUICK = 5
 
 
 def share(names: list[str], of: int) -> list[list[str]]:
