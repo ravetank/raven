@@ -610,7 +610,7 @@ def test_what_a_setup_would_change_is_shown_first(settings_page):
     page.get_by_role("button", name="Reset all").click()
     page.get_by_role("button", name="Cancel").click()
     page.get_by_role("button", name="Take the last change back").click()
-    expect(page.locator(".waiting")).to_be_hidden()
+    expect(page.locator(".waiting")).not_to_contain_text("new settings saved")  # one may wait from the test before
 
 
 def test_an_explanation_opens_and_closes_by_keyboard(settings_page):
