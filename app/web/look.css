@@ -95,7 +95,7 @@ mark{background:var(--mark);color:var(--markink);box-shadow:inset 0 -2px 0 var(-
 .papers-side{gap:14px}.half>input[type=search]{width:100%}.welcome-card{max-width:760px;padding:40px;gap:16px}.welcome-brand{font-size:46px;margin:0 0 14px}.intro{font-size:19px;max-width:36em}ul.card>li>p{padding:16px 0}
 .card.bare-list{padding:4px 22px}.card.steps{padding:4px 28px}.title-side{flex:1 1 300px;min-width:0}.find-side{flex:1 1 220px;min-width:0}
 body.starting .side{display:none}
-@media(max-width:600px){.card.bare-list,.card.steps{padding:4px 16px}.side{gap:4px 12px}.side li a{gap:8px}.steps>li>:last-child{flex-basis:240px}}
+@media(max-width:600px){.card.bare-list,.card.steps{padding:4px 16px}.side{gap:4px 12px}.side li a{gap:8px}.steps>li>:last-child{flex-basis:240px}.keep.lines{padding-bottom:4px}.keep.lines>.grow{flex-basis:100%}.keep.lines>.btn:first-of-type{margin-left:-9px}}
 
 /* a source as it is */
 .page-frame{overflow:auto;border-radius:4px;background:var(--card);max-height:78vh}.page-paper{position:relative;width:100%;background:var(--card);overflow:hidden}
