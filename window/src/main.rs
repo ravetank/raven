@@ -143,6 +143,7 @@ fn main() {
                 .zoom_hotkeys_enabled(true)
                 .theme(Some(Theme::Dark))
                 .background_color(NIGHT) // so that nothing is white before the first page is drawn
+                .initialization_script(if cfg!(target_os = "linux") { "window.noPlayers = true" } else { "" })
                 .disable_drag_drop_handler() // the page takes dropped files itself, as in a browser
                 .on_navigation(move |url| {
                     let inside = matches!(url.scheme(), "tauri" | "about") || url.host_str() == Some("tauri.localhost") || ours(url);

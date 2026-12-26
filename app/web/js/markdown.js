@@ -162,12 +162,3 @@ export function marked(text, places, [open, close]) {
   }
   return out + text.slice(at);
 }
-
-/** Where the words of a quote stand in a text, whatever lies between them: line ends, stars, bars. */
-export function findQuote(text, quote) {
-  const words = quote.normalize('NFKC').match(/[\p{L}\p{N}]+/gu);
-  if (!words) return null;
-  const between = '[^\\p{L}\\p{N}]*?';
-  const found = text.normalize('NFKC').length === text.length && new RegExp(words.map((each) => each.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(between), 'iu').exec(text);
-  return found ? [found.index, found.index + found[0].length] : null;
-}

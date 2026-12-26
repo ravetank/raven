@@ -60,7 +60,7 @@ export async function show(page, key) {
     const turn = view?.turn;
     side.hidden = !turn?.sources?.length;
     if (side.hidden) return;
-    fill(side, { sources: turn.sources, open: shown?.number, quote: shown?.index !== null && turn.citations?.[shown?.index]?.quote, busy: turn.state === 'writing',
+    fill(side, { sources: turn.sources, open: shown?.number, citation: shown?.index === null ? null : turn.citations?.[shown?.index], busy: turn.state === 'writing',
       choose: (number) => choose(view, number), close: () => { const from = shown; choose(view, 0); from?.view.markAt(from.index)?.focus(); } });
   };
 

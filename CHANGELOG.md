@@ -16,7 +16,7 @@ Everything since the version of July 2026.
 ### The app
 
 - Raven has a window of its own, which opens dark and works in any browser too. Ask in it, watch what is found while the answer is being written, stop it, and go back to earlier questions.
-- The words that prove a sentence stand beside the answer. A sentence that goes too far can be left out, and an answer can be copied or saved with its sources.
+- The words that prove a sentence stand beside the answer: on the page of the PDF or scan, among the spoken lines of the video, or in the text. A sentence that goes too far can be left out, and an answer can be copied or saved with its sources.
 - A library for many collections and thousands of documents, with find, sort, rename, and a way back from every removal.
 - Drop files or folders, paste a link, or name a folder that changes. You can ask about the first documents while the others are being read.
 - The first start finds or fetches a model, and says what each choice would send where.

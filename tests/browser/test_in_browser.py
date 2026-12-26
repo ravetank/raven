@@ -177,6 +177,56 @@ def test_a_question_and_its_proof(page):
     expect(page.locator(".answer")).not_to_contain_text("9,417")
 
 
+def test_a_page_of_a_pdf_stands_beside_the_answer(page):
+    ask(page, "How do I change the filter?", "Papers")
+    answered(page)
+    expect(page.get_by_text("Page 2 of 2")).to_be_visible()
+    expect(page.locator(".page-paper img")).to_be_visible()
+    expect(page.locator(".proof-box")).to_have_count(2)
+    page.wait_for_function("document.querySelector('.page-paper img').naturalWidth > 300")
+    looks_right(page, "source-page")
+    page.get_by_role("button", name="Page before").click()
+    expect(page.get_by_text("Page 1 of 2")).to_be_visible()
+    expect(page.locator(".proof-box")).to_have_count(0)
+    page.get_by_role("button", name="Back to the words").click()
+    expect(page.locator(".proof-box")).to_have_count(2)
+    page.get_by_role("button", name="Larger").click()
+    page.get_by_role("button", name="As printed").click()
+    page.wait_for_timeout(400)
+    picture(page, "source-page-printed")
+    page.get_by_role("button", name="Dark", exact=True).click()
+    page.get_by_text("The text of this page").click()
+    expect(page.locator(".proof .sheet mark")).to_contain_text("wait two minutes")
+
+
+def test_a_scan_stands_beside_the_answer(page):
+    ask(page, "What does F4 on the boiler card mean?", "Papers")
+    answered(page)
+    expect(page.locator(".proof-box")).to_have_count(1)
+    page.wait_for_function("document.querySelector('.page-paper img')?.naturalWidth > 300")
+    looks_right(page, "source-scan")
+
+
+def test_a_video_opens_at_the_moment(page):
+    ask(page, "Why does my stream stutter?", "Videos")
+    answered(page)
+    expect(page.locator(".spoken mark").first).to_contain_text("frames means your")
+    expect(page.get_by_role("link", name="Open the video")).to_have_attribute("href", re.compile(r"[?&]t=\d+s"))
+    assert page.locator("iframe").count() == 0, "nothing goes to YouTube before Play is pressed"
+    page.get_by_role("button", name="Later").click()
+    looks_right(page, "source-video")
+
+
+def test_a_text_opens_at_the_words(page):
+    ask(page)
+    answered(page)
+    page.get_by_label("Close").or_(page.get_by_role("button", name="Close")).first.click()
+    expect(page.get_by_role("heading", name="What was found")).to_be_visible()
+    page.locator(".cite").last.click()
+    expect(page.locator(".proof mark").first).to_be_in_viewport()
+    expect(page.locator(".proof .sheet")).to_contain_text("Tern 3 owner")
+
+
 def test_a_follow_up_knows_what_went_before(page):
     ask(page)
     answered(page)
@@ -204,6 +254,16 @@ def test_stop_keeps_what_was_written(page):
     page.get_by_role("button", name="Ask again").click()
     expect(page.get_by_role("button", name="Stop")).to_be_visible()
     expect(page.locator(".turn")).to_have_count(1)
+
+
+def test_a_source_that_was_removed_says_so(page):
+    ask(page, "What is note 5 about?", "Subject 5")
+    answered(page)
+    page.evaluate("fetch('/app/api/collections/subject_5', {method: 'DELETE'})")
+    page.wait_for_timeout(300)
+    page.evaluate("fetch('/app/api/collections/subject_5/undo', {method: 'POST'})")
+    page.reload()
+    answered(page)
 
 
 def test_an_answer_goes_on_while_another_page_is_open(page):

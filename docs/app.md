@@ -25,6 +25,14 @@ Each number behind a sentence opens the words it rests on beside the answer, mar
 
 Your questions stay on your computer, and you can find them again, rename them and remove them. To keep none, set `REMEMBER_CONVERSATIONS = false`. Chat apps keep their own, so what you ask there isn't in this list.
 
+### The source beside the answer
+
+- **A PDF or a scan** shows its page as a picture, with the words marked on it. You can turn pages, make them larger, and see them dark or as they were printed. The text of the page stands below, for copying and for screen readers.
+- **A video** shows what is said around the moment, with the words marked. Nothing goes to YouTube until you press Play.
+- **Text and web pages** open at the words, with everything before and after them.
+
+**Open the file** shows the document itself. If you removed a document since, its answer still shows what the model read of it.
+
 ## Adding documents
 
 Drop files or folders anywhere on **Add documents**. Raven keeps a copy of files that you drop, because a browser doesn't say where they lie. For a folder that goes on changing, paste its place instead: Raven reads it there, and **Look for changes** in the library brings it up to date.
