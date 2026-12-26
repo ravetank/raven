@@ -1,0 +1,16 @@
+# Three directions for the brand
+
+These are drawings to choose from. Nothing here is used by Raven yet.
+
+| Direction | What it stands for | Colours | Type of the name |
+| --- | --- | --- | --- |
+| Bird | A quotation mark that is a raven: Raven answers in your documents' own words | Aubergine, violet, highlighter yellow | Bricolage Grotesque |
+| Feather | A feather made of lines of text, with the one that proves the answer lit | Petrol, grey blue, sea green | Newsreader |
+| Beam | A light on the exact words. It has no bird in it, so it fits any name | Midnight blue, amber | Unbounded |
+
+- `marks.py` draws every sign from numbers: in colour, in one colour, small, and on its icon tile. Below 48 pixels it uses a simpler drawing, because fine lines turn to fog there.
+- `boards.py` puts them on pages for a design canvas: the logo, Windows icons, one colour, the app, the first start and a download page.
+- All of it is dark. In each direction words have at least 7 to 1 against what is behind them, and edges at least 3 to 1.
+- All signs are original drawings. The three typefaces are under the SIL Open Font License, which allows a sale.
+
+The product name is still open, so the word "Raven" on these pages may change.
