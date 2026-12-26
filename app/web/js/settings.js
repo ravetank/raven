@@ -32,7 +32,10 @@ function tip(title, inside) {
   function open(now) {
     bubble.hidden = !now;
     mark.setAttribute('aria-expanded', String(now));
-    if (!now) return;
+    if (now) { put(); addEventListener('resize', put); } else removeEventListener('resize', put);
+  }
+  function put() {
+    if (!bubble.isConnected) { removeEventListener('resize', put); return; }
     bubble.style.left = '';
     const over = bubble.getBoundingClientRect().right - document.documentElement.clientWidth + 12;
     if (over > 0) bubble.style.left = `${-12 - over}px`;
@@ -214,6 +217,7 @@ export async function show(page, which = '', first = '') {
 
   function changed() {
     learn({ waiting: told.waiting });
+    if (starting) { wait.hidden = false; wait.replaceChildren(h('p', { role: 'status' }, `${state.name} starts again …`)); return; }
     wait.hidden = !told.waiting;
     wait.replaceChildren(...(told.waiting ? [h('p', { class: 'grow' }, h('b', {}, `${count(told.waiting, 'new setting')} saved. `), `${state.name} uses ${told.waiting === 1 ? 'it' : 'them'} after a short new start${atWork().length ? ', and then goes on reading' : ''}.`),
       h('div', { class: 'row' }, button('Take the last change back', async () => { told = await post('settings/undo'); changed(); draw(); say('Taken back.'); }, 'btn bare'), button('Use now', () => use(wait), 'btn go'))] : []));
@@ -282,7 +286,9 @@ export async function show(page, which = '', first = '') {
 }
 
 /** Start the engine again with what was saved. It can answer at another address after that. */
+let starting = false; // while it starts again, no page offers that a second time
 export async function use(beside) {
+  if (starting) return;
   const words = h('p', { role: 'status' }, `${state.name} starts again …`);
   beside.replaceChildren(words);
   const { settings } = told ?? await get('settings'), port = settings.find((each) => each.name === 'API_PORT').value;
@@ -293,8 +299,7 @@ export async function use(beside) {
     setTimeout(() => { location.href = there; }, 12000);
     return;
   }
-  await restart();
-  say(`${state.name} uses the new settings.`);
-  dispatchEvent(new HashChangeEvent('hashchange'));
-  await refresh();
+  starting = true;
+  try { await restart(); } finally { starting = false; dispatchEvent(new HashChangeEvent('hashchange')); }
+  say(state.went_back ? `${state.name} couldn’t start with them, and went back to the ones before.` : `${state.name} uses the new settings.`);
 }
