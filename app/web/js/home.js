@@ -65,5 +65,8 @@ export function show(page) {
       side)));
   fill();
   if (matchMedia('(min-width: 900px)').matches) box.field.focus();
-  return listen(collections);
+  const news = () => { if (shown <= PAGE && !list.contains(document.activeElement)) fill(); }; // a question was noted, or has its answer now
+  addEventListener('asked', news);
+  const leave = listen(collections);
+  return () => { leave(); removeEventListener('asked', news); };
 }
