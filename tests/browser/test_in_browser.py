@@ -128,7 +128,7 @@ def test_it_is_dark_from_the_first_picture(browser, full):
     page.goto(full, wait_until="commit")
     for _ in range(8):
         shown = Image.open(BytesIO(page.screenshot())).convert("L").resize((50, 35))
-        assert max(shown.getdata()) < 235 and sum(shown.getdata()) / (50 * 35) < 70
+        assert max(shown.get_flattened_data()) < 235 and sum(shown.get_flattened_data()) / (50 * 35) < 70
         page.wait_for_timeout(40)
     context.close()
 
@@ -153,10 +153,10 @@ def test_a_question_and_its_proof(page):
     assert page.get_by_role("button", name="Stop").is_visible(), "the words have to come while the answer is still being written"
     picture(page, "writing")
     answered(page)
-    assert re.search(r"#/q/\w", page.url)
+    assert re.search(r"#/q/[\w-]", page.url)
     expect(page.locator(".proof mark").first).to_be_visible()
     expect(page.locator(".answer .weak").first).to_contain_text("9,417")
-    expect(page.locator(".answer")).to_contain_text("<img src=x onerror=alert(1)>")
+    expect(page.locator(".answer").first).to_contain_text("<img src=x onerror=alert(1)>")
     assert page.locator(".answer img, .answer a[href^=javascript]").count() == 0
     looks_right(page, "answer")
 
@@ -236,7 +236,7 @@ def test_a_follow_up_knows_what_went_before(page):
     expect(page.get_by_role("button", name="Copy with sources")).to_have_count(2, timeout=30000)
     looks_right(page, "follow-up")
     page.get_by_role("link", name="All questions").click()
-    expect(page.locator("li .pick").first).to_contain_text("1 follow-up")
+    expect(page.locator("a[href^='#/q/']").first).to_contain_text("1 follow-up")
 
 
 def test_stop_keeps_what_was_written(page):

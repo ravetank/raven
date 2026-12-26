@@ -235,7 +235,7 @@ class Turn {
     const { check, sources } = this.turn;
     if (!check || (!check.checked && !check.problem)) return null;
     if (check.problem) return h('p', { class: 'soft' }, `This answer couldn’t be checked: ${check.problem}`);
-    if (!check.weak.length) return h('p', { class: 'row' }, h('span', { class: 'tag' }, check.checked === 1 ? 'The sentence is backed by your documents' : `All ${check.checked} sentences are backed by your documents`));
+    if (!check.weak.length) return h('p', { class: 'row' }, h('span', { class: 'tag' }, check.checked === 1 ? 'The sentence is backed by your documents' : `${check.checked === 2 ? 'Both' : `All ${check.checked}`} sentences are backed by your documents`));
     return h('div', { class: 'card stack' }, h('h2', {}, `${check.checked - check.weak.length} of ${count(check.checked, 'sentence')} ${check.checked - check.weak.length === 1 ? 'is' : 'are'} backed by your documents`),
       check.weak.map((one) => h('div', { class: 'stack' }, h('p', {}, h('span', { class: 'weak' }, readable(one.sentence))), h('p', {}, `${capital(readable(one.why))}.`),
         h('div', { class: 'row' }, sources.some((each) => each.number === one.number) && button('See what the source says', () => this.about.choose(one.number, this.markFor(one))), button('Leave it out', () => this.leaveOut(one), 'btn bare')))));

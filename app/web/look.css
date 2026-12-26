@@ -43,7 +43,7 @@ ul.card,ul.bare-list,ol.bare-list{list-style:none;padding-block:2px}ul.bare-list
 .btn:disabled{opacity:.55;cursor:default}
 input[type=text],input[type=password],input[type=search],input[type=url],input[type=number],textarea,select{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--edge);border-radius:10px;min-height:46px;padding:9px 13px;width:100%}
 input[type=checkbox],input[type=radio]{width:22px;height:22px;margin:0;flex:none;accent-color:var(--main)}
-textarea{resize:vertical;field-sizing:content;max-height:50vh}select{width:auto;min-width:0;max-width:100%;text-overflow:ellipsis}
+textarea{resize:vertical;field-sizing:content;max-height:50vh}select{width:auto;min-width:0;max-width:100%;text-overflow:ellipsis;appearance:none;padding-right:38px;background:linear-gradient(45deg,transparent 50%,var(--soft) 50%) right 20px top 52%/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,var(--soft) 50%) right 14px top 52%/6px 6px no-repeat,var(--card)}
 label{font-weight:700}::placeholder{color:var(--soft);opacity:1}
 .card input[type=text],.card input[type=search],.card textarea,.card input[type=password]{background:var(--bg)}
 .ask-box{gap:14px;padding:26px 28px}.ask-box textarea{font-size:20px;line-height:1.4;min-height:78px}#where,#into{max-width:min(100%,24em)}
