@@ -22,7 +22,7 @@ const kindOfLink = (source) => (source.second !== null && source.second !== unde
 export function passages(source, quotes = []) {
   const text = source.excerpt || '';
   const places = quotes.map((quote) => findQuote(text, quote)).filter(Boolean);
-  const sheet = h('div', { class: 'card sheet' }, h('div', { class: 'answer' }, new Shower(null, { headings: 4 }).all(blocks(marked(text, places, PROOF)))));
+  const sheet = h('div', { class: 'card sheet' }, h('div', { class: 'answer' }, new Shower(null, { headings: 3 }).all(blocks(marked(text, places, PROOF)))));
   const missing = quotes.length > places.length && quotes.filter((quote) => !findQuote(text, quote));
   return [missing && missing.length ? h('p', {}, h('mark', {}, missing[0])) : null, sheet];
 }

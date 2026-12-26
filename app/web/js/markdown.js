@@ -7,6 +7,9 @@ export const WEAK = ['\uE000', '\uE001'], PROOF = ['\uE002', '\uE003'];
 const HIDDEN = /[\uE000-\uE003]/g;
 const LINE = /^([\uE000-\uE003]*)/;
 
+/** The engine writes "<" as "&lt;", for chat apps that show HTML. This one doesn't. */
+export const readable = (words) => words.replace(/&(lt|gt|amp|quot);/g, (_, name) => ({ lt: '<', gt: '>', amp: '&', quot: '"' })[name]);
+
 /** The text cut into blocks: paragraphs, lists, tables, code. */
 export function blocks(text) {
   const lines = text.replace(/\r\n?/g, '\n').split('\n'), found = [];
@@ -136,7 +139,7 @@ export class Shower {
   }
 
   plain(words, tag = '') {
-    if (!tag) words = words.replace(/&(lt|gt|amp|quot);/g, (_, name) => ({ lt: '<', gt: '>', amp: '&', quot: '"' })[name]); // the engine writes "<" this way, for chat apps that show HTML
+    if (!tag) words = readable(words);
     let made = tag ? h(tag, {}, words) : words;
     if (this.on.weak) made = h('span', { class: 'weak' }, made);
     if (this.on.proof) made = h('mark', {}, made);
