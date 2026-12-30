@@ -30,8 +30,8 @@ def main(address: str, model: str, question: str) -> int:
         print("Asked:", said.status_code, said.text[:300])
         chat = said.json()["chat_id"]
         message: dict = {}
-        for _ in range(120):
-            time.sleep(5)
+        for _ in range(200):
+            time.sleep(3)  # not 5: Open WebUI closes a quiet connection after 5 seconds, just when it would be used again
             message = web.get(f"{address}/api/v1/chats/{chat}", timeout=60).json()["chat"]["history"]["messages"].get(answered, {})
             if message.get("done"):
                 break
