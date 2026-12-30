@@ -1,0 +1,24 @@
+<main class="main">
+<div class="row between"><a href="Home.dc.html">All questions</a><span class="soft">Synths, 9 documents</span></div>
+<div class="stack" style="gap: 18px; max-width: 40em">
+<h1>How do I wipe a Tern 3 back to factory, and what do I lose?</h1>
+<ol class="stack soft" aria-label="What is done so far" style="list-style: none; padding: 0; gap: 4px"><li>Found 10 passages in 3 documents</li><li>Looked again for “own patches” and “locked”</li><li style="color: var(--ink)"><b>Writing the answer</b>, 9 seconds so far</li></ol>
+<sc-if value="{{ going }}" hint-placeholder-val="{{ true }}"><p style="font-size: 18px">Turn the Tern 3 off, hold HOME for five seconds while connecting power, and turn it on. Keep holding until the display says RESET.<button class="cite" type="button" aria-label="Source 1, Tern 3 manual" aria-pressed="true">1</button> You lose your own patches and <span aria-hidden="true" style="display: inline-block; width: 10px; height: 1em; vertical-align: -2px; background: var(--main)"></span></p>
+<div class="row"><button class="btn" type="button" onClick="{{ stop }}">Stop</button><span class="soft">or press Escape. What is written stays.</span></div></sc-if>
+<sc-if value="{{ stopped }}" hint-placeholder-val="{{ false }}"><p style="font-size: 18px">Turn the Tern 3 off, hold HOME for five seconds while connecting power, and turn it on. Keep holding until the display says RESET.<button class="cite" type="button" aria-label="Source 1, Tern 3 manual" aria-pressed="true">1</button> You lose your own patches and</p>
+<div class="card row between" role="status"><p class="grow"><b>You stopped this answer.</b> It isn’t whole, and it wasn’t checked.</p><button class="btn go" type="button" onClick="{{ again }}">Ask again</button></div></sc-if>
+</div>
+</main>
+<aside class="stack" aria-label="What was found" style="flex: 1 1 520px; min-width: 0; background: var(--well); padding: 32px clamp(16px, 2.4vw, 32px); gap: 16px">
+<h2>What was found</h2><p class="soft">You can read these while the answer is being written.</p>
+<ol class="card rule" style="list-style: none; padding: 2px 22px">
+<li><button class="pick" type="button" style="font: inherit; text-align: left; border: 0; background: none; cursor: pointer"><b>1. Tern 3 owner’s manual</b><span class="soft">Section “Factory reset”</span></button></li>
+<li><button class="pick" type="button" style="font: inherit; text-align: left; border: 0; background: none; cursor: pointer"><b>2. Tern 3 owner’s manual</b><span class="soft">Section “Patches”</span></button></li>
+<li><button class="pick" type="button" style="font: inherit; text-align: left; border: 0; background: none; cursor: pointer"><b>3. Studio notes</b><span class="soft">Section “Patches I keep going back to”</span></button></li></ol>
+</aside>
+<script>
+  state = { on: true };
+  values() {
+    return { going: this.state.on, stopped: !this.state.on, stop: () => this.setState({ on: false }), again: () => this.setState({ on: true }) };
+  }
+</script>

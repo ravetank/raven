@@ -1,0 +1,45 @@
+<main class="main">
+<div class="row between"><h1>Settings</h1><div class="row" style="gap: 8px"><a class="btn go" href="Settings.dc.html" aria-current="page">Simple</a><a class="btn" href="Advanced.dc.html">Everything</a><button class="btn bare" type="button">Reset all</button></div></div>
+<div class="stack" style="gap: 6px; max-width: 560px"><label for="find">Find a setting</label><input type="text" id="find" placeholder="Try “model”, “offline” or “slower”" onChange="{{ search }}"></div>
+<p class="soft" role="status">{{ told }}</p>
+<div class="card rule" style="padding: 4px 24px">
+<sc-for list="{{ settings }}" as="one" hint-placeholder-count="6"><div class="row" style="padding: 20px 0; gap: 14px 32px; align-items: flex-start">
+<div class="stack" style="gap: 4px; flex: 1 1 360px; min-width: 0"><label for="{{ one.id }}" style="font-size: 18px">{{ one.name }}</label><p id="{{ one.about }}">{{ one.says }}</p><p class="soft">{{ one.normal }}</p></div>
+<div class="stack" style="gap: 6px; flex: 0 1 300px; min-width: 0">
+<sc-if value="{{ one.choices }}" hint-placeholder-val="{{ true }}"><select id="{{ one.id }}" aria-describedby="{{ one.about }}"><sc-for list="{{ one.choices }}" as="choice" hint-placeholder-count="2"><option>{{ choice }}</option></sc-for></select></sc-if>
+<sc-if value="{{ one.number }}" hint-placeholder-val="{{ false }}"><input type="text" inputMode="numeric" id="{{ one.id }}" aria-describedby="{{ one.about }}" value="{{ one.now }}" onChange="{{ one.type }}"></sc-if>
+<sc-if value="{{ one.wrong }}" hint-placeholder-val="{{ false }}"><p role="alert" style="color: var(--warn)">{{ one.wrong }}</p></sc-if>
+<sc-if value="{{ one.changed }}" hint-placeholder-val="{{ false }}"><button class="btn bare" type="button" style="align-self: flex-start" onClick="{{ one.reset }}">Reset to 10</button></sc-if>
+</div></div></sc-for>
+</div>
+</main>
+<script>
+  state = { find: '', passages: '180' };
+  values() {
+    const { find, passages } = this.state;
+    const n = Number(passages);
+    const wrong = !/^\d+$/.test(passages) || n < 1 ? 'Give a whole number from 1 to 100. Raven still uses 10.'
+      : n > 100 ? 'Give 100 at most. Raven still uses 10.' : '';
+    const all = [
+      { name: 'Model that writes answers', says: 'It reads the passages Raven found and writes the reply. A bigger one writes better and slower.', normal: 'Normally the first one Raven finds on this PC.', choices: ['Mistral Small, TabbyAPI on this PC', 'A model from llama.cpp', 'A paid service, with my key'] },
+      { name: 'Model that finds the passages', says: 'It turns text into something Raven can search by meaning. Changing it means every collection is read again, about 12 minutes for yours. The old one keeps answering until then.', normal: 'Normally the winner of Raven’s own comparison for your size of PC.', choices: ['Raven’s pick for this PC', 'Another one on this PC', 'A paid service, with my key'] },
+      { name: 'Passages sent with a question', says: 'More of them catch more detail and make the answer slower.', normal: 'Normally 10.', number: true },
+      { name: 'Look again before answering', says: 'The model says what is still missing, and Raven searches for that too. Better answers to hard questions, a little slower.', normal: 'Normally on.', choices: ['On', 'Off'] },
+      { name: 'Stay offline', says: 'Nothing goes out at all: no web research and no paid models.', normal: 'Normally off. Your documents stay on this PC either way.', choices: ['Off', 'On'] },
+      { name: 'Search service for research', says: 'It finds web pages. Your search words go to the one you pick, never your documents.', normal: 'Normally none, until you add a key.', choices: ['None, I give the links', 'Tavily', 'Exa', 'Brave', 'My own SearXNG'] },
+      { name: 'Instructions for the model', says: 'What Raven tells the model before each answer, such as the tone or the language.', normal: 'Normally short, with links to the sources.', choices: ['Raven’s own', 'Mine'] },
+      { name: 'Remember my questions', says: 'Raven keeps your questions and its answers on this PC, so that you can go back to them.', normal: 'Normally on.', choices: ['On', 'Off'] },
+      { name: 'Colours', says: 'Dark, light, or the same as Windows.', normal: 'Normally dark.', choices: ['Dark', 'Light', 'Same as Windows'] },
+    ];
+    const shown = all.filter((one) => `${one.name} ${one.says}`.toLowerCase().includes(find.trim().toLowerCase()));
+    return {
+      told: find.trim() ? `${shown.length} of the ${all.length} on this drawing match` : 'Changes are saved at once. Raven starts itself again to use them, which takes a few seconds.',
+      search: (event) => this.setState({ find: event.target.value }),
+      settings: shown.map((one) => {
+        const id = one.name.toLowerCase().replace(/[^a-z]+/g, '-');
+        return { ...one, id, about: `${id}-about`, now: passages, wrong: one.number ? wrong : '', changed: one.number && passages !== '10',
+          type: (event) => this.setState({ passages: event.target.value }), reset: () => this.setState({ passages: '10' }) };
+      }),
+    };
+  }
+</script>

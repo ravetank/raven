@@ -1,0 +1,158 @@
+title = "Raven app screens"
+made = "2026-12-24T00:30:00Z"
+
+[notes.made-up]
+x = -520
+y = 0
+w = 400
+text = "The documents, numbers and websites on these screens are invented. Raven always opens dark. Light is a switch in Settings, for people who want it."
+
+[[rows]]
+title = "Start, and add documents"
+[[rows.screens]]
+name = "Main"
+title = "First start"
+w = 1280
+h = 920
+[[rows.screens]]
+name = "Add"
+title = "Adding documents"
+menu = "Library"
+w = 1440
+h = 900
+[[rows.screens]]
+name = "Library"
+title = "Library, with many collections and documents"
+menu = "Library"
+w = 1440
+h = 960
+[[rows.screens]]
+name = "LibraryEmpty"
+title = "Library, with nothing in it"
+menu = "Library"
+w = 1440
+h = 640
+
+[[rows]]
+title = "Ask, and see the proof"
+[[rows.screens]]
+name = "Home"
+title = "Home: ask, and go back to earlier questions"
+menu = "Home"
+w = 1440
+h = 940
+[[rows.screens]]
+name = "Writing"
+title = "While the answer is being written"
+menu = "Home"
+w = 1440
+h = 760
+[[rows.screens]]
+name = "Ask"
+title = "An answer beside its source"
+menu = "Home"
+w = 1440
+h = 920
+[[rows.screens]]
+name = "AskVideo"
+title = "A source that is a video"
+menu = "Home"
+w = 1440
+h = 790
+[[rows.screens]]
+name = "AskNothing"
+title = "When the documents don’t say"
+menu = "Home"
+w = 1440
+h = 640
+[[rows.screens]]
+name = "Trouble"
+title = "When something breaks"
+menu = "Home"
+w = 1440
+h = 800
+[[rows.screens]]
+name = "Phone"
+title = "On a phone"
+w = 390
+h = 844
+fixed = true
+
+[[rows]]
+title = "Find what you don’t have yet"
+[[rows.screens]]
+name = "Research"
+title = "Say what you want to know"
+menu = "Research"
+w = 1440
+h = 820
+[[rows.screens]]
+name = "Results"
+title = "Sources, sorted by how well they fit"
+menu = "Research"
+sent = "Only your web research leaves this PC."
+w = 1440
+h = 1040
+[[rows.screens]]
+name = "Agree"
+title = "Agreed, disputed, single source"
+menu = "Research"
+sent = "Only your web research leaves this PC."
+w = 1440
+h = 880
+[[rows.screens]]
+name = "Gaps"
+title = "What a collection is missing"
+menu = "Library"
+sent = "Only your web research leaves this PC."
+w = 1440
+h = 930
+
+[[rows]]
+title = "Facts, tuning, connections and settings"
+[[rows.screens]]
+name = "Facts"
+title = "Facts with their version and date"
+menu = "Facts"
+sent = "Only your web research leaves this PC."
+w = 1440
+h = 900
+[[rows.screens]]
+name = "Quality"
+title = "How good is it on my documents?"
+menu = "Quality"
+sent = "Only your web research leaves this PC."
+w = 1440
+h = 1000
+[[rows.screens]]
+name = "Connect"
+title = "Connections"
+menu = "Connect"
+sent = "Only your web research leaves this PC."
+w = 1440
+h = 1130
+[[rows.screens]]
+name = "Settings"
+title = "Settings"
+menu = "Settings"
+sent = "Only your web research leaves this PC."
+w = 1440
+h = 1640
+[[rows.screens]]
+name = "Advanced"
+title = "Every setting, for people who want them"
+menu = "Settings"
+sent = "Only your web research leaves this PC."
+w = 1440
+h = 1720
+[[rows.screens]]
+name = "Help"
+title = "How the longer explanations open"
+w = 1440
+h = 860
+[[rows.screens]]
+name = "Keys"
+title = "Keyboard shortcuts"
+menu = "Home"
+w = 1440
+h = 640
