@@ -164,7 +164,7 @@ def holds(passage: str, quote: str) -> bool:
 
 def same_file(stored: str, wanted: str) -> bool:
     """
-    Whether a stored document is the one a quote names. Raven's readers add
+    Whether a stored document is the one a quote names. Proofcrow's readers add
     .md or .txt to the original's name, and the original may be in a folder.
     """
     names = {stored, re.sub(r"\.(md|txt)$", "", stored)}

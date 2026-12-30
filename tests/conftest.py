@@ -1,4 +1,4 @@
-"""Shared fixtures: an isolated Raven with its own data folder for every test."""
+"""Shared fixtures: an isolated Proofcrow with its own data folder for every test."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def pytest_collection_modifyitems(config, items: list) -> None:
 
 
 class Raven:
-    """Raven's modules, loaded against a throwaway data folder."""
+    """Proofcrow's modules, loaded against a throwaway data folder."""
 
     def __init__(self, data: Path, ollama: FakeOllama, model: FakeModelServer, monkeypatch) -> None:
         self.data = data
@@ -54,7 +54,7 @@ class Raven:
         self.load()
 
     def load(self) -> None:
-        """Load Raven afresh, as a restart of the service would."""
+        """Load Proofcrow afresh, as a restart of the service would."""
         for name in [n for n in sys.modules if n == "app" or n.startswith("app.")]:
             del sys.modules[name]
         self.settings = importlib.import_module("config.settings")
@@ -159,7 +159,7 @@ def raven(tmp_path, monkeypatch):
 
 @pytest.fixture
 def filled(raven):
-    """A Raven with the default collection and one other."""
+    """A Proofcrow with the default collection and one other."""
     raven.add("risuai_docs", {
         "lorebook.md": "# Lorebook\n\nA lorebook entry activates when its trigger key appears in the chat.",
         "regex.md": "# Regex scripts\n\nA regex script rewrites the text of each message.",

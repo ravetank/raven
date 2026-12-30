@@ -1,7 +1,7 @@
 """
 app/installed.py
-Installs Raven for one person, without an administrator, and takes care of its
-versions. It uses nothing but Python itself, because it runs before Raven's
+Installs Proofcrow for one person, without an administrator, and takes care of its
+versions. It uses nothing but Python itself, because it runs before Proofcrow's
 packages are there:
 
     uv run --no-project --python 3.13 app/installed.py install
@@ -25,7 +25,7 @@ from pathlib import Path
 PYTHON = "3.13"
 KEEP = 2                 # versions, so that there is one to go back to
 DONE = ".installed"      # the last file written, so a version without it was broken off
-LEAVE_OUT = {"data", ".git", ".github", ".venv", "tests", "benchmark", "tools", "__pycache__", ".pytest_cache", ".ruff_cache"}
+LEAVE_OUT = {"data", ".git", ".github", ".venv", "tests", "benchmark", "design", "tools", "__pycache__", ".pytest_cache", ".ruff_cache"}
 WINDOWS = sys.platform == "win32"
 # A card's generation, as CUDA counts it
 TURING, BLACKWELL = 7.5, 10.0
@@ -40,7 +40,7 @@ class Problem(Exception):
 
 
 def place() -> Path:
-    """Raven's folder."""
+    """Proofcrow's folder."""
     if there := os.environ.get("RAVEN_PLACE"):
         return Path(there).resolve()
     if WINDOWS:
@@ -135,24 +135,24 @@ def cards() -> list[tuple[str, float, int]]:
 def build_for(found: list[tuple[str, float, int]]) -> tuple[str, str]:
     """Which PyTorch these cards need, and what to say about it."""
     if not found:
-        return "cpu", "There is no NVIDIA card here, so Raven's own models run on the processor."
+        return "cpu", "There is no NVIDIA card here, so Proofcrow's own models run on the processor."
     names, driver = ", ".join(name for name, _, _ in found), found[0][2]
     oldest, newest = min(each[1] for each in found), max(each[1] for each in found)
     if newest >= BLACKWELL:
         old = [name for name, kind, _ in found if kind < TURING]
         if driver < DRIVER_FOR_13:
-            return "cpu", f"{names} needs NVIDIA driver {DRIVER_FOR_13} or newer, and this is {driver}. Until you update it and install Raven " \
+            return "cpu", f"{names} needs NVIDIA driver {DRIVER_FOR_13} or newer, and this is {driver}. Until you update it and install Proofcrow " \
                           "again, its own models run on the processor."
-        return "cu132", f"Raven uses {names}." + (f" It can't use {', '.join(old)} beside it, because no PyTorch covers both." if old else "")
+        return "cu132", f"Proofcrow uses {names}." + (f" It can't use {', '.join(old)} beside it, because no PyTorch covers both." if old else "")
     if oldest >= TURING and driver >= DRIVER_FOR_13:
-        return "cu132", f"Raven uses {names}."
+        return "cu132", f"Proofcrow uses {names}."
     if driver >= DRIVER_FOR_12:
-        return "cu126", f"Raven uses {names}."
-    return "cpu", f"The NVIDIA driver {driver} is too old for {names}. Until you update it and install Raven again, its own models run on the processor."
+        return "cu126", f"Proofcrow uses {names}."
+    return "cpu", f"The NVIDIA driver {driver} is too old for {names}. Until you update it and install Proofcrow again, its own models run on the processor."
 
 
 def _environment(home: Path) -> dict[str, str]:
-    """For uv: everything it fetches stays in Raven's folder, so that removing Raven removes it."""
+    """For uv: everything it fetches stays in Proofcrow's folder, so that removing Proofcrow removes it."""
     kept = {name: value for name, value in os.environ.items() if name not in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME", "UV_PROJECT_ENVIRONMENT")}
     return kept | {
         "UV_PYTHON_INSTALL_DIR": str(home / "python"), "UV_CACHE_DIR": str(home / "cache"), "UV_PYTHON_PREFERENCE": "only-managed",
@@ -164,7 +164,7 @@ def install(source: Path, home: Path, uv: Path, build: str = "", data: Path | No
     """Put the version in `source` beside the others, try it, and only then switch to it."""
     version = tomllib.loads((source / "pyproject.toml").read_text("utf-8"))["project"]["version"]
     there, before = home / "versions" / version, current(home)
-    print(f"Installing Raven {version} in {home}")
+    print(f"Installing Proofcrow {version} in {home}")
     if source.resolve() != there.resolve():
         if there.exists() and before != version:
             shutil.rmtree(there)  # one that was broken off, or is installed once more
@@ -176,7 +176,7 @@ def install(source: Path, home: Path, uv: Path, build: str = "", data: Path | No
         shutil.copy2(uv, own_uv)
 
     choice, why = (build, f"PyTorch as you asked: {build}.") if build else build_for(cards())
-    print(f"{why}\nFetching Python and Raven's packages. That is {'about 1 GB' if choice == 'cpu' else '3 to 4 GB'} the first time ...", flush=True)
+    print(f"{why}\nFetching Python and Proofcrow's packages. That is {'about 1 GB' if choice == 'cpu' else '3 to 4 GB'} the first time ...", flush=True)
     done = subprocess.run([str(own_uv), "sync", "--locked", "--no-dev", "--extra", choice, "--python", PYTHON, "--project", str(there)],
                           env=_environment(home))
     if done.returncode:
@@ -189,7 +189,7 @@ def install(source: Path, home: Path, uv: Path, build: str = "", data: Path | No
     done = subprocess.run([str(_python_in(there)), "-c", TRY],
                           cwd=there, env=_for_raven(home), capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode:
-        raise Problem(f"Raven {version} doesn't run here. {_unchanged(before, version)}\n{done.stderr[-2000:]}")
+        raise Problem(f"Proofcrow {version} doesn't run here. {_unchanged(before, version)}\n{done.stderr[-2000:]}")
 
     (there / DONE).write_text(json.dumps({"build": choice, "on": time.strftime("%Y-%m-%d")}), "utf-8")
     use(home, version)
@@ -198,14 +198,14 @@ def install(source: Path, home: Path, uv: Path, build: str = "", data: Path | No
     _launchers(home)
     for old in set(versions(home)) - {version, before or version, *versions(home)[-KEEP:]}:
         shutil.rmtree(home / "versions" / old, ignore_errors=True)
-    print(f"\n✓ Raven {version} is installed." + (f" 'raven rollback' goes back to {before}." if before and before != version else ""))
+    print(f"\n✓ Proofcrow {version} is installed." + (f" 'raven rollback' goes back to {before}." if before and before != version else ""))
     return version
 
 
 def _unchanged(before: str, version: str = "") -> str:
     if before == version:
         return "This version may not work until it is installed again."
-    return f"Raven {before} is still the one in use, and works as before." if before else "Nothing was changed."
+    return f"Proofcrow {before} is still the one in use, and works as before." if before else "Nothing was changed."
 
 
 def data_folder(home: Path) -> Path:
@@ -224,7 +224,7 @@ def _for_raven(home: Path) -> dict[str, str]:
 
 IN_WINDOWS = """\
 @echo off\r
-rem Starts the version of Raven that is in use\r
+rem Starts the version of Proofcrow that is in use\r
 setlocal\r
 for %%I in ("%~dp0..") do set "RAVEN_PLACE=%%~fI"\r
 set /p RAVEN_VERSION=<"%RAVEN_PLACE%\\current"\r
@@ -237,7 +237,7 @@ exit /b %ERRORLEVEL%\r
 
 IN_LINUX = """\
 #!/bin/sh
-# Starts the version of Raven that is in use
+# Starts the version of Proofcrow that is in use
 RAVEN_PLACE={place}
 export RAVEN_PLACE
 version=$(cat "$RAVEN_PLACE/current") || exit 1
@@ -252,7 +252,7 @@ exec "$RAVEN_PLACE/versions/$version/.venv/bin/python" "$RAVEN_PLACE/versions/$v
 MENU_ENTRY = """\
 [Desktop Entry]
 Type=Application
-Name=Raven
+Name=Proofcrow
 Comment=Ask your own documents
 Exec="{place}/bin/raven" open
 Icon={place}/bin/raven.png
@@ -281,7 +281,7 @@ def _launchers(home: Path) -> None:
         link.unlink(missing_ok=True)
         link.symlink_to(home / "bin" / "raven")
     else:
-        print(f"! There is another 'raven' at {link}, so it stays. Raven's own is {home / 'bin' / 'raven'}")
+        print(f"! There is another 'raven' at {link}, so it stays. Proofcrow's own is {home / 'bin' / 'raven'}")
     if _window_in(home / "bin").exists():
         icon = home / "versions" / current(home) / "app" / "web" / "icons" / "icon-512.png"
         shutil.copy2(icon, home / "bin" / "raven.png")
@@ -302,17 +302,17 @@ def rollback(home: Path, version: str = "") -> str:
         last = ""
     chosen = version or (last if last in others else others[-1] if others else "")
     if not chosen:
-        raise Problem(f"Raven {now} is the only version here, so there is nothing to go back to.")
+        raise Problem(f"Proofcrow {now} is the only version here, so there is nothing to go back to.")
     use(home, chosen)
     _write(home / "previous", now + "\n")
     return chosen
 
 
 def remove(home: Path, data_too: bool = False) -> Path | None:
-    """Remove Raven. Your data stays, and where it is comes back, unless you ask for that to go too."""
+    """Remove Proofcrow. Your data stays, and where it is comes back, unless you ask for that to go too."""
     kept = data_folder(home)
     if not versions(home) and not (home / "current").exists():
-        raise Problem(f"There is no Raven in {home}")
+        raise Problem(f"There is no Proofcrow in {home}")
     if not WINDOWS:
         link = _commands_folder() / "raven"
         if link.is_symlink() and home in link.readlink().parents:
@@ -345,24 +345,24 @@ def commands(command) -> None:
         return 0
 
     def back(given: argparse.Namespace) -> int:
-        return _say(lambda: f"Raven {rollback(home, given.to)} is in use now. If Raven is running, restart it: raven stop, and raven start")
+        return _say(lambda: f"Proofcrow {rollback(home, given.to)} is in use now. If Proofcrow is running, restart it: raven stop, and raven start")
 
     def gone(given: argparse.Namespace) -> int:
         from app import autostart
 
         folder = data_folder(home)
         if given.data_too:
-            print(f"This also deletes your collections, documents in Raven and settings in {folder}, for good.")
+            print(f"This also deletes your collections, documents in Proofcrow and settings in {folder}, for good.")
             if input("Type 'delete' to go on: ").strip() != "delete":
                 print("Nothing was removed.")
                 return 1
         autostart.switch(False)
-        return _say(lambda: f"Raven is removed. Your data is still in {kept}" if (kept := remove(home, given.data_too)) else "Raven and its data are removed.")
+        return _say(lambda: f"Proofcrow is removed. Your data is still in {kept}" if (kept := remove(home, given.data_too)) else "Proofcrow and its data are removed.")
 
     command("versions", show, "list the versions that are installed")
     command("rollback", back, "go back to the version before").add_argument("--to", default="", metavar="VERSION")
     if not WINDOWS:  # there it is under Settings, Apps
-        command("uninstall", gone, "remove Raven, and keep your data").add_argument("--data-too", action="store_true", help="delete your data as well")
+        command("uninstall", gone, "remove Proofcrow, and keep your data").add_argument("--data-too", action="store_true", help="delete your data as well")
 
 
 def _say(do) -> int:
@@ -377,9 +377,9 @@ def _say(do) -> int:
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="Install Raven, or take care of its versions")
+    parser = argparse.ArgumentParser(description="Install Proofcrow, or take care of its versions")
     parser.add_argument("what", choices=["install", "rollback", "remove"])
-    parser.add_argument("--uv", type=Path, help="the uv program that came with Raven")
+    parser.add_argument("--uv", type=Path, help="the uv program that came with Proofcrow")
     parser.add_argument("--build", default="", choices=["", "cpu", "cu126", "cu132"], help="PyTorch for these cards, instead of what fits")
     parser.add_argument("--data", type=Path, help="a folder for your data, such as one on a larger disk")
     given = parser.parse_args()
@@ -388,10 +388,10 @@ def main() -> int:
         if given.what == "install":
             uv = given.uv or Path(shutil.which("uv") or "")
             if not uv.is_file():
-                raise Problem("The uv program that installs Raven's packages isn't here.")
+                raise Problem("The uv program that installs Proofcrow's packages isn't here.")
             install(Path(__file__).resolve().parent.parent, home, uv, given.build, given.data)
         elif given.what == "rollback":
-            print(f"Raven {rollback(home)} is in use now")
+            print(f"Proofcrow {rollback(home)} is in use now")
         else:
             remove(home)
     except Problem as problem:

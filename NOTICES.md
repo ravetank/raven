@@ -1,10 +1,10 @@
-# What Raven is made of
+# What Proofcrow is made of
 
-Raven stands on the work of the people below. This page is written by `tools/notices.py` from the locked list of packages, and a test sees to it that nothing is missing.
+Proofcrow stands on the work of the people below. This page is written by `tools/notices.py` from the locked list of packages, and a test sees to it that nothing is missing.
 
 ## In the download itself
 
-**uv** 0.11.32, by Astral Software Inc., which fetches everything else. It may be used under the MIT licence or the Apache licence 2.0, and Raven uses it under the first:
+**uv** 0.11.32, by Astral Software Inc., which fetches everything else. It may be used under the MIT licence or the Apache licence 2.0, and Proofcrow uses it under the first:
 
 ```
 MIT License
@@ -38,7 +38,7 @@ The Windows installer is made with [Inno Setup](https://jrsoftware.org) by Jorda
 
 ## Fetched by the installer, from their makers
 
-Raven doesn't pass these on. The installer fetches the locked versions, with Python from [python-build-standalone](https://github.com/astral-sh/python-build-standalone), and each one brings its own licence text into the `.venv` folder of the installed version. Which ones you have depends on your system and your graphics card.
+Proofcrow doesn't pass these on. The installer fetches the locked versions, with Python from [python-build-standalone](https://github.com/astral-sh/python-build-standalone), and each one brings its own licence text into the `.venv` folder of the installed version. Which ones you have depends on your system and your graphics card.
 
 | Package | Version | Licence |
 |---|---|---|

@@ -1,11 +1,11 @@
-"""Check that every installed package may be shipped with Raven, sold or free.
+"""Check that every installed package may be shipped with Proofcrow, sold or free.
 
     uv run python tools/check_licences.py          # fails on a licence that isn't on the list
     uv run python tools/check_licences.py --list   # also prints every package with its licence
 
 A licence is accepted when it asks for no more than a notice, or, for MPL-2.0,
 for sharing changes to the package's own files. A licence that would reach
-Raven's own code, such as the GPL or AGPL, fails the check.
+Proofcrow's own code, such as the GPL or AGPL, fails the check.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ def main() -> None:
         sys.exit("These packages have a licence that nobody has checked:\n" + "\n".join(
             f"  {name}: {licence}" for name, licence in sorted(refused.items())
         ))
-    print(f"All {len(found)} packages may be shipped with Raven.")
+    print(f"All {len(found)} packages may be shipped with Proofcrow.")
 
 
 if __name__ == "__main__":

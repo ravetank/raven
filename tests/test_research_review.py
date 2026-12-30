@@ -195,7 +195,7 @@ def test_a_page_beside_the_thing_gets_a_second_look(sorting, monkeypatch, fits, 
 
 @pytest.mark.parametrize("wanted, text, words, answer, becomes", [
     ("3.0 or newer", "In version 3.10 it also works.", "version 3.10", "yes", "yes"),
-    ("3.0 or newer", "In version 2.5 it doesn't.", "version 2.5", "yes", "no"),          # Raven compares by itself
+    ("3.0 or newer", "In version 2.5 it doesn't.", "version 2.5", "yes", "no"),          # Proofcrow compares by itself
     ("3.0 or newer", "In version 3.10 it also works.", "version 4.0", "yes", "unsaid"),  # which isn't on the page
     ("3.0 or newer", "It also works between 2 scenes.", None, "", "unsaid"),             # nothing that could tell it
     ("Broadwell-E", "It holds 4.4 GHz.", None, "", "unsaid"),
@@ -315,7 +315,7 @@ def test_videos_and_pdfs_are_collected_by_their_own_readers(desk, sorted_run, mo
         make("https://docs.example.com/a.pdf", "Service manual", "docs.example.com", "pdf", "x", 9),
     ]
     result = desk.review.collect(sorted_run, "x", [source.url for source in sorted_run.sources[-3:]])
-    assert result.missed == {"https://www.youtube.com/watch?v=00000000000": "The video has no captions that Raven can read."}
+    assert result.missed == {"https://www.youtube.com/watch?v=00000000000": "The video has no captions that Proofcrow can read."}
     folder = desk.settings.RAW_DIR / "x"
     assert (folder / "Tour.captions.json").exists()
     assert json.loads((folder / "Service_manual.meta.json").read_text("utf-8")) == {

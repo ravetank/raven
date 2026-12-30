@@ -1,4 +1,4 @@
-"""Offline mode: nothing connects to the internet, and Raven says why."""
+"""Offline mode: nothing connects to the internet, and Proofcrow says why."""
 
 import os
 import re
@@ -50,7 +50,7 @@ def test_offline_everything_on_this_computer_still_works(offline):
 def test_nothing_connects_to_the_internet_and_the_reason_is_given(offline, monkeypatch):
     for connect in (lambda: socket.getaddrinfo("api.example.com", 443), lambda: socket.create_connection(("8.8.8.8", 53), 1),
                     lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("8.8.8.8", 53))):
-        with pytest.raises(OSError, match="Raven is offline"):
+        with pytest.raises(OSError, match="Proofcrow is offline"):
             connect()
     offline.add("notes", {"fuse.md": "# Fuse\n\nThe fuse is 6.3 A."})
     monkeypatch.setattr(settings, "ANSWER_SERVER_URL", "https://api.example.com/v1")
@@ -72,7 +72,7 @@ def test_online_nothing_is_in_the_way(raven):
 def test_the_collectors_say_that_they_need_the_internet(program):
     done = subprocess.run([sys.executable, program, "--help"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
                           env=os.environ | {"RAVEN_OFFLINE": "1", "PYTHONIOENCODING": "utf-8"}, timeout=60)
-    assert done.returncode == 1 and "Raven is offline" in done.stderr
+    assert done.returncode == 1 and "Proofcrow is offline" in done.stderr
 
 
 SESSION = """

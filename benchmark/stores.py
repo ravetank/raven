@@ -4,7 +4,7 @@ Compares places to keep passages: how fast they take them in and find them, how
 often they find the right ones, and how much disk they need.
 
     uv run python -m benchmark.stores lancedb
-    uv pip install chromadb sqlite-vec      # the others don't come with Raven
+    uv pip install chromadb sqlite-vec      # the others don't come with Proofcrow
     uv run --no-sync python -m benchmark.stores chroma sqlite
 
 The vectors are made up, in a way that has the same shape as real ones: many
@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-SIZE = 1024  # numbers in a vector, as Raven's embedder makes
+SIZE = 1024  # numbers in a vector, as Proofcrow's embedder makes
 FOLDERS = 20
 QUESTIONS = 200
 WANTED = 20  # passages per question
@@ -52,7 +52,7 @@ class Passages:
 
 
 class LanceDB:
-    """Raven's own storage."""
+    """Proofcrow's own storage."""
 
     def __init__(self, home: Path, passages: Passages) -> None:
         from config import settings
@@ -78,7 +78,7 @@ class LanceDB:
 
 
 class Chroma:
-    """What Raven used before, with the same keyword index in memory."""
+    """What Proofcrow used before, with the same keyword index in memory."""
 
     def __init__(self, home: Path, passages: Passages) -> None:
         import chromadb

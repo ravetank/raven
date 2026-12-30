@@ -75,7 +75,7 @@ jobs:
       - name: Install
         run: |
           date +%s > began
-          sh dist/raven-0*.run
+          sh dist/proofcrow-0*.run
           raven --version
       - name: Install Ollama
         run: |
@@ -109,12 +109,12 @@ jobs:
           python3 -m pip install --quiet --break-system-packages pillow && python3 tools/show_pictures.py show pictures
       - name: Upgrade, go back, and remove
         run: |
-          sh dist/raven-99*.run
+          sh dist/proofcrow-99*.run
           raven --version | grep 99.0.0
           raven versions
           raven collections | grep handbook
           raven rollback
-          raven --version | grep "Raven 0"
+          raven --version | grep "Proofcrow 0"
           raven collections | grep handbook
           raven uninstall
           ! command -v raven
@@ -161,12 +161,12 @@ jobs:
           pipx uninstall uv
           (Get-Date).ToString("o") | Set-Content began
           $env:RAVEN_SILENT = "1"
-          $done = Start-Process (Get-Item dist\raven-0*.exe) "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=install.log" -Wait -PassThru
+          $done = Start-Process (Get-Item dist\proofcrow-0*.exe) "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=install.log" -Wait -PassThru
           if ($done.ExitCode) { Get-Content install.log -Tail 40; exit 1 }
           Add-Content $env:GITHUB_PATH "$env:LOCALAPPDATA\Raven\bin"
           & "$env:LOCALAPPDATA\Raven\bin\raven.cmd" --version
           [Environment]::GetEnvironmentVariable("Path", "User")
-          Get-ChildItem "$env:LOCALAPPDATA\Raven", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Raven" | Format-Table Name
+          Get-ChildItem "$env:LOCALAPPDATA\Raven", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Proofcrow" | Format-Table Name
       - name: Install Ollama
         run: |
           Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile OllamaSetup.exe
@@ -200,23 +200,23 @@ jobs:
         run: |
           $env:PYTHONUTF8 = "1"
           python -m pip install --quiet pillow
-          $entry = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Raven\Raven.lnk"
+          $entry = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Proofcrow\Proofcrow.lnk"
           if (-not (Test-Path $entry)) { throw "There is no menu entry" }
           python tools/try_window.py pictures $entry; if ($LASTEXITCODE) { python tools/show_pictures.py show pictures; exit 1 }
           python tools/show_pictures.py show pictures
       - name: Upgrade, go back, and remove
         run: |
           $env:RAVEN_SILENT = "1"
-          $done = Start-Process (Get-Item dist\raven-99*.exe) "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=upgrade.log" -Wait -PassThru
+          $done = Start-Process (Get-Item dist\proofcrow-99*.exe) "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=upgrade.log" -Wait -PassThru
           if ($done.ExitCode) { Get-Content upgrade.log -Tail 40; exit 1 }
-          if ((raven --version) -ne "Raven 99.0.0") { exit 1 }
+          if ((raven --version) -ne "Proofcrow 99.0.0") { exit 1 }
           raven versions
           raven rollback
-          if ((raven --version) -notlike "Raven 0*") { exit 1 }
+          if ((raven --version) -notlike "Proofcrow 0*") { exit 1 }
           if (-not (raven collections | Select-String handbook -Quiet)) { exit 1 }
           Start-Process "$env:LOCALAPPDATA\Raven\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait; Start-Sleep 5
           $left = (Get-ChildItem "$env:LOCALAPPDATA\Raven").Name; "Left: $left"
           if ($left -ne "data") { exit 1 }
           if (-not (Test-Path "$env:LOCALAPPDATA\Raven\data\settings.toml")) { exit 1 }
-          if ([Environment]::GetEnvironmentVariable("Path", "User") -like "*Raven*") { exit 1 }
+          if ([Environment]::GetEnvironmentVariable("Path", "User") -like "*Proofcrow*") { exit 1 }
           if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Raven) { exit 1 }

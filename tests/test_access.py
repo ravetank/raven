@@ -1,4 +1,4 @@
-"""Who may use Raven, and which files it may read."""
+"""Who may use Proofcrow, and which files it may read."""
 
 import json
 import os
@@ -17,7 +17,7 @@ LOCAL = "http://localhost:8765"
 
 @pytest.fixture
 def raven_with(raven, monkeypatch):
-    """Raven, restarted with other settings."""
+    """Proofcrow, restarted with other settings."""
     def restart(**settings):
         for name, value in settings.items():
             monkeypatch.setattr(raven.settings, name, value)
@@ -161,7 +161,7 @@ def test_other_websites_are_turned_away(filled, origin):
 
 
 def test_a_website_that_points_its_own_name_here_is_turned_away(filled):
-    """Its page and Raven then share an address, so the browser sees no difference."""
+    """Its page and Proofcrow then share an address, so the browser sees no difference."""
     with client_for(filled) as client:
         headers = {"Host": "evil.example:8765", "Origin": "http://evil.example:8765"}
         assert client.get("/v1/collections", headers=headers).status_code == 401

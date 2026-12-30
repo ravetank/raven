@@ -49,7 +49,7 @@ def test_there_are_enough_questions_of_enough_kinds():
 
 @pytest.fixture(scope="module")
 def prepared(tmp_path_factory) -> dict[str, dict[str, str]]:
-    """The documents written for the benchmark, read by Raven's own readers. These need no download."""
+    """The documents written for the benchmark, read by Proofcrow's own readers. These need no download."""
     folder = tmp_path_factory.mktemp("read")
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(materials, "READ", folder)
@@ -398,7 +398,7 @@ def test_verdicts_are_taken_in():
     assert scoring.is_reviewed(a, reviewed) and not scoring.is_reviewed(b, reviewed) and c.id not in reviewed
 
 
-# ── the whole thing, with Raven's own search ───────────────────────────────────
+# ── the whole thing, with Proofcrow's own search ───────────────────────────────────
 
 @pytest.fixture
 def bench(raven, prepared, tmp_path, monkeypatch):

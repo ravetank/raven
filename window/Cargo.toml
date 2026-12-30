@@ -2,7 +2,7 @@
 name = "raven-window"
 version = "0.1.0"
 edition = "2024"
-description = "The window that Raven's own pages are shown in"
+description = "The window that Proofcrow's own pages are shown in"
 publish = false
 
 [build-dependencies]

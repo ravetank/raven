@@ -1,13 +1,13 @@
 """
 tests/conformance_server.py
-Raven's connection for AI assistants, as it really runs, for the official
+Proofcrow's connection for AI assistants, as it really runs, for the official
 conformance suite:
 
     uv run python -m tests.conformance_server 8931
     npx @modelcontextprotocol/conformance server --url http://127.0.0.1:8931/mcp --requirements 2026-07-28
 
 Most of the suite calls tools, prompts and resources of its own by name, so
-they are added to Raven's three. They stand here and never in Raven.
+they are added to Proofcrow's three. They stand here and never in Proofcrow.
 """
 
 import base64
@@ -53,7 +53,7 @@ def _asks(state: str | None = None, **requests) -> t.InputRequiredResult:
 
 
 def that_ask_back(made) -> None:
-    """Tools that need something from the person first. Raven has none, and the library is tried with these."""
+    """Tools that need something from the person first. Proofcrow has none, and the library is tried with these."""
     name = _form("What is your name?", name="string")
     joke, roots = _to_the_model("What is the capital of France?", 100), t.ListRootsRequest(params=t.RequestParams())
 
@@ -135,7 +135,7 @@ def that_ask_back(made) -> None:
 
 
 def with_the_suites_own(made):
-    """Raven's server, and beside its tools the ones that the suite asks for."""
+    """Proofcrow's server, and beside its tools the ones that the suite asks for."""
     picture = t.ImageContent(type="image", data=PNG, mime_type="image/png")
 
     @made.tool()

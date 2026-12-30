@@ -270,7 +270,7 @@ def test_a_choice_is_tried_before_it_is_kept(app, server):
     assert app.post("/app/api/settings/jobs/ANSWER/try", json={"changes": {"API_KEY": "x"}}).status_code == 400
 
 
-# ── a setting that keeps Raven from starting ───────────────────────────────────
+# ── a setting that keeps Proofcrow from starting ───────────────────────────────────
 
 def test_raven_goes_back_to_settings_that_worked(app, monkeypatch, capsys):
     ends, began = [restarting.AGAIN, 1, 0], []

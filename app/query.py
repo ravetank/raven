@@ -95,7 +95,7 @@ def _room(tokens: int) -> int:
 
 
 def _fitting(work: Callable[[], tuple]) -> tuple:
-    """Do something with the model, and again with less to read when it was too much. Raven remembers that until it stops."""
+    """Do something with the model, and again with less to read when it was too much. Proofcrow remembers that until it stops."""
     while True:
         try:
             return work()
@@ -103,7 +103,7 @@ def _fitting(work: Callable[[], tuple]) -> tuple:
             if error.code != "context_too_small" or _halved.get(ANSWERS.model, 0) >= MOST_HALVED:
                 raise
             _halved[ANSWERS.model] = _halved.get(ANSWERS.model, 0) + 1
-            log.warning("The model can't read that much at once, so Raven now gives it %d tokens of documents. %s", _room(CONTEXT_MAX_TOKENS), error.message)
+            log.warning("The model can't read that much at once, so Proofcrow now gives it %d tokens of documents. %s", _room(CONTEXT_MAX_TOKENS), error.message)
 
 
 # ── Conversation ───────────────────────────────────────────────────────────────
@@ -282,7 +282,7 @@ class QueryEngine:
     ) -> Prepared:
         """
         Find what the model gets to read. In a guided search it first says what
-        is missing, and Raven looks for that. `tell` hears what is being done.
+        is missing, and Proofcrow looks for that. `tell` hears what is being done.
         """
         history = history or []
         earlier = _earlier_questions(history)
@@ -336,7 +336,7 @@ class QueryEngine:
         a RavenError.
 
         history: earlier turns, as {"role": "user" or "assistant", "content": text}
-        system:  the chat app's own system prompt, added after Raven's
+        system:  the chat app's own system prompt, added after Proofcrow's
         options: the chat app's settings, such as temperature and max_tokens
         linked:  make the numbers in the answer links to the places they stand for
         guided:  let the model say what is missing, and look for that before it answers

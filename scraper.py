@@ -205,7 +205,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--out",
         default=None,
-        help="Name of the folder in Raven's data (default: derived from the address)",
+        help="Name of the folder in Proofcrow's data (default: derived from the address)",
     )
     parser.add_argument(
         "--dry-run",

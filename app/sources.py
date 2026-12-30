@@ -99,7 +99,7 @@ def weak_as_text(check: Check) -> str:
 
 def without_list(text: str) -> str:
     """
-    An earlier answer without the lists Raven put under it, and with plain
+    An earlier answer without the lists Proofcrow put under it, and with plain
     numbers for links. Sent back to the model, those would take up room and
     teach the model to make up its own.
     """

@@ -62,7 +62,7 @@ def ask(server: Server, request: str, wanted: dict, purse: Purse) -> dict:
     except RavenError as error:
         if error.code not in ("answer_empty", "model_server_error"):
             raise
-        log.warning("The model that plans the research gave no reply that Raven can use. %s", error.message)
+        log.warning("The model that plans the research gave no reply that Proofcrow can use. %s", error.message)
         return {}
     finally:
         purse.settle(most, paid)

@@ -371,7 +371,7 @@ def scrape_plugin(
 def main():
     parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Collect the pages and discussions of OBS plugins")
     parser.add_argument("--input",   required=True, help="Input file with plugin URLs")
-    parser.add_argument("--out",     default=None,  help="Name of the folder in Raven's data (default: obs_plugins)")
+    parser.add_argument("--out",     default=None,  help="Name of the folder in Proofcrow's data (default: obs_plugins)")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--resume",  action="store_true",
                         help="Collect only what is missing, or broke off halfway, last time")

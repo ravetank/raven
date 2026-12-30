@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "brand"))
 import logo  # noqa: E402
 
-NAME = "Raven"  # the only place that decides what the product is called on the screens
+NAME = "Proofcrow"
 FONTS = ("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800"
          "&amp;family=Atkinson+Hyperlegible+Mono&amp;family=Bricolage+Grotesque:wght@800&amp;display=swap")
 NOTHING = "With your settings, nothing leaves this PC."
@@ -97,7 +97,7 @@ class Component extends DCLogic {{
 </body>
 </html>
 """
-    return whole.replace("Raven", NAME)
+    return whole
 
 
 def main(out: Path) -> None:

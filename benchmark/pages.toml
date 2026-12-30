@@ -1,4 +1,4 @@
-# The least that has to come through when Raven reads the pages that
+# The least that has to come through when Proofcrow reads the pages that
 # benchmark/pages.py makes, in percent, and the most numbers it may make up per document.
 [file]
 sentences = 100

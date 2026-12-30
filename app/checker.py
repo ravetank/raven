@@ -5,7 +5,7 @@ read, and names the sentences that the documents don't clearly support.
 
 Two plain rules come first: a number, or a name such as MAX2839, that stands
 nowhere in what was read. A small model then judges the meaning. It is trained
-for that, runs inside Raven and takes a fraction of the time of the answer.
+for that, runs inside Proofcrow and takes a fraction of the time of the answer.
 """
 
 import logging

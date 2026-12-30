@@ -1,6 +1,6 @@
 """
 benchmark/run.py
-Asks Raven every question and notes what it found. The benchmark has its own
+Asks Proofcrow every question and notes what it found. The benchmark has its own
 data folder, so your own collections are never touched.
 """
 
@@ -25,7 +25,7 @@ CODE = [
     "app/*.py", "preprocess.py", "yt_fetch_transcripts.py", "uv.lock",
     "benchmark/materials.py", "benchmark/materials.toml", "benchmark/documents/**/*.*",
 ]
-# Settings that are about one computer, or have no effect on what Raven finds and says
+# Settings that are about one computer, or have no effect on what Proofcrow finds and says
 NOT_SCORED = {
     "BASE_DIR", "DATA_DIR", "RAW_DIR", "API_HOST", "API_PORT", "API_KEY",
     "ALLOWED_ORIGINS", "ALLOWED_FOLDERS", "DEFAULT_COLLECTION", "OLLAMA_BASE_URL", "ANSWER_SERVER_URL", "ANSWER_API_KEY",
@@ -88,12 +88,12 @@ WHERE_IT_RUNS = ("ANSWER_SERVER_URL", "ANSWER_MODEL", "MODEL_TIMEOUT")  # not sc
 
 def set_up(changes: list[str], also: tuple[str, ...] = ()) -> dict[str, object]:
     """
-    Point Raven at the benchmark's own data folder and apply the settings under
-    test, given as NAME=value. This has to happen before Raven is loaded.
+    Point Proofcrow at the benchmark's own data folder and apply the settings under
+    test, given as NAME=value. This has to happen before Proofcrow is loaded.
     `also` names settings that may change although no score depends on them.
     """
     if loaded := [name for name in ("app.store", "app.ingest", "app.retriever") if name in sys.modules]:
-        raise RuntimeError(f"Raven is already loaded with its own data folder: {', '.join(loaded)}")
+        raise RuntimeError(f"Proofcrow is already loaded with its own data folder: {', '.join(loaded)}")
     applied: dict[str, object] = {}
     for change in changes:
         name, _, value = change.partition("=")
@@ -119,7 +119,7 @@ def set_up(changes: list[str], also: tuple[str, ...] = ()) -> dict[str, object]:
 
 
 def _embed_with(embedder) -> None:
-    """Put another embedder in the place of Raven's own."""
+    """Put another embedder in the place of Proofcrow's own."""
     import app.embedder
     import app.facts
     import app.ingest
@@ -300,7 +300,7 @@ def run(
 ) -> dict:
     """Prepare the collections, ask everything and score it."""
     applied = set_up(changes, also=WHERE_IT_RUNS)
-    rehearsal = ["a small embedder stood in for Raven's own"] if rehearse else []
+    rehearsal = ["a small embedder stood in for Proofcrow's own"] if rehearse else []
     if not rerank:
         rehearsal.append("the reranker was off")
     if (materials.READ / "without_models").exists():
@@ -308,7 +308,7 @@ def run(
     if rehearse:
         use_small_embedder()
     if embedder:
-        rehearsal.append(f"{embedder} ran inside the benchmark in place of Raven's own embedder")
+        rehearsal.append(f"{embedder} ran inside the benchmark in place of Proofcrow's own embedder")
         use_embedder_here(embedder)
     collections = list(dict.fromkeys(q.collection for q in questions))
     sizes = build(collections)

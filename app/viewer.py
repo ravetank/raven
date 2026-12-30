@@ -245,7 +245,7 @@ def _opened(original: Path):
     try:
         return _Pdf(original) if original.suffix.lower() == ".pdf" else _Pictures(original)
     except ImportError as error:
-        raise RavenError("The parts of Raven that show pages aren't installed.", 501, "no_pages") from error
+        raise RavenError("The parts of Proofcrow that show pages aren't installed.", 501, "no_pages") from error
 
 
 @functools.lru_cache(maxsize=32)

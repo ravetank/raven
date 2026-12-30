@@ -1,6 +1,6 @@
 """
 tests/open_webui.py
-Asks a question in a real Open WebUI that uses Raven, and reads the chat as
+Asks a question in a real Open WebUI that uses Proofcrow, and reads the chat as
 Open WebUI has saved it: the answer, its links and the sources it will show.
 
     uv run python -m tests.open_webui http://127.0.0.1:3000 synths "how many notes can the Tern 2 play at once?"
@@ -39,7 +39,7 @@ def main(address: str, model: str, question: str) -> int:
 
     shown = [source["source"].get("url", "") for source in message.get("sources") or []]
     wrong = [what for what, right in (
-        ("Raven's collections aren't among the models", {model, "all"} <= set(models)),
+        ("Proofcrow's collections aren't among the models", {model, "all"} <= set(models)),
         ("the answer isn't done", bool(message.get("done"))),
         ("there is an error", not message.get("error")),
         ("no link stands in the answer", "/documents/" in message.get("content", "")),

@@ -99,7 +99,7 @@ def joined(page: str, link: object) -> str:
 def folder_for(given: str | None, otherwise: str) -> Path:
     """
     Where a collector puts what it finds. A name, or data/raw/NAME, is a folder
-    in Raven's own data, wherever that is. Any other path is taken as it is.
+    in Proofcrow's own data, wherever that is. Any other path is taken as it is.
     """
     path = Path(given or otherwise)
     if not path.is_absolute() and path.parts[:2] == ("data", "raw"):
@@ -114,7 +114,7 @@ def next_step(folder: Path) -> str:
 
 
 def write_whole(path: Path, text: str) -> None:
-    """Write a file so that it is either all there or not there, even if Raven is stopped halfway."""
+    """Write a file so that it is either all there or not there, even if Proofcrow is stopped halfway."""
     unfinished = path.with_name(f"{path.name}.part")
     unfinished.write_text(text, encoding="utf-8")
     unfinished.replace(path)

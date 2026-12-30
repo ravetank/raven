@@ -1,6 +1,6 @@
 name: Real model servers
 
-# The tests use stand-ins for the servers. This runs Raven with the real ones,
+# The tests use stand-ins for the servers. This runs Proofcrow with the real ones,
 # each with small models on the processor.
 on:
   workflow_dispatch:

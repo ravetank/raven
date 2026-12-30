@@ -1,6 +1,6 @@
 """
 benchmark/materials.py
-Gets the benchmark's documents and reads them with Raven's own readers, so a
+Gets the benchmark's documents and reads them with Proofcrow's own readers, so a
 fault in a reader costs points like any other. Everything goes to
 data/benchmark, apart from your own collections.
 """
@@ -27,7 +27,7 @@ from config.settings import BASE_DIR
 HOME = BASE_DIR / "data" / "benchmark"
 DOWNLOADS = HOME / "downloads"
 ORIGINALS = HOME / "originals"
-READ = HOME / "raw"  # what Raven's readers made, one folder for each collection
+READ = HOME / "raw"  # what Proofcrow's readers made, one folder for each collection
 WRITTEN = HERE / "documents"
 LIST = HERE / "materials.toml"
 BIGGEST = 200_000_000  # bytes a package may unpack to
@@ -111,7 +111,7 @@ def wanted_files(package: dict, data: bytes) -> Iterator[tuple[str, bytes]]:
 # ── reading ────────────────────────────────────────────────────────────────────
 
 def _read_page(original: Path, name: str, out: Path) -> None:
-    """A page, as Raven's website collector reads it."""
+    """A page, as Proofcrow's website collector reads it."""
     soup = BeautifulSoup(original.read_bytes(), "html.parser")
     title, anchors = page_title(soup, original.stem), page_anchors(soup)
     save_document(

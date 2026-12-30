@@ -1,10 +1,10 @@
-//! The window that Raven's own pages are shown in.
+//! The window that Proofcrow's own pages are shown in.
 //!
-//! Raven itself is a program on this computer that serves its pages at an address such as
+//! Proofcrow itself is a program on this computer that serves its pages at an address such as
 //! http://127.0.0.1:8765/app/. This looks whether it runs, starts it when it doesn't, and shows
 //! those pages. It adds nothing to them, so everything also works in a browser.
 //!
-//! A Raven that this window started ends with it. One that ran before, because it starts when
+//! A Proofcrow that this window started ends with it. One that ran before, because it starts when
 //! you sign in or for a chat app, goes on.
 //!
 //!     raven-window [--address http://127.0.0.1:8765] [-- COMMAND THAT STARTS RAVEN]
@@ -40,7 +40,7 @@ struct Asked {
     start: Vec<String>,
 }
 
-/// What was asked for, and otherwise the Raven that this window was installed with.
+/// What was asked for, and otherwise the Proofcrow that this window was installed with.
 fn asked() -> Asked {
     let mut given = std::env::args().skip(1);
     let mut address = std::env::var("RAVEN_ADDRESS").ok();
@@ -79,7 +79,7 @@ fn port_in(settings: &str) -> u16 {
         .unwrap_or(8765)
 }
 
-/// Ask Raven something in one go. It is on this computer, so nothing more is needed than this.
+/// Ask Proofcrow something in one go. It is on this computer, so nothing more is needed than this.
 fn say(address: &Url, words: &str) -> Option<String> {
     let (host, port) = (address.host_str()?, address.port_or_known_default()?);
     let place = (host, port).to_socket_addrs().ok()?.next()?;
@@ -91,7 +91,7 @@ fn say(address: &Url, words: &str) -> Option<String> {
     Some(said)
 }
 
-/// Whether Raven answers there, and not some other program that took the port.
+/// Whether Proofcrow answers there, and not some other program that took the port.
 fn is_up(address: &Url) -> bool {
     say(address, "GET /health").is_some_and(|said| said.contains("local-rag"))
 }
@@ -108,7 +108,7 @@ fn start(words: &[String]) -> std::io::Result<()> {
     command.spawn().map(|_| ())
 }
 
-/// Whether an address is a page of the Raven that this window shows, also at another port of the same computer.
+/// Whether an address is a page of the Proofcrow that this window shows, also at another port of the same computer.
 fn same_raven(home: &Url, url: &Url) -> bool {
     url.origin() == home.origin() || (url.scheme() == home.scheme() && url.host_str() == home.host_str() && url.path() == "/app/")
 }
@@ -126,7 +126,7 @@ fn main() {
     let ours_to_end = Arc::new(AtomicBool::new(false));
     let started = ours_to_end.clone();
     let home = asked.address.clone();
-    // Raven can move to another port, when that setting changes. It is still the same Raven, and the one to stop at the end
+    // Proofcrow can move to another port, when that setting changes. It is still the same Proofcrow, and the one to stop at the end
     let current = Arc::new(Mutex::new(asked.address.clone()));
     let moved = current.clone();
     let ours = move |url: &Url| {
@@ -246,7 +246,7 @@ fn downloads() -> Option<PathBuf> {
     Some(home.join("Downloads")).filter(|folder| folder.is_dir()).or(Some(home))
 }
 
-/// Everything that isn't Raven's belongs in the person's own browser.
+/// Everything that isn't Proofcrow's belongs in the person's own browser.
 fn outside(url: &Url) {
     if matches!(url.scheme(), "http" | "https" | "mailto") {
         let _ = open::that_detached(url.as_str());

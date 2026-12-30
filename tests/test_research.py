@@ -96,7 +96,7 @@ def test_an_unclear_name_leads_to_one_question_and_never_to_a_second(world):
     assert (run.state, run.subject.question) == ("question", "Which Fantom do you have?")
     assert run.subject.choices == UNSURE["things"]
     run.answer("Roland Fantom 8 (2019)")
-    assert run.state == "ready" and not run.subject.question, "the model would ask again, and Raven doesn't"
+    assert run.state == "ready" and not run.subject.question, "the model would ask again, and Proofcrow doesn't"
     assert "THEY ANSWERED: Roland Fantom 8 (2019)" in world.model.requests[-1]
 
 
@@ -320,7 +320,7 @@ def test_the_command_asks_first_and_shows_what_it_found(world, monkeypatch, caps
     assert command.main() == 0
     shown = capsys.readouterr().out
     assert "This costs nothing." in shown and "2. Roland Fantom 08 (2022)" in shown and "Fantom 8 manual" in shown
-    assert "pages that Raven couldn't read" in shown and "http://closed.example.com/tips" in shown
+    assert "pages that Proofcrow couldn't read" in shown and "http://closed.example.com/tips" in shown
     assert "THEY ANSWERED: Roland Fantom 08 (2022)" in "".join(world.model.requests)
     name = world.find.every()[0].name
     monkeypatch.setattr(sys, "argv", ["research", "--list"])

@@ -1,11 +1,11 @@
-title = "Raven app screens"
+title = "Proofcrow app screens"
 made = "2026-12-24T00:30:00Z"
 
 [notes.made-up]
 x = -520
 y = 0
 w = 400
-text = "The documents, numbers and websites on these screens are invented. Raven always opens dark. Light is a switch in Settings, for people who want it."
+text = "The documents, numbers and websites on these screens are invented. Proofcrow always opens dark. Light is a switch in Settings, for people who want it."
 
 [[rows]]
 title = "Start, and add documents"

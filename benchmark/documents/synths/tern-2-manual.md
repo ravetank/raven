@@ -4,7 +4,7 @@
 
 Thank you for choosing the Tern 2. Halden Instruments introduced it in 2018. It plays up to 16 notes at once and can hold two different sounds at a time. This manual covers how to connect it, how to make and keep sounds, how to use the sequencer, and what to do when something goes wrong.
 
-Halden Instruments and all its products are invented for Raven's benchmark.
+Halden Instruments and all its products are invented for Proofcrow's benchmark.
 
 ## What is in the box
 

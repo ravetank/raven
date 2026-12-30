@@ -1,6 +1,6 @@
 """
 app/claude.py
-Gets answers from Claude at Anthropic, through their own library. Raven uses it
+Gets answers from Claude at Anthropic, through their own library. Proofcrow uses it
 when ANSWER_SERVER_URL is https://api.anthropic.com.
 """
 

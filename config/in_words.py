@@ -90,12 +90,12 @@ TITLES = {
     "RESEARCH_MODEL": "Model that plans research",
     "RESEARCH_OPTIONS": "More that this server takes",
     "RESEARCH_MODEL_PRICE": "Price of that model",
-    # Who can reach Raven
-    "API_HOST": "Who can reach Raven",
+    # Who can reach Proofcrow
+    "API_HOST": "Who can reach Proofcrow",
     "API_PORT": "Port",
     "API_KEY": "Your own key for other devices",
     "PUBLIC_ADDRESS": "Address from other devices",
-    "ALLOWED_ORIGINS": "Websites that may use Raven",
+    "ALLOWED_ORIGINS": "Websites that may use Proofcrow",
     "OFFLINE": "Stay offline",
     "KEEP_RUNNING": "Keep running when the window closes",
 }
@@ -105,7 +105,7 @@ MORE_AND_LESS = {  # what a higher and a lower number does
     "MAX_NEW_TOKENS": ("Answers can be longer, and take longer.", "Answers stay short. Too low, and they break off in the middle."),
     "TEMPERATURE": ("The words vary more, and stray more easily from your documents.", "Answers keep to the documents and are nearly the same each time."),
     "HISTORY_MAX_TOKENS": ("Follow-up questions can refer to more of what was said, and the model reads longer.", "It answers sooner and forgets sooner. 0 sends nothing of it."),
-    "MODEL_TIMEOUT": ("Raven waits longer for a slow or large model.", "You hear sooner that a model isn’t answering, but a slow one may be given up."),
+    "MODEL_TIMEOUT": ("Proofcrow waits longer for a slow or large model.", "You hear sooner that a model isn’t answering, but a slow one may be given up."),
     "CHECKER_LIMIT": ("More sentences are marked, and more of them wrongly.", "Fewer are marked, and more doubtful ones slip through."),
     "DENSE_TOP_K": ("More different passages are considered, which takes longer.", "It is faster, and may miss the right one."),
     "SPARSE_TOP_K": ("More passages with the same words are considered, which takes longer.", "It is faster, and may miss the right one."),
@@ -122,7 +122,7 @@ MORE_AND_LESS = {  # what a higher and a lower number does
     "SCAN_DPI": ("Small print is read better, slower and with more memory.", "It is faster, and small print suffers."),
     "FACTS_MAX_TOKENS": ("More facts from other documents reach the model, and fewer passages fit.", "More room is left for passages."),
     "FACTS_AT_ONCE": ("It is done sooner, if your model server can do that many at once.", "It leaves more of the graphics card for other work."),
-    "SEARCH_PRICE": ("Raven stops after fewer searches.", "Raven allows more searches for the same money."),
+    "SEARCH_PRICE": ("Proofcrow stops after fewer searches.", "Proofcrow allows more searches for the same money."),
     "RESEARCH_LIMIT": ("Research goes on for longer and can cost more.", "It stops sooner. 0 allows only what costs nothing."),
     "RESEARCH_SEARCHES": ("It finds more, and costs more.", "It costs less and may miss good pages."),
     "RESEARCH_PAGES": ("More pages are read and judged, which takes longer.", "It is done sooner, with fewer pages to choose from."),

@@ -253,7 +253,7 @@ def main():
     parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Collect what is said in the videos you chose")
     parser.add_argument("--metadata",  required=True, help="Metadata JSON from yt_fetch_metadata.py")
     parser.add_argument("--titles",    required=True, help="Curated titles file (one title per line)")
-    parser.add_argument("--out",       default=None,  help="Name of the folder in Raven's data (default: yt_<channel>)")
+    parser.add_argument("--out",       default=None,  help="Name of the folder in Proofcrow's data (default: yt_<channel>)")
     parser.add_argument("--resume",    action="store_true", help="Skip videos already downloaded")
     parser.add_argument("--threshold", type=int, default=90, help="Fuzzy match threshold 0-100 (default: 90)")
     parser.add_argument("--no-auto-subs", action="store_true", help="Skip auto-generated captions")

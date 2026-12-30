@@ -1,6 +1,6 @@
 """
 app/library.py
-What Raven's own app shows of the collections: their names as you wrote them,
+What Proofcrow's own app shows of the collections: their names as you wrote them,
 their documents with the state of each, and taking things out with a way back.
 
 A collection keeps the plain name that chat apps know it by, such as
@@ -35,7 +35,7 @@ class Document:
     file: str       # its path in the folder
     title: str
     kind: str
-    added: str      # when Raven read it
+    added: str      # when Proofcrow read it
     passages: int
     pages: int
     state: str
@@ -167,7 +167,7 @@ def _document(folder: str, file: str, path: Path, listed: dict | None, passages:
         try:
             now = Path(came_from).stat()
             if f"{now.st_size}-{now.st_mtime_ns}" != listed.get("mark"):
-                state, note = CHANGED, "The file changed since Raven read it."
+                state, note = CHANGED, "The file changed since Proofcrow read it."
         except OSError:
             state, note = GONE, "The file isn't where it was."
     if state == READY and (pages := details.get("unread_pages")):
@@ -211,7 +211,7 @@ def page_of(name: str, find: str = "", state: str = "", order: str = "newest", s
 def places_of(name: str) -> list[Path]:
     """The folders and files on this computer that a collection was made from, and that are there now."""
     found = [Path(each) for folder in store.folders_in(name) for each in adding._kept(settings.RAW_DIR / folder, adding.PLACES)]
-    if not found:  # added before Raven wrote them down
+    if not found:  # added before Proofcrow wrote them down
         lists = [adding._list_of(settings.RAW_DIR / folder) for folder in store.folders_in(name)]
         found = sorted({Path(each["from"]) for listed in lists for each in listed.values()})
     return [each for each in dict.fromkeys(found) if each.exists()]

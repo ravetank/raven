@@ -1,6 +1,6 @@
 """
 app/research/api.py
-Research over HTTP, for Raven's app and for any other program with access.
+Research over HTTP, for Proofcrow's app and for any other program with access.
 
 Long work goes on in the background. Ask for the research again to see how far
 it is. The pages only enter a collection through /collect, which wants the
@@ -85,7 +85,7 @@ def _free(name: str) -> _Desk:
     """The same, when nothing is being done with it."""
     desk = _desk(name)
     if desk.busy:
-        raise RavenError(f"Raven is busy with this research: {desk.doing}. Wait for it, or stop it.", 409, "research_busy")
+        raise RavenError(f"Proofcrow is busy with this research: {desk.doing}. Wait for it, or stop it.", 409, "research_busy")
     return desk
 
 
@@ -100,12 +100,12 @@ def _in_background(name: str, doing: str, work: Callable[[_Desk], object]) -> di
         except RavenError as error:
             desk.error = error.message
         except Exception as error:  # nobody waits for a thread, so it has to be said here
-            desk.error = f"Something went wrong inside Raven: {error}"
+            desk.error = f"Something went wrong inside Proofcrow: {error}"
             raise
 
     with _opening:
         if desk.busy:
-            raise RavenError("Raven is busy with this research.", 409, "research_busy")
+            raise RavenError("Proofcrow is busy with this research.", 409, "research_busy")
         desk.doing, desk.error = doing, ""
         desk.said.clear()
         desk.work = threading.Thread(target=do, daemon=True)

@@ -1,7 +1,7 @@
 name: AI assistants
 
 # The official conformance suite for MCP servers, two assistants that look
-# something up in Raven with a small model on this computer, and a chat app.
+# something up in Proofcrow with a small model on this computer, and a chat app.
 on:
   workflow_dispatch:
   push:
@@ -37,13 +37,13 @@ jobs:
         run: |
           pipx install "uv==0.11.32"
           uv sync --locked --extra cpu
-      - name: Start Raven
+      - name: Start Proofcrow
         run: |
           nohup uv run --no-sync python -m tests.conformance_server 8931 > raven.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:8931/health
       - name: The official suite
         run: npx --yes @modelcontextprotocol/conformance@0.2.0 server --url http://127.0.0.1:8931/mcp --requirements ${{ matrix.revision }} ${{ matrix.known }}
-      - name: What Raven says
+      - name: What Proofcrow says
         if: failure()
         run: tail -n 60 raven.log
 
@@ -60,7 +60,7 @@ jobs:
         with:
           persist-credentials: false
       - *install
-      - name: Start the models, and Raven
+      - name: Start the models, and Proofcrow
         run: |
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           brew install --quiet llama.cpp
@@ -105,11 +105,11 @@ jobs:
             -e OPENAI_API_BASE_URL=http://127.0.0.1:8765/v1 -e OPENAI_API_KEY=raven ghcr.io/open-webui/open-webui:0.14.3 > /dev/null
           curl -sSf --retry 90 --retry-delay 5 --retry-all-errors -o /dev/null http://127.0.0.1:3000/health || { docker logs --tail 60 web; exit 1; }
           uv run --no-sync python -m tests.open_webui http://127.0.0.1:3000 synths "How many notes can the Tern 2 play at the same time?" | tee answer.txt
-      - name: It looked in Raven, and the answer is right
+      - name: It looked in Proofcrow, and the answer is right
         run: |
           test '${{ matrix.assistant }}' = 'Open WebUI' || grep "USED search" raven.log
           grep -qE "\b16\b|sixteen" answer.txt
-      - name: What Raven and the model say
+      - name: What Proofcrow and the model say
         if: failure()
         run: tail -n 40 raven.log model.log
     env:

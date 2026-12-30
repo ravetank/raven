@@ -2,9 +2,9 @@
 
     python design/brand/logo.py FOLDER [NAME]
 
-The bird is a quotation mark that is a raven: the dot is its head, the tail its body. NAME is what
-stands beside it, "Raven" until the product has its final name. Run it again with another name and
-only the files called "logo" change. The letters are drawn as shapes, so nobody needs the typeface.
+The bird is a quotation mark that is a crow: the dot is its head, the tail its body. NAME is what
+stands beside it, usually Proofcrow. With another name only the files called "logo" change. The
+letters are drawn as shapes, so nobody needs the typeface.
 
 Needs resvg-py and pillow for the pictures, fonttools and brotli for the letters. The typeface is
 Bricolage Grotesque ExtraBold (SIL Open Font License), in letters.woff2 beside this file.
@@ -64,7 +64,7 @@ def letters(name: str, size: float, x: float, base: float, colour: str) -> tuple
 
     font = TTFont(HERE / "letters.woff2")
     signs, table, wide = font.getGlyphSet(), font.getBestCmap(), font["hmtx"]
-    scale, path, tight = size / font["head"].unitsPerEm, SVGPathPen(signs, ntos=lambda n: f"{n:.1f}".rstrip("0").rstrip(".")), -.03 * size
+    scale, path, tight = size / font["head"].unitsPerEm, SVGPathPen(signs, ntos=lambda n: f"{n:.1f}".rstrip("0").rstrip(".")), -.015 * size
     for letter in name:
         sign = table[ord(letter)]
         signs[sign].draw(TransformPen(path, (scale, 0, 0, -scale, x, base)))
@@ -76,6 +76,13 @@ def logo(name: str, bird_colour: str = VIOLET, eye: str | None = YELLOW, ink: st
     """The bird with the name beside it."""
     words, end = letters(name, 178, 262, 176, ink)
     return picture(bird(body=bird_colour, eye=eye) + words, f"0 22 {end + 10:.0f} 230", name)
+
+
+def banner(name: str) -> str:
+    """The logo on its own dark ground, for the top of the handbook, where the page may be white."""
+    words, end = letters(name, 178, 262, 176, PAPER)
+    wide = end + 10 + 2 * 90
+    return picture(f'<rect width="{wide:.0f}" height="350" rx="40" fill="{NIGHT}"/><g transform="translate(90 38)">{bird(ground=NIGHT)}{words}</g>', f"0 0 {wide:.0f} 350", name)
 
 
 def png(svg: str, wide: int, high: int | None = None) -> bytes:
@@ -108,6 +115,7 @@ def write(out: Path, name: str) -> None:
         "bird-white.svg": picture(bird(body="#ffffff", eye=None)), "bird-black.svg": picture(bird(body="#000000", eye=None)),
         "icon.svg": icon(), "icon-small.svg": icon(32),
         "logo.svg": logo(name), "logo-white.svg": logo(name, "#ffffff", None, "#ffffff"), "logo-black.svg": logo(name, "#000000", None, "#000000"),
+        "banner.svg": banner(name),
     }
     for file, svg in drawings.items():
         (out / file).write_text(svg, "utf-8", newline="\n")
@@ -121,4 +129,4 @@ def write(out: Path, name: str) -> None:
 
 
 if __name__ == "__main__":
-    write(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else "Raven")
+    write(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else "Proofcrow")

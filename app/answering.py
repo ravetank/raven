@@ -1,6 +1,6 @@
 """
 app/answering.py
-Answers a question for Raven's own app, and tells on the way what is being
+Answers a question for Proofcrow's own app, and tells on the way what is being
 done: what was found, what is searched for again, the words as they come, and
 the check at the end. Everything it tells is kept with the conversation.
 """
@@ -20,7 +20,7 @@ from app.query import NOTHING_FOUND, QueryEngine
 from config import settings
 
 log = logging.getLogger("raven")
-QUIET = 10  # seconds without news, after which the app hears that Raven is still there
+QUIET = 10  # seconds without news, after which the app hears that Proofcrow is still there
 _END = object()
 
 
@@ -50,7 +50,7 @@ class Answering:
         self._stopped.set()
 
     def news(self) -> Iterator[dict]:
-        """What happens, as it happens. An empty piece of news only says that Raven is still there."""
+        """What happens, as it happens. An empty piece of news only says that Proofcrow is still there."""
         yield {"kind": "begun", "conversation": self.conversation, "number": self.number, "kept": self._kept}
         while True:
             try:
@@ -94,7 +94,7 @@ class Answering:
             self._details["problem"] = {"message": error.message, "code": error.code}
         except Exception as error:
             log.exception("A question got no answer")
-            self._details["problem"] = {"message": f"Something went wrong inside Raven ({type(error).__name__}). The log has the details.",
+            self._details["problem"] = {"message": f"Something went wrong inside Proofcrow ({type(error).__name__}). The log has the details.",
                                         "code": "internal_error"}
         finally:
             if answer:

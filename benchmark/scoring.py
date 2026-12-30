@@ -28,7 +28,7 @@ def in_top(ranks: list[int | None], depth: int) -> bool:
 def in_reading(result: dict, search: str) -> bool:
     """
     Whether every part of the proof is in what the model gets to read. Before
-    Raven read around the passages it found, that was the first 10.
+    Proofcrow read around the passages it found, that was the first 10.
     """
     return all(result["read"][search]) if "read" in result else in_top(result[search], DEPTHS[0])
 
@@ -152,14 +152,14 @@ def objections(
     if latest["rehearsal"]:
         found.append(f"The score is only a rehearsal: {'; '.join(latest['rehearsal'])}.")
     if latest["code"] != code:
-        found.append("Raven has changed since it was scored. Run the benchmark again.")
+        found.append("Proofcrow has changed since it was scored. Run the benchmark again.")
     if other := sorted(k for k in {*settings, *latest["settings"]} if settings.get(k) != latest["settings"].get(k)):
-        found.append(f"Raven was scored with other settings than it has now: {', '.join(other)}.")
+        found.append(f"Proofcrow was scored with other settings than it has now: {', '.join(other)}.")
     if not latest["answers"]:
         found.append("The answers were not scored, only the search. Run the benchmark with --answers.")
     asked = latest["results"]
     if stale := [q.id for q in questions if asked.get(q.id, {}).get("mark") != q.mark]:
-        found.append(f"{len(stale)} questions are new or changed since Raven was scored: {_some(stale)}.")
+        found.append(f"{len(stale)} questions are new or changed since Proofcrow was scored: {_some(stale)}.")
     if unread := [q.id for q in questions if not is_reviewed(q, reviewed)]:
         found.append(f"{len(unread)} questions have not been checked by a person: {_some(unread)}.")
 

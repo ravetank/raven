@@ -127,7 +127,7 @@ def refused(server: Server, status: int, body: str) -> RavenError:
     said = _what_it_said(body)
     if status in (401, 403):
         return RavenError(
-            f"The model server rejected Raven's key. Put the right one in the environment as RAVEN_{server.name}_KEY, "
+            f"The model server rejected Proofcrow's key. Put the right one in the environment as RAVEN_{server.name}_KEY, "
             f"or in settings.toml as {server.name}_API_KEY. It said: {said}",
             status=502, code="model_server_key",
         )
@@ -184,7 +184,7 @@ def _learn(server: Server, status: int, reply: str, body: dict) -> bool:
     for name in sorted(set(body) - ALWAYS_SENT, key=len, reverse=True):
         # A length limit that is too high is for the user to correct
         if "max" not in name and re.search(rf"\b{re.escape(name)}\b", said):
-            log.warning("The model server doesn't take '%s', so Raven leaves it out. It said: %s", name, said)
+            log.warning("The model server doesn't take '%s', so Proofcrow leaves it out. It said: %s", name, said)
             server.left_out.add(name)
             return True
     return False
@@ -213,7 +213,7 @@ def first_model(server: Server, client: httpx.Client) -> str:
             f"The model server at {server.url} has no model that writes answers yet. Load one there, such as with "
             "'ollama pull qwen3.5:4b' for Ollama.", status=503, code="model_missing",
         )
-    log.info("%s_MODEL is empty, so Raven uses the first one the server lists: %s", server.name, able[0])
+    log.info("%s_MODEL is empty, so Proofcrow uses the first one the server lists: %s", server.name, able[0])
     return able[0]
 
 
@@ -269,7 +269,7 @@ def complete(messages: list[dict], options: dict | None = None, server: Server =
         )
     except (ValueError, LookupError, TypeError) as error:
         raise RavenError(
-            f"The model server sent a reply Raven can't read: {_what_it_said(reply.text)}",
+            f"The model server sent a reply Proofcrow can't read: {_what_it_said(reply.text)}",
             status=502, code="model_server_error",
         ) from error
     if not answer.text.strip():
@@ -405,7 +405,7 @@ def _piece(data: str, heard: Heard) -> str:
     try:
         event = json.loads(data)
     except ValueError as error:
-        raise cut_short("it sent something Raven can't read") from error
+        raise cut_short("it sent something Proofcrow can't read") from error
     if not isinstance(event, dict):
         return ""
     if event.get("error"):

@@ -177,7 +177,7 @@ def test_a_folder_that_is_not_ingested_is_named(studio):
 
 @pytest.fixture
 def small_reader(studio, monkeypatch):
-    """Raven where the model reads so little that one document is all it gets."""
+    """Proofcrow where the model reads so little that one document is all it gets."""
     studio.facts.build("studio")
     monkeypatch.setattr(studio.query, "RERANK_TOP_N", 1)
     engine = studio.query.QueryEngine("studio")

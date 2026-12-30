@@ -48,12 +48,12 @@ def look_closely(run: Research, tell: Callable[[str], None] = lambda said: None)
                         continue
                     source.labels = labels
                 except LimitReached:
-                    run.note = f"Raven stopped at your limit of ${run.purse.limit:.2f}, so some pages aren't sorted."
+                    run.note = f"Proofcrow stopped at your limit of ${run.purse.limit:.2f}, so some pages aren't sorted."
                     continue
                 tell(f"Sorted {number} of {len(waiting)}: {source.title}")
                 run.save()
     except LimitReached:
-        run.note = f"Raven stopped at your limit of ${run.purse.limit:.2f}, so the pages aren't sorted."
+        run.note = f"Proofcrow stopped at your limit of ${run.purse.limit:.2f}, so the pages aren't sorted."
     run.save()
 
 
@@ -151,7 +151,7 @@ def check_claims(run: Research, tell: Callable[[str], None] = lambda said: None)
         found.sort(key=lambda claim: order[claim.source])
         run.findings = claims.compare(found, pages, get_embedder().passages, run.purse, settings.RESEARCH_AT_ONCE)
     except LimitReached:
-        run.note = f"Raven stopped at your limit of ${run.purse.limit:.2f}, so the claims aren't compared."
+        run.note = f"Proofcrow stopped at your limit of ${run.purse.limit:.2f}, so the claims aren't compared."
     run.save()
     return run.findings or []
 
@@ -249,10 +249,10 @@ def _save_video(source: Source, path: Path, details: dict) -> None:
     import yt_fetch_transcripts
 
     if not (found := VIDEO_ID.search(source.url)):
-        raise RavenError("Raven can only get what is said in videos from YouTube.", 422, "video_elsewhere")
+        raise RavenError("Proofcrow can only get what is said in videos from YouTube.", 422, "video_elsewhere")
     video = {"id": found[1], "title": source.title, "url": f"https://www.youtube.com/watch?v={found[1]}",
              "upload_date": (details["date"] or "").replace("-", "")}
     spoken = yt_fetch_transcripts._download_transcript(found[1])
     if len(" ".join(line for _, line in spoken).split()) < 50:
-        raise RavenError("The video has no captions that Raven can read.", 422, "video_without_captions")
+        raise RavenError("The video has no captions that Proofcrow can read.", 422, "video_without_captions")
     yt_fetch_transcripts.save_video(video, spoken, path)

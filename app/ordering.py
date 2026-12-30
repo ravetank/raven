@@ -45,7 +45,7 @@ def tuned() -> dict[str, dict]:
     except FileNotFoundError:
         return {}
     except (OSError, ValueError) as error:
-        log.warning("Raven can't read %s, so every collection gets the usual order: %s", TUNED, error)
+        log.warning("Proofcrow can't read %s, so every collection gets the usual order: %s", TUNED, error)
         return {}
 
 

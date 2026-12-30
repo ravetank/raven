@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from app import access, autostart, offline, outside, product, store
+from app import access, autostart, offline, outside, store
 from app.errors import RavenError
 from config import explained, in_words, own, settings
 
@@ -28,7 +28,7 @@ BEFORE = "settings.before.toml"  # what the settings were, for one step back
 SETUPS = "setups.json"           # settings that were kept under a name
 READ_AGAIN = {"EMBED_MODEL", "EMBED_TEXT_FORMAT", "CHUNK_SIZE", "CHUNK_OVERLAP", "PASSAGE_NOTES"}  # they change what is kept of every document
 TO_READ = "read-again"           # there while documents wait to be read again with new settings
-ONLY_HERE = "Who can reach Raven"  # a device that has the key can't change who else gets in
+ONLY_HERE = "Who can reach Proofcrow"  # a device that has the key can't change who else gets in
 LONGEST_TRIAL = 300  # seconds. A model may have to be loaded, or fetched the first time
 
 
@@ -37,22 +37,13 @@ LONGEST_TRIAL = 300  # seconds. A model may have to be loaded, or fetched the fi
 def everything(here: bool = True) -> dict:
     """All settings with everything that the app shows of them, and the jobs that need a model."""
     mine, jobs = own.read(settings.OWN_FILE), {name: job for job, (_, _, parts) in in_words.JOBS.items() for name in parts.values()}
-    return _named({
+    return {
         "settings": [_one(each, mine, jobs.get(each.name, ""), here) for each in explained.read()],
         "simple": list(in_words.SIMPLE), "file": str(settings.OWN_FILE) if here else "", "can_undo": _before().exists(),
         "waiting": waiting(), "setups": [{"name": name, "own": True} for name in _setups()] + [{"name": name, "own": False} for name in READY_MADE],
         "jobs": [{"key": key, "title": title, "about": about, "parts": parts, "in_use": _in_use(key)} for key, (title, about, parts) in in_words.JOBS.items()],
         "autostart": autostart.is_on() if here else None, "stale": stale(),
-    })
-
-
-def _named(told: object, name: str = product.NAME) -> object:
-    """The same with the product's own name, which stands in one place."""
-    if isinstance(told, str):
-        return told.replace(product.ENGINE, name)
-    if isinstance(told, list):
-        return [_named(each) for each in told]
-    return {key: each if key in ("value", "usual", "now", "then", "name") else _named(each) for key, each in told.items()} if isinstance(told, dict) else told
+    }
 
 
 def _one(each: explained.Setting, mine: dict, job: str, here: bool) -> dict:
@@ -65,7 +56,7 @@ def _one(each: explained.Setting, mine: dict, job: str, here: bool) -> dict:
     least, most = own.LEAST_AND_MOST.get(each.name, (None, None))
     fixed = f"It is set by {each.variable} for this run, which wins over what you choose here." if by_run and not each.is_secret else ""
     if not here and (each.section == ONLY_HERE or each.name == "ALLOWED_FOLDERS"):
-        fixed = "This can only be changed on the computer that Raven runs on."
+        fixed = "This can only be changed on the computer that Proofcrow runs on."
     told = {
         "name": each.name, "title": each.title, "section": each.section, "about": each.text, "more": more, "less": less, "job": job,
         "kind": _kind(each), "unit": in_words.UNITS.get(each.name, ""), "least": least, "most": most, "fixed": fixed,
@@ -162,7 +153,7 @@ def save(changes: dict, here: bool = True) -> dict:
     for name, said in changes.items():
         each = _known(name)
         if not here and (each.section == ONLY_HERE or name == "ALLOWED_FOLDERS"):
-            raise RavenError("This can only be changed on the computer that Raven runs on.", 403, "not_here")
+            raise RavenError("This can only be changed on the computer that Proofcrow runs on.", 403, "not_here")
         try:
             wanted[name] = None if said is None else understood(name, said)
         except own.WrongSetting as error:
@@ -174,7 +165,7 @@ def save(changes: dict, here: bool = True) -> dict:
     if (port := wanted.get("API_PORT")) and port != settings.API_PORT:
         _free(port)
     try:
-        # What the values are checked against is what Raven will work with, not what it works with now
+        # What the values are checked against is what Proofcrow will work with, not what it works with now
         text = settings.OWN_FILE.read_text("utf-8-sig") if settings.OWN_FILE.exists() else ""
         own.save(settings.OWN_FILE, wanted, _after({}, mine))
     except own.WrongSetting as error:
@@ -249,7 +240,7 @@ def undo() -> None:
 
 
 def waiting() -> int:
-    """How many settings differ from those that this Raven began with."""
+    """How many settings differ from those that this Proofcrow began with."""
     then, given = _after({}, own.read(settings.OWN_FILE)), {each.name for each in explained.read() if each.variable and os.environ.get(each.variable)}
     return sum(not _same(then[each.name], getattr(settings, each.name)) for each in explained.read() if each.name not in given)
 
@@ -317,7 +308,7 @@ def drop_setup(name: str) -> None:
 
 
 def as_file() -> str:
-    top = "# Settings of Raven, without keys. Load it in the app under Settings, Everything.\n"
+    top = "# Settings of Proofcrow, without keys. Load it in the app under Settings, Everything.\n"
     return top + "".join(f"{name} = {own.written(value)}\n" for name, value in _whole().items())
 
 
@@ -335,7 +326,7 @@ def compare(name: str = "", text: str = "", here: bool = True) -> dict:
             try:
                 given = tomllib.loads(text)
             except tomllib.TOMLDecodeError as error:
-                raise RavenError("This file doesn’t hold settings of Raven.", 400, "not_settings") from error
+                raise RavenError("This file doesn’t hold settings of Proofcrow.", 400, "not_settings") from error
         else:
             given = {}
         wanted = {}
@@ -375,7 +366,7 @@ def _in_use(key: str) -> dict:
     if not url and key in ("FACTS", "RESEARCH"):
         return {"model": "The model that writes answers", "place": "", "outside": outside.is_outside(settings.ANSWER_SERVER_URL)}
     if not url:
-        return {"model": model or "None", "place": "inside Raven" if model else "", "outside": False}
+        return {"model": model or "None", "place": "inside Proofcrow" if model else "", "outside": False}
     host = urlsplit(url).hostname or ""
     place = "on the internet, at " + host if outside.is_outside(url) else "on this computer" if access.is_this_computer(host) else f"on your network, at {host}"
     return {"model": model or "The one that is loaded", "place": place, "outside": outside.is_outside(url)}

@@ -1,6 +1,6 @@
 """
 app/autostart.py
-Starts Raven when you sign in, without a window. On Windows that is a line
+Starts Proofcrow when you sign in, without a window. On Windows that is a line
 among the programs that start with your account, and on Linux a service of
 your account. Neither needs an administrator.
 """
@@ -17,7 +17,7 @@ from config import settings
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 SERVICE = """\
 [Unit]
-Description=Raven, answers from your own documents
+Description=Proofcrow, answers from your own documents
 
 [Service]
 ExecStart={command} start
@@ -30,7 +30,7 @@ WantedBy=default.target
 
 
 def _command() -> list[str]:
-    """What starts this Raven. An installed one has a command that stays the same in every version."""
+    """What starts this Proofcrow. An installed one has a command that stays the same in every version."""
     if place := os.environ.get("RAVEN_PLACE"):
         return [str(Path(place) / "bin" / ("raven.cmd" if sys.platform == "win32" else "raven"))]
     return [sys.executable, str(settings.BASE_DIR / "app" / "cli.py")]
@@ -66,7 +66,7 @@ def switch(on: bool, now: bool = True) -> str:
                     winreg.DeleteValue(key, "Raven")
                 except FileNotFoundError:
                     pass
-        return "Raven starts when you sign in to Windows." if on else "Raven no longer starts by itself."
+        return "Proofcrow starts when you sign in to Windows." if on else "Proofcrow no longer starts by itself."
 
     unit, control = _unit(), shutil.which("systemctl")
     if not control:
@@ -77,7 +77,7 @@ def switch(on: bool, now: bool = True) -> str:
         unit.write_text(SERVICE.format(command=" ".join(_quoted(part) for part in _command()),
                                        environment="".join(f'Environment={_quoted(f"{name}={value}")}\n' for name, value in kept.items())), "utf-8")
     elif not unit.exists():
-        return "Raven doesn't start by itself."
+        return "Proofcrow doesn't start by itself."
     steps = [["daemon-reload"], ["enable", *(["--now"] if now else []), unit.name]] if on else [["disable", *(["--now"] if now else []), unit.name]]
     for step in steps:
         done = subprocess.run([control, "--user", *step], capture_output=True, text=True, timeout=60)
@@ -86,7 +86,7 @@ def switch(on: bool, now: bool = True) -> str:
     if not on:
         unit.unlink(missing_ok=True)
         subprocess.run([control, "--user", "daemon-reload"], capture_output=True, timeout=60)
-    return "Raven runs now, and starts when you sign in. Its log: journalctl --user -u raven" if on else "Raven no longer starts by itself."
+    return "Proofcrow runs now, and starts when you sign in. Its log: journalctl --user -u raven" if on else "Proofcrow no longer starts by itself."
 
 
 def _quoted(text: str) -> str:

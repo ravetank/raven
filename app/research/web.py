@@ -1,6 +1,6 @@
 """
 app/research/web.py
-Reads pages on the web the way a guest should. Raven gives its real name, does
+Reads pages on the web the way a guest should. Proofcrow gives its real name, does
 what a site's robots file says, waits between two pages of a site, and never
 tries to get round a refusal: a page that it may not read is listed with its
 address, so that you can open it yourself.
@@ -31,12 +31,12 @@ from app.research import robots
 from app.research.page import Page, asks_to_sign_in, from_html, site_of, tidy_address, wishes
 from config import settings
 
-NAME = "RavenCollector"
+NAME = "ProofcrowCollector"
 AT_ONCE = 8          # sites. A single site is always read one page at a time
-MOST_LEAPS = 5       # times a page may send Raven on
+MOST_LEAPS = 5       # times a page may send Proofcrow on
 LONGEST_PAGE = 15 * 1024 * 1024
 LONGEST_PDF = 100 * 1024 * 1024
-PATIENCE = 60        # seconds that Raven waits when a site asks it to
+PATIENCE = 60        # seconds that Proofcrow waits when a site asks it to
 FEW_WORDS = 20
 PDF_PAGES = 12       # read to tell what a PDF is about
 REFUSALS_IN_A_ROW = 3
@@ -62,12 +62,12 @@ class _Closed(Exception):
 
 @dataclass
 class _Site:
-    """What Raven knows of one site during a run."""
+    """What Proofcrow knows of one site during a run."""
     turn: threading.Lock = field(default_factory=threading.Lock)
     rules: robots.Rules | None = None
     next_visit: float = 0.0
     refusals: int = 0
-    closed: Refusal | None = None  # Raven asks this site nothing more
+    closed: Refusal | None = None  # Proofcrow asks this site nothing more
 
 
 class _OnlyOutside(httpcore.SyncBackend):
@@ -168,9 +168,9 @@ class Reader:
                 if _sign_in(result) and not _sign_in(there):
                     return Refusal(url, "The page asks you to sign in.", "sign-in")
                 there = result
-            return Refusal(url, "The page keeps sending Raven somewhere else.", "goes-round")
+            return Refusal(url, "The page keeps sending Proofcrow somewhere else.", "goes-round")
         except _Closed:
-            return Refusal(url, "The address leads to a computer on your own network, and Raven only collects from the "
+            return Refusal(url, "The address leads to a computer on your own network, and Proofcrow only collects from the "
                                 "internet.", "not-outside")
         except httpx.TimeoutException:
             return Refusal(url, "The site didn't answer in time.", "too-slow")
@@ -182,7 +182,7 @@ class Reader:
     # ── one visit ─────────────────────────────────────────────────────────
 
     def _visit(self, url: str) -> Page | Refusal | str:
-        """A page, a refusal, or the address that the site sends Raven on to."""
+        """A page, a refusal, or the address that the site sends Proofcrow on to."""
         host = urlsplit(url).hostname or ""
         if not is_outside_host(host):
             raise _Closed(host)
@@ -234,7 +234,7 @@ class Reader:
         except httpx.HTTPError as error:
             if reason := offline.why(error):
                 raise reason from error
-        return robots.Rules(reason="The site's rules for programs can't be read right now, so Raven leaves it alone.")
+        return robots.Rules(reason="The site's rules for programs can't be read right now, so Proofcrow leaves it alone.")
 
     def _ask(self, url: str, site: _Site, again: bool = True) -> Page | Refusal | str:
         self._hold(site)
@@ -245,11 +245,11 @@ class Reader:
                 result = _judge(url, reply)
         finally:
             site.next_visit = self._clock() + max(settings.RESEARCH_DELAY, site.rules.delay if site.rules else 0)
-        if isinstance(result, float):  # the site says when Raven may come back
+        if isinstance(result, float):  # the site says when Proofcrow may come back
             if again and result <= PATIENCE:
                 site.next_visit = max(site.next_visit, self._clock() + result)
                 return self._ask(url, site, again=False)
-            return Refusal(url, "The site has had too many visitors, and asks Raven to come back later.", "too-many")
+            return Refusal(url, "The site has had too many visitors, and asks Proofcrow to come back later.", "too-many")
         return result
 
 
@@ -274,7 +274,7 @@ def _judge(url: str, reply: httpx.Response) -> Page | Refusal | str | float:
     status, kind = reply.status_code, reply.headers.get("content-type", "").partition(";")[0].strip().lower()
     if reply.has_redirect_location:
         return tidy_address(joined(url, reply.headers["location"])) or Refusal(
-            url, "The page sends Raven to something that isn't a web page.", "no-address")
+            url, "The page sends Proofcrow to something that isn't a web page.", "no-address")
     if "challenge" in reply.headers.get("cf-mitigated", ""):
         return _check(url)
     if status in (429, 503) and (seconds := _seconds(reply.headers.get("retry-after"))) is not None:
@@ -285,9 +285,9 @@ def _judge(url: str, reply: httpx.Response) -> Page | Refusal | str | float:
         why, code = {
             401: ("The page asks you to sign in.", "sign-in"),
             402: ("The site wants to be paid for every page that a program reads.", "payment"),
-            403: ("The site doesn't let Raven read this page.", "forbidden"),
+            403: ("The site doesn't let Proofcrow read this page.", "forbidden"),
             404: ("The page is gone.", "gone"), 410: ("The page is gone.", "gone"),
-            429: ("The site has had too many visitors, and asks Raven to come back later.", "too-many"),
+            429: ("The site has had too many visitors, and asks Proofcrow to come back later.", "too-many"),
             451: ("The page may not be shown for legal reasons.", "legal"),
         }.get(status, (f"The site has a problem (HTTP {status}).", "site-problem"))
         return Refusal(url, why, code)
@@ -298,7 +298,7 @@ def _judge(url: str, reply: httpx.Response) -> Page | Refusal | str | float:
         data, whole = _bytes(reply, LONGEST_PDF)
         return _pdf(url, data) if whole else _too_large(url)
     if kind not in ("text/html", "application/xhtml+xml", "text/plain", "text/markdown", ""):
-        return Refusal(url, f"This is a file that Raven can't read ({kind}).", "no-page")
+        return Refusal(url, f"This is a file that Proofcrow can't read ({kind}).", "no-page")
     data, whole = _bytes(reply, LONGEST_PAGE)
     if not whole:
         return _too_large(url)

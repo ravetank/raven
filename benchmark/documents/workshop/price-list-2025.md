@@ -1,6 +1,6 @@
 # Price list 2025
 
-Brack Joinery and everything in these papers is invented for Raven's benchmark. Prices are in euros, without tax.
+Brack Joinery and everything in these papers is invented for Proofcrow's benchmark. Prices are in euros, without tax.
 
 ## Wood
 

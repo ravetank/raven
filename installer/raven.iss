@@ -8,44 +8,44 @@
 
 [Setup]
 AppId={{6E0C0B7C-3F0B-4C55-9B1E-2B7F6A9D51C4}
-AppName=Raven
+AppName=Proofcrow
 AppVersion={#Version}
-AppVerName=Raven {#Version}
+AppVerName=Proofcrow {#Version}
 DefaultDirName={localappdata}\Raven
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-DefaultGroupName=Raven
+DefaultGroupName=Proofcrow
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=..\dist
-OutputBaseFilename=raven-{#Version}-windows-x64
+OutputBaseFilename=proofcrow-{#Version}-windows-x64
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern dark
 SetupIconFile=..\window\icons\icon.ico
 UninstallDisplayIcon={app}\bin\raven-window.exe
 ChangesEnvironment=yes
-UninstallDisplayName=Raven
+UninstallDisplayName=Proofcrow
 SetupLogging=yes
 
 [Files]
 Source: "..\dist\windows\*"; DestDir: "{tmp}\raven"; Flags: recursesubdirs createallsubdirs dontcopy
 
 [Tasks]
-Name: desktop; Description: "Put Raven on the desktop"; Flags: unchecked
+Name: desktop; Description: "Put Proofcrow on the desktop"; Flags: unchecked
 
 [Icons]
-Name: "{group}\Raven"; Filename: "{app}\bin\raven-window.exe"; Comment: "Ask your own documents"; Check: HasWindow
-Name: "{userdesktop}\Raven"; Filename: "{app}\bin\raven-window.exe"; Comment: "Ask your own documents"; Tasks: desktop; Check: HasWindow
-Name: "{group}\Start Raven"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" start"""; Comment: "Runs Raven for chat apps and assistants"
-Name: "{group}\Set up Raven"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" setup"""; Comment: "Finds or fetches the models that Raven needs"
-Name: "{group}\Raven command line"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" --help"""; WorkingDir: "{userdocs}"
+Name: "{group}\Proofcrow"; Filename: "{app}\bin\raven-window.exe"; Comment: "Ask your own documents"; Check: HasWindow
+Name: "{userdesktop}\Proofcrow"; Filename: "{app}\bin\raven-window.exe"; Comment: "Ask your own documents"; Tasks: desktop; Check: HasWindow
+Name: "{group}\Start Proofcrow"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" start"""; Comment: "Runs Proofcrow for chat apps and assistants"
+Name: "{group}\Set up Proofcrow"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" setup"""; Comment: "Finds or fetches the models that Proofcrow needs"
+Name: "{group}\Proofcrow command line"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" --help"""; WorkingDir: "{userdocs}"
 
 [Run]
-Filename: "{app}\bin\raven-window.exe"; Description: "Open Raven"; Flags: postinstall nowait skipifsilent; Check: HasWindow
-Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" setup"""; Description: "Set up Raven now: find or fetch the models that it needs"; Flags: postinstall nowait skipifsilent; Check: not HasWindow
+Filename: "{app}\bin\raven-window.exe"; Description: "Open Proofcrow"; Flags: postinstall nowait skipifsilent; Check: HasWindow
+Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" setup"""; Description: "Set up Proofcrow now: find or fetch the models that it needs"; Flags: postinstall nowait skipifsilent; Check: not HasWindow
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/im raven-window.exe"; Flags: runhidden; RunOnceId: "window"
@@ -77,9 +77,9 @@ end;
 
 procedure InitializeWizard;
 begin
-  DataPage := CreateInputDirPage(wpWelcome, 'Where should Raven keep your collections?',
-    'Raven keeps a copy of the text of your documents there, with what it learned from them.',
-    'Choose a disk with room if you have many documents. Upgrades and removing Raven never touch this folder.', False, '');
+  DataPage := CreateInputDirPage(wpWelcome, 'Where should Proofcrow keep your collections?',
+    'Proofcrow keeps a copy of the text of your documents there, with what it learned from them.',
+    'Choose a disk with room if you have many documents. Upgrades and removing Proofcrow never touch this folder.', False, '');
   DataPage.Add('');
   DataPage.Values[0] := KnownDataFolder;
 end;
@@ -132,11 +132,11 @@ begin
   if ExpandConstant('{param:build|}') <> '' then
     Options := Options + ' --build ' + ExpandConstant('{param:build|}');
   FetchWebView;
-  WizardForm.PreparingLabel.Caption := 'Fetching Python and Raven''s packages. The black window shows how far it is ...';
+  WizardForm.PreparingLabel.Caption := 'Fetching Python and Proofcrow''s packages. The black window shows how far it is ...';
   ExtractTemporaryFiles('{tmp}\raven\*');
   if not Exec(ExpandConstant('{cmd}'), '/s /c ""' + ExpandConstant('{tmp}\raven\install.cmd') + '" ' + Options + '"', '',
               SW_SHOWNORMAL, ewWaitUntilTerminated, Code) or (Code <> 0) then
-    Result := 'Raven couldn''t be installed. The black window said why. If you had a Raven before, it still works.';
+    Result := 'Proofcrow couldn''t be installed. The black window said why. If you had a Proofcrow before, it still works.';
 end;
 
 procedure ChangePath(Add: Boolean);

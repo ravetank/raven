@@ -1,6 +1,6 @@
 """
 app/pages.py
-Raven's own app: the pages at /app/, and what they ask for at /app/api/.
+Proofcrow's own app: the pages at /app/, and what they ask for at /app/api/.
 
 The pages are plain files that hold nothing private. Everything they show
 comes from /app/api/, which goes by the same rules as the rest of the service:
@@ -27,12 +27,12 @@ from app.answering import Answering
 from app.errors import RavenError
 from config import own, settings
 
-RUN = secrets.token_hex(4)  # another one after each start, so that the pages know the new Raven from the old
+RUN = secrets.token_hex(4)  # another one after each start, so that the pages know the new Proofcrow from the old
 router = APIRouter(include_in_schema=False)
 WEB = Path(__file__).with_name("web")
 KINDS = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png",
          ".ico": "image/x-icon", ".webmanifest": "application/manifest+json"}
-# Nothing but Raven's own files runs or is loaded, and no other site can put these pages in a frame.
+# Nothing but Proofcrow's own files runs or is loaded, and no other site can put these pages in a frame.
 # The one exception is a video that somebody presses Play on
 RULES = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self'; "
          "manifest-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -84,7 +84,7 @@ def state(request: Request) -> dict:
     from app import cli
 
     return {
-        "name": product.NAME, "engine": product.ENGINE, "version": cli.version(), "run": RUN, "here": _is_here(request), "collections": library.collections(),
+        "name": product.NAME, "version": cli.version(), "run": RUN, "here": _is_here(request), "collections": library.collections(),
         "leaves": outside.what_leaves(), "stays": outside.stays(), "offline": settings.OFFLINE, "remembers": settings.REMEMBER_CONVERSATIONS,
         "ready": bool(settings.ANSWER_MODEL or "ANSWER_SERVER_URL" in own.read(settings.OWN_FILE)), "jobs": [job.as_dict() for job in jobs.everything()],
         "kinds": sorted(_readable_kinds()), "waiting": controls.waiting(), "went_back": bool(os.environ.get(restarting.WENT_BACK)),
@@ -283,14 +283,14 @@ def _drop_folder(title: str) -> Path:
 
 @router.put("/app/api/drop")
 async def drop(to: str, file: str, request: Request) -> dict:
-    """Take in one file that was dropped or chosen. A browser doesn't tell where it lies, so Raven keeps a copy."""
+    """Take in one file that was dropped or chosen. A browser doesn't tell where it lies, so Proofcrow keeps a copy."""
     parts = [part for part in PurePosixPath(file.replace("\\", "/")).parts if part not in ("/", ".")]
     if not parts or any(part == ".." or ":" in part or part.startswith(".") or RESERVED.fullmatch(part) or part != part.rstrip(". ") or "\0" in part for part in parts):
-        raise RavenError(f"Raven can't take in a file with this name: {file}", 400, "bad_name")
+        raise RavenError(f"Proofcrow can't take in a file with this name: {file}", 400, "bad_name")
     folder = await run_in_threadpool(_drop_folder, to)
     there = folder.joinpath(*parts)
     if there.suffix.lower() not in _readable_kinds():
-        raise RavenError(f"Raven can't read files that end in {there.suffix or 'nothing'}.", 415, "unreadable_kind")
+        raise RavenError(f"Proofcrow can't read files that end in {there.suffix or 'nothing'}.", 415, "unreadable_kind")
     there.parent.mkdir(parents=True, exist_ok=True)
     unfinished, size = there.with_name(f"{there.name}.part"), 0
     try:
@@ -328,7 +328,7 @@ def add(wanted: Add, request: Request) -> dict:
 
 @router.post("/app/api/examples")
 def add_examples() -> dict:
-    """The invented manuals that come with Raven, to try it with."""
+    """The invented manuals that come with Proofcrow, to try it with."""
     folder = next(each for each in (settings.BASE_DIR / "examples" / "synths", settings.BASE_DIR / "benchmark" / "documents" / "synths") if each.is_dir())
     return jobs.begin("files", str(folder), "Examples: invented synthesizers").as_dict()
 
@@ -512,7 +512,7 @@ def list_jobs() -> dict:
 def change_job(key: str, what: str) -> dict:
     do = {"pause": jobs.pause, "go": jobs.carry_on, "stop": jobs.stop}.get(what)
     if not do:
-        raise RavenError("Raven can pause work, go on with it, or stop it.", 404, "not_found")
+        raise RavenError("Proofcrow can pause work, go on with it, or stop it.", 404, "not_found")
     return do(key).as_dict()
 
 
@@ -620,7 +620,7 @@ def restart() -> dict:
 
 @router.post("/app/api/stop")
 def stop(request: Request) -> dict:
-    """End Raven. The window asks for it when it closes and had started Raven itself."""
+    """End Proofcrow. The window asks for it when it closes and had started Proofcrow itself."""
     if not _is_here(request):
         raise RavenError("Only the computer that it runs on can stop it.", 403, "not_here")
     restarting.stop()
@@ -629,7 +629,7 @@ def stop(request: Request) -> dict:
 
 @router.post("/app/api/window-closed")
 def window_closed(request: Request) -> dict:
-    """The window had started Raven, and closes. Then Raven ends too, unless it is to go on."""
+    """The window had started Proofcrow, and closes. Then Proofcrow ends too, unless it is to go on."""
     if settings.KEEP_RUNNING and _is_here(request):
         return {"stopping": False}
     return stop(request)
@@ -711,7 +711,7 @@ class Autostart(asking.Request):
 @router.post("/app/api/autostart")
 def set_autostart(wanted: Autostart, request: Request) -> dict:
     if not _is_here(request):
-        raise RavenError("This can only be changed on the computer that Raven runs on.", 403, "not_here")
+        raise RavenError("This can only be changed on the computer that Proofcrow runs on.", 403, "not_here")
     return {"said": autostart.switch(wanted.on, now=False), "on": autostart.is_on()}
 
 
@@ -719,7 +719,7 @@ def set_autostart(wanted: Autostart, request: Request) -> dict:
 
 def _only_here(request: Request) -> None:
     if not _is_here(request):
-        raise RavenError("This can only be done on the computer that Raven runs on.", 403, "not_here")
+        raise RavenError("This can only be done on the computer that Proofcrow runs on.", 403, "not_here")
 
 
 @router.get("/app/api/connections")
@@ -744,7 +744,7 @@ class ForAssistant(asking.Request):
 
 @router.post("/app/api/connections/assistants/{key}")
 def connect_assistant(key: str, wanted: ForAssistant, request: Request) -> dict:
-    """Connect an assistant or take Raven out of it. This writes into that program's own file."""
+    """Connect an assistant or take Proofcrow out of it. This writes into that program's own file."""
     _only_here(request)
     said = connecting.connect(key) if wanted.connected else connecting.disconnect(key)
     return connections(request) | {"said": said}

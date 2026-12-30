@@ -2,7 +2,7 @@
 app/research/claims.py
 Shows how well each claim is backed by the pages that were found: agreed when
 at least two independent sources say it, disputed when they contradict each
-other, and otherwise from a single source. Raven never says what is true.
+other, and otherwise from a single source. Proofcrow never says what is true.
 
 Two pages are not independent when they are on the same site, when one has
 copied the other's words, or when one leads to the other for it.

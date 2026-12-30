@@ -66,7 +66,7 @@ def raven(pc, *arguments, **environment):
 
 def test_install_upgrade_go_back_and_remove(pc):
     pc.install("1.0.0")
-    assert raven(pc, "--version").stdout == "Raven 1.0.0\n"
+    assert raven(pc, "--version").stdout == "Proofcrow 1.0.0\n"
     assert not (pc.home / "versions/1.0.0/tests").exists() and (pc.home / "bin" / pc.uv.name).exists()
     assert raven(pc, "set", "ANSWER_MODEL", "my model").returncode == 0
     (pc.home / "data/raw/mine").mkdir(parents=True)
@@ -74,12 +74,12 @@ def test_install_upgrade_go_back_and_remove(pc):
 
     pc.install("1.1.0")
     pc.install("1.10.0")
-    assert raven(pc, "--version").stdout == "Raven 1.10.0\n"
+    assert raven(pc, "--version").stdout == "Proofcrow 1.10.0\n"
     assert raven(pc, "versions").stdout.split() == ["1.1.0", "→", "1.10.0"], "two are kept"
     assert raven(pc, "set", "ANSWER_MODEL").stdout.startswith('ANSWER_MODEL = "my model"\n')
 
     assert "1.1.0 is in use" in raven(pc, "rollback").stdout
-    assert raven(pc, "--version").stdout == "Raven 1.1.0\n"
+    assert raven(pc, "--version").stdout == "Proofcrow 1.1.0\n"
     assert "1.10.0 is in use" in raven(pc, "rollback").stdout, "and forward again"
 
     if WINDOWS:  # there it is under Settings, Apps, which calls this
@@ -100,12 +100,12 @@ def test_an_upgrade_that_fails_leaves_the_old_one_in_use(pc, monkeypatch, how):
         monkeypatch.setenv("UV_FAILS", "yes")
     with pytest.raises(installed.Problem, match="1.0.0 is still the one in use"):
         pc.install("1.1.0", how == "program")
-    assert raven(pc, "--version").stdout == "Raven 1.0.0\n" and installed.versions(pc.home) == ["1.0.0"]
+    assert raven(pc, "--version").stdout == "Proofcrow 1.0.0\n" and installed.versions(pc.home) == ["1.0.0"]
     assert "only version" in raven(pc, "rollback").stderr
     monkeypatch.delenv("UV_FAILS", raising=False)
     shutil.rmtree(pc.path / "package-1.1.0")
     pc.install("1.1.0")
-    assert raven(pc, "--version").stdout == "Raven 1.1.0\n"
+    assert raven(pc, "--version").stdout == "Proofcrow 1.1.0\n"
 
 
 def test_data_can_be_on_another_disk(pc):

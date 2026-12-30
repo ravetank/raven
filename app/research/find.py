@@ -196,7 +196,7 @@ class Research:
         run.purse.limit = settings.RESEARCH_LIMIT if limit is None else limit
         run.parent = parent
         if not run.starts and not service():
-            raise RavenError("Raven has no way to search the web yet. Choose a search service with SEARCH_SERVICE in "
+            raise RavenError("Proofcrow has no way to search the web yet. Choose a search service with SEARCH_SERVICE in "
                              "settings.toml, or give it pages to start from.", 400, "no_search")
         try:
             run._understood(*understand(request, run.purse))
@@ -297,7 +297,7 @@ class Research:
                     try:
                         found = result.result()
                     except LimitReached:
-                        self.note = f"Raven stopped searching at your limit of ${self.purse.limit:.2f}."
+                        self.note = f"Proofcrow stopped searching at your limit of ${self.purse.limit:.2f}."
                         continue
                     except RavenError as error:
                         failed = error
@@ -310,7 +310,7 @@ class Research:
             if failed:
                 self.note = failed.message
         except LimitReached:
-            self.note = f"Raven stopped searching at your limit of ${self.purse.limit:.2f}."
+            self.note = f"Proofcrow stopped searching at your limit of ${self.purse.limit:.2f}."
 
     def _plan(self, most: int, like: Source | None = None) -> list[dict]:
         subject, done = self.subject, [each["words"] for each in self.searches]

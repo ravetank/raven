@@ -1,9 +1,9 @@
 """
 app/access.py
-Decides who may use Raven.
+Decides who may use Proofcrow.
 
 Programs on this computer may, without a key. Everyone else needs the key:
-other computers, containers, and anything that reaches Raven through a
+other computers, containers, and anything that reaches Proofcrow through a
 forwarded port. Web pages are only let in from this computer, or from the
 sites in ALLOWED_ORIGINS, because any page open in the browser can send
 requests to programs on the same computer.
@@ -49,7 +49,7 @@ def is_this_computer(host: str | None) -> bool:
 
 
 def get_key() -> str:
-    """The key from the settings, or one that Raven makes the first time and keeps."""
+    """The key from the settings, or one that Proofcrow makes the first time and keeps."""
     if API_KEY:
         return API_KEY
     KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -61,7 +61,7 @@ def get_key() -> str:
         pass
     key = KEY_FILE.read_text(encoding="utf-8").strip()
     if not key:
-        raise RavenError(f"The key file {KEY_FILE} is empty. Delete it, and Raven makes a new key.", 500, "no_key")
+        raise RavenError(f"The key file {KEY_FILE} is empty. Delete it, and Proofcrow makes a new key.", 500, "no_key")
     return key
 
 
@@ -123,10 +123,10 @@ def _refusal(scope) -> RavenError | None:
         LOCAL_ORIGINS.fullmatch(origin) or origin in ALLOWED_ORIGINS or _place(origin).netloc == headers.get("host")
     ):
         log.warning("Refused a web page from %s. To let it in, add it to ALLOWED_ORIGINS in settings.toml", origin)
-        return RavenError("This website may not use Raven.", 403, "origin_not_allowed")
+        return RavenError("This website may not use Proofcrow.", 403, "origin_not_allowed")
 
     if scope["path"] == "/health" and not scope.get("query_string"):
-        return None  # says only that Raven is up
+        return None  # says only that Proofcrow is up
     if scope["method"] in ("GET", "HEAD") and scope["path"].startswith("/app") and not scope["path"].startswith("/app/api"):
         return None  # the pages hold nothing private. What they show, they ask for with the key
     if _needs_key((scope.get("server") or (None,))[0], headers) and not _has_pass(scope):
@@ -134,14 +134,14 @@ def _refusal(scope) -> RavenError | None:
         scheme, _, sent = headers.get("authorization", "").partition(" ")
         if scheme.lower() != "bearer" or not secrets.compare_digest(sent.strip().encode(), key.encode()):
             return RavenError(
-                "Raven needs its key for this. Put it in the app as the API key. "
+                "Proofcrow needs its key for this. Put it in the app as the API key. "
                 "It is in the file data/api_key, unless you chose your own.", 401, "key_needed",
             )
     return None
 
 
 class AccessCheck:
-    """Turns away requests that may not use Raven, before anything else sees them."""
+    """Turns away requests that may not use Proofcrow, before anything else sees them."""
 
     def __init__(self, app):
         self.app = app
@@ -153,7 +153,7 @@ class AccessCheck:
             except RavenError as error:
                 refused = error
             except ValueError:  # a host or origin that isn't an address at all
-                refused = RavenError("Raven can't read this request's address.", 400, "bad_request")
+                refused = RavenError("Proofcrow can't read this request's address.", 400, "bad_request")
             if refused and scope["type"] == "websocket":
                 return await send({"type": "websocket.close", "code": 1008})
             if refused:

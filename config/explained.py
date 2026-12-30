@@ -19,7 +19,7 @@ VARIABLE = re.compile(r'os\.environ\.get\("(\w+)"')
 
 @dataclass
 class Setting:
-    """One thing that Raven can be told."""
+    """One thing that Proofcrow can be told."""
     name: str
     section: str
     usual: object      # its value when nobody changed it
@@ -92,15 +92,15 @@ TOP = textwrap.dedent("""\
     You can change every one of them in the app, under Settings, where each stands under the title it has here. There you can search them, try
     a server before you use it, and go back to the usual value.
 
-    They are kept in `settings.toml` in Raven's data folder, one to a line:
+    They are kept in `settings.toml` in Proofcrow's data folder, one to a line:
 
     ```toml
     ANSWER_MODEL = "qwen3.5:9b"
     TEMPERATURE = 0.5
     ```
 
-    Change them there or with `raven set NAME VALUE`, and restart Raven. `raven set` shows the ones you changed, `raven set NAME`
-    explains one, and `raven set NAME --default` takes yours back. A line that Raven can't use stops it with a message that says what
+    Change them there or with `raven set NAME VALUE`, and restart Proofcrow. `raven set` shows the ones you changed, `raven set NAME`
+    explains one, and `raven set NAME --default` takes yours back. A line that Proofcrow can't use stops it with a message that says what
     is wrong. Where a setting can also come from the environment, that wins, so you can try something for one run.
 
     This page is made from `config/settings.py` by `python -m tools.settings_page`.""")

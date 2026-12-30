@@ -1,12 +1,12 @@
 """
 app/connecting.py
-Lets other programs know about Raven: puts it among the servers of an
+Lets other programs know about Proofcrow: puts it among the servers of an
 assistant that keeps those in a file, says what to type or paste for all the
 others, remembers which collections each may see, and gives phones the address
 and the key as a code for their camera.
 
 What an assistant may see is a choice of what it is shown. It isn't a lock:
-every program on this computer can ask Raven for anything.
+every program on this computer can ask Proofcrow for anything.
 """
 
 import contextvars
@@ -127,7 +127,7 @@ def _known(key: str) -> tuple[Assistant, Path]:
 
 
 def connect(key: str) -> str:
-    """Put Raven among the servers of an assistant. Returns what the person has to do then."""
+    """Put Proofcrow among the servers of an assistant. Returns what the person has to do then."""
     one, file = _known(key)
     said = _read(file, one.title)
     there = said.setdefault("mcpServers", {})
@@ -139,7 +139,7 @@ def connect(key: str) -> str:
 
 
 def disconnect(key: str) -> str:
-    """Take Raven out again, and nothing else."""
+    """Take Proofcrow out again, and nothing else."""
     one, file = _known(key)
     said = _read(file, one.title)
     if _is_ours(said.get("mcpServers", {}).get(NAME)):
@@ -150,7 +150,7 @@ def disconnect(key: str) -> str:
 
 
 def found() -> list[dict]:
-    """The assistants on this computer that Raven knows how to connect."""
+    """The assistants on this computer that Proofcrow knows how to connect."""
     notes, shown = _notes(), []
     for one in ASSISTANTS.values():
         file = one.file()
@@ -230,7 +230,7 @@ def note(key: str) -> None:
 # ── phones and other computers ─────────────────────────────────────────────────
 
 def is_open() -> bool:
-    """Whether other devices can reach the Raven that is running."""
+    """Whether other devices can reach the Proofcrow that is running."""
     return not access.is_this_computer(settings.API_HOST)
 
 

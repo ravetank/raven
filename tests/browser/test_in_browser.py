@@ -1,5 +1,5 @@
 """
-Raven's own app in a real browser, with the real program behind it and
+Proofcrow's own app in a real browser, with the real program behind it and
 stand-ins for the models. Needs Playwright, which only GitHub's machines have:
 
     uv pip install playwright==1.66.1 && playwright install chromium
@@ -41,7 +41,7 @@ def browser():
 
 @pytest.fixture(scope="session")
 def full(tmp_path_factory):
-    """A Raven with thirty collections, one of them with 500 documents."""
+    """A Proofcrow with thirty collections, one of them with 500 documents."""
     home = tmp_path_factory.mktemp("full")
     running, _ = stand.start(PORT, home)
     stand.fill(f"http://127.0.0.1:{PORT}", home, many=True)
@@ -471,7 +471,7 @@ def test_research_from_a_request_to_a_collection(settings_page):
     expect(page.get_by_text("There are two Tern 3s. Which is yours?")).to_be_visible(timeout=20000)
     looks_right(page, "research-question")
     page.get_by_role("button", name="Tern 3, with keys").click()
-    expect(page.get_by_role("heading", name="Here is what Raven understood")).to_be_visible(timeout=20000)
+    expect(page.get_by_role("heading", name="Here is what Proofcrow understood")).to_be_visible(timeout=20000)
     expect(page.get_by_text("This costs nothing.")).to_be_visible()
     looks_right(page, "research-ready")
     page.get_by_role("button", name="Find sources").click()
@@ -487,7 +487,7 @@ def test_research_from_a_request_to_a_collection(settings_page):
     expect(page.locator("h1")).to_contain_text("6 sources fit")
     page.get_by_role("button", name=re.compile("Doesn’t fit")).click()
     expect(page.locator(".source").first).to_contain_text("It doesn’t fit")
-    expect(page.get_by_text("1 page refused Raven")).to_be_visible()
+    expect(page.get_by_text("1 page refused Proofcrow")).to_be_visible()
     page.get_by_role("button", name="Suggest some").click()
     expect(page.locator(".topics")).to_contain_text("A hunch", timeout=30000)
     looks_right(page, "research-topics")
@@ -536,7 +536,7 @@ def test_facts_are_collected_found_and_kept_at_the_top(page):
 
 
 def test_how_well_the_search_does(page):
-    go(page, "#/quality/synths", "How well Raven finds things in Synths")
+    go(page, "#/quality/synths", "How well Proofcrow finds things in Synths")
     page.get_by_text("More to try").click()
     looks_right(page, "quality-none")
     page.get_by_label("Questions", exact=True).select_option("60")
@@ -549,7 +549,7 @@ def test_how_well_the_search_does(page):
 
 @pytest.fixture(scope="session")
 def changing(tmp_path_factory):
-    """A Raven of its own, because these tests change its settings."""
+    """A Proofcrow of its own, because these tests change its settings."""
     home = tmp_path_factory.mktemp("changing")
     running, servers = stand.start(PORT + 2, home)
     yield f"http://127.0.0.1:{PORT + 2}/app/", home, servers
@@ -593,7 +593,7 @@ def test_a_setting_is_checked_saved_reset_and_used(settings_page, changing):
     field = page.get_by_label("Passages sent with a question")
     field.fill("180")
     field.press("Enter")
-    expect(page.locator("#rerank_top_n-wrong")).to_have_text("This has to be a number from 1 to 100. Raven still uses 10.")
+    expect(page.locator("#rerank_top_n-wrong")).to_have_text("This has to be a number from 1 to 100. Proofcrow still uses 10.")
     looks_right(page, "settings-wrong")
     field.fill("12")
     field.press("Tab")
@@ -684,7 +684,7 @@ def test_connections(settings_page, changing):
         (home / f"{title}.md").write_text(f"# {title}\n\nA note about {title}.\n", "utf-8")
         stand.finished(base, httpx.post(f"{base}/app/api/add", json={"path": str(home / f"{title}.md"), "to": title}, trust_env=False).json())
     page.reload()
-    go(page, "#/connect", "What Raven is connected to")
+    go(page, "#/connect", "What Proofcrow is connected to")
     expect(page.get_by_text("Your documents, your questions and the answers stay on this computer.")).to_be_visible()
     looks_right(page, "connections")
     page.get_by_role("button", name="Copy the address for chat apps").click()
@@ -713,7 +713,7 @@ def test_connections(settings_page, changing):
     assert len(key) > 20
     page.get_by_role("switch", name="Reach it from your home network").uncheck()
     page.locator(".waiting").get_by_role("button", name="Use now").click()
-    expect(page.get_by_text("Off. Only this computer can reach Raven.")).to_be_visible(timeout=60000)
+    expect(page.get_by_text("Off. Only this computer can reach Proofcrow.")).to_be_visible(timeout=60000)
 
 
 def test_a_phone_brings_the_key_in_its_address(browser, changing):

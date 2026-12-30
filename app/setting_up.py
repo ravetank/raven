@@ -1,6 +1,6 @@
 """
 app/setting_up.py
-Gets Raven ready on a new computer: looks which model servers are running,
+Gets Proofcrow ready on a new computer: looks which model servers are running,
 picks the model that writes the answers, fetches the one that searches, and
 keeps the choices in your settings.
 """
@@ -136,7 +136,7 @@ def with_room(name: str, say: Callable[[str], None] = print) -> str:
         problem = made.text[:200]
     except (httpx.HTTPError, ValueError) as error:
         problem = str(error)
-    say(f"  ✗ {name} may read too little at once for long answers, and Raven couldn't change that: {problem}\n"
+    say(f"  ✗ {name} may read too little at once for long answers, and Proofcrow couldn't change that: {problem}\n"
         f"    In Ollama's own settings, set the context length to {ROOM:,} or more.")
     return name
 
@@ -144,7 +144,7 @@ def with_room(name: str, say: Callable[[str], None] = print) -> str:
 def set_up(yes: bool = False, say: Callable[[str], None] = print) -> bool:
     """
     Go through everything that an answer needs. With `yes`, nothing is asked
-    and what is missing is fetched. Returns whether Raven is ready.
+    and what is missing is fetched. Returns whether Proofcrow is ready.
     """
     agreed = (lambda question: say(f"{question} Yes.") or True) if yes else ask
     say("Looking for programs that run models on this computer ...")
@@ -157,7 +157,7 @@ def set_up(yes: bool = False, say: Callable[[str], None] = print) -> bool:
     # ── the model that searches ───────────────────────────────────────────────
     if not settings.EMBED_SERVER_URL:
         if not ollama:
-            say("\nRaven needs Ollama for the small model that searches your documents. It is free, and runs on this computer.\n"
+            say("\nProofcrow needs Ollama for the small model that searches your documents. It is free, and runs on this computer.\n"
                 f"Get it from https://ollama.com/download{', or with: ' + GET_OLLAMA[sys.platform] if sys.platform in GET_OLLAMA else ''}\n"
                 "Then run 'raven setup' again. To use another server for this, set EMBED_SERVER_URL and EMBED_MODEL.")
             return False

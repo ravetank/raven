@@ -27,7 +27,7 @@ def run_yt_dlp(options: list[str]) -> subprocess.CompletedProcess:
             capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
     except FileNotFoundError:
-        sys.exit("ERROR: yt-dlp isn't installed, and Raven needs it for YouTube. How to get it: https://github.com/yt-dlp/yt-dlp/wiki/Installation")
+        sys.exit("ERROR: yt-dlp isn't installed, and Proofcrow needs it for YouTube. How to get it: https://github.com/yt-dlp/yt-dlp/wiki/Installation")
 
 
 def fetch_metadata(channel_url: str) -> list[dict]:

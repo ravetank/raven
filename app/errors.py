@@ -6,7 +6,7 @@ Failures that a person should hear about, in words that say what to do next.
 
 class RavenError(Exception):
     """
-    A failure with a message meant for the person using Raven.
+    A failure with a message meant for the person using Proofcrow.
 
     status is the HTTP status the service answers with, and code is a short
     fixed name that programs can rely on.

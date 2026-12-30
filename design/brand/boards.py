@@ -25,8 +25,8 @@ from marks import svg  # noqa: E402
 OTHERS = sys.argv[2:] or ["Another name"]
 LOOKS = {
     "bird": {
-        "title": "1. The raven is a quotation mark", "note": "Its head is the dot and its body is the tail. Raven answers in your documents’ own words, and the bird is the sign for that. The yellow eye is the highlighter.",
-        "font": "Bricolage Grotesque", "weight": 800, "space": "-.03em", "glow": "#e4f222", "onglow": "#21122a",
+        "title": "1. The bird is a quotation mark", "note": "Its head is the dot and its body is the tail. Proofcrow answers in your documents’ own words, and the bird is the sign for that. The yellow eye is the highlighter.",
+        "font": "Bricolage Grotesque", "weight": 800, "space": "-.015em", "glow": "#e4f222", "onglow": "#21122a",
         "colours": {"main": "#c0a6ff", "side": "#0f0713"}},
     "feather": {
         "title": "2. A feather made of lines of text", "note": "Every barb is a line in a document, and one of them is lit: the line that proves the answer. It still fits if the name changes to another bird.",
@@ -42,7 +42,7 @@ LOOKS = {
                     "warn": "#ff9d8a", "tint": "#1c2742", "pop": "#2a3859", "side": "#060912", "sidehere": "#1c2742"}},
 }
 LOOKS["raven"] = LOOKS["bird"] | {
-    "title": "1, second version: a sharper raven", "note": "The same idea as the row below, drawn again: a longer, heavier beak with a small hook at its tip, a flat brow, ragged throat feathers and a smaller, harder eye."}
+    "title": "1, second version: a sharper bird", "note": "The same idea as the row below, drawn again: a longer, heavier beak with a small hook at its tip, a flat brow, ragged throat feathers and a smaller, harder eye."}
 FONTS = build.FONTS.replace("&amp;display=swap", "&amp;family=Bricolage+Grotesque:wght@800&amp;family=Newsreader:wght@600"
                             "&amp;family=Unbounded:wght@600&amp;display=swap")
 EXTRA = """
@@ -63,7 +63,7 @@ def colour(look: dict, css: str) -> str:
     return first + "\n" + rest.replace("#f3e9f5", "var(--ink)").replace("#43264c", "var(--pop)")
 
 
-def brand(key: str, size: int, name: str = "Raven", **how) -> str:
+def brand(key: str, size: int, name: str = "Proofcrow", **how) -> str:
     if key == "raven" and size < 40:
         how["small"] = True  # its throat feathers need room
     return f'<span class="brand" style="font-size: {size}px">{svg(key, **how)}<span>{name}</span></span>'
@@ -119,7 +119,7 @@ def screen(key: str, name: str) -> tuple[str, str]:
         logic, body = found[1].strip("\n"), body[:found.start()]
     if about.get("menu"):
         body = build.menu(about["menu"], build.NOTHING) + body
-        body, n = re.subn(r'<span class="brand".*?</svg><span>Raven</span></span>', f'<div style="padding: 0 0 4px 8px">{brand(key, 26)}</div>', body)
+        body, n = re.subn(r'<span class="brand".*?</svg><span>Proofcrow</span></span>', f'<div style="padding: 0 0 4px 8px">{brand(key, 26)}</div>', body)
     else:
         body, n = re.subn(r"<brand \d+>", f'<div style="margin-bottom: 14px">{brand(key, 46)}</div>', body)
     assert n == 1
@@ -140,7 +140,7 @@ def icons(key: str) -> str:
     bar = (f'<div class="row" style="justify-content: center; gap: 22px; height: 56px; background: #17171b; border-radius: 10px">'
            f'{other * 3}{svg(key, 24, tile=True, small=True)}{other * 2}</div>')
     window = (f'<div style="border-radius: 10px; overflow: hidden; background: var(--card)"><div class="row" style="gap: 10px; padding: 10px 14px; background: #17171b; '
-              f'color: #e8e8ee; font-size: 13px">{svg(key, 16, tile=True, small=True)}<span>Raven</span></div><div style="height: 76px"></div></div>')
+              f'color: #e8e8ee; font-size: 13px">{svg(key, 16, tile=True, small=True)}<span>Proofcrow</span></div><div style="height: 76px"></div></div>')
     return (f'<div class="sheet" style="justify-content: center"><div class="row" style="gap: 44px; align-items: flex-end">{sizes}</div>'
             f'<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px"><div class="stack"><h3>In the taskbar</h3>{bar}</div>'
             f'<div class="stack"><h3>In a window’s title bar</h3>{window}</div></div></div>')
@@ -179,7 +179,7 @@ def hero(key: str) -> str:
 
 def site(key: str) -> str:
     facts = [("It shows the words", "Every answer opens the page, section or video moment it came from."),
-             ("It says when it doesn’t know", "If your documents don’t say, Raven tells you so and never guesses."),
+             ("It says when it doesn’t know", "If your documents don’t say, Proofcrow tells you so and never guesses."),
              ("It stays on your PC", "Your documents stay there. If you pick a paid service, only the passages it needs go out.")]
     cards = "".join(f'<div class="stack" style="gap: 8px"><h2>{a}</h2><p class="soft">{b}</p></div>' for a, b in facts)
     return f"""<div class="sheet" style="gap: 56px; padding: 32px clamp(20px, 5vw, 72px) 64px">
@@ -198,17 +198,17 @@ def finished() -> list[tuple[str, str, int, int, str]]:
     def sized(svg_text: str, wide: int, high: int | None = None) -> str:
         return svg_text.replace("<svg ", f'<svg width="{wide}" height="{high or wide}" style="flex: none" ', 1)
 
-    words = done.logo("Raven")
+    words = done.logo("Proofcrow")
     left, top, wide, high = map(float, re.search(r'viewBox="([^"]+)"', words)[1].split())
     def named(svg_text: str, tall: int) -> str:
         return sized(svg_text, round(tall * wide / high), tall)
 
     sizes = "".join(f'<div class="stack" style="align-items: center; gap: 14px">{sized(done.icon(s), s)}<span class="soft small">{s}</span></div>'
                     for s in (256, 128, 64, 48, 32, 24, 20, 16))
-    grounds = "".join(f'<div style="background: {ground}; border-radius: 14px; padding: 44px; display: flex; justify-content: center; align-items: center">{named(done.logo("Raven", *how), 90)}</div>'
+    grounds = "".join(f'<div style="background: {ground}; border-radius: 14px; padding: 44px; display: flex; justify-content: center; align-items: center">{named(done.logo("Proofcrow", *how), 90)}</div>'
                       for ground, how in (("#0f0713", ()), ("#2b1840", ()), ("#ffffff", ("#000000", None, "#000000")), ("#8c2f39", ("#ffffff", None, "#ffffff"))))
     paint = "".join(f'<div class="stack" style="gap: 8px"><div style="height: 120px; border-radius: 14px; background: {value}; box-shadow: inset 0 0 0 1.5px var(--line)"></div><b>{name}</b><span class="soft">{value}</span><span class="soft small">{use}</span></div>'
-                    for name, value, use in (("Night", done.NIGHT, "The ground"), ("Plum", done.TILE, "The icon’s tile"), ("Raven violet", done.VIOLET, "The bird, buttons and links"),
+                    for name, value, use in (("Night", done.NIGHT, "The ground"), ("Plum", done.TILE, "The icon’s tile"), ("Crow violet", done.VIOLET, "The bird, buttons and links"),
                                              ("Highlighter", done.YELLOW, "The eye, and the words that prove an answer. Nothing else"), ("Paper", done.PAPER, "Words")))
     return [("Logo", "The finished logo", 1200, 640, f'<div class="sheet" style="align-items: center; justify-content: center">{named(words, 260)}</div>'),
             ("Icon", "The icon at every size", 1200, 640, f'<div class="sheet" style="justify-content: center"><div class="row" style="gap: 40px; align-items: flex-end">{sizes}</div></div>'),
@@ -246,8 +246,8 @@ def main(out: Path) -> None:
         order.append(file)
         x += w + 80
     notes["final"] = {"x": 0, "y": y - 240, "text": "The finished logo", "kind": "title1", "maxW": 4000}
-    notes["final-why"] = {"x": -480, "y": y, "w": 400, "text": "The raven, finished: the throat feathers are two curved feathers now, the beak is shorter, and the bird sits by its weight on the tile. “Raven” is a stand-in until the name is settled."}
-    canvas = {"v": 3, "createdOnFiles": {"v": 1, "at": "2026-12-26T15:40:00Z"}, "title": "Raven logo directions",
+    notes["final-why"] = {"x": -480, "y": y, "w": 400, "text": "The bird, finished: the throat feathers are two curved feathers now, the beak is shorter, and the bird sits by its weight on the tile. The name beside it is Proofcrow. The drawing began as a raven, the largest of the crow family, and in words it is the crow."}
+    canvas = {"v": 3, "createdOnFiles": {"v": 1, "at": "2026-12-26T15:40:00Z"}, "title": "Proofcrow logo directions",
               "launch": {"view": "canvas"}, "pages": [], "boards": boards, "order": order, "notes": notes, "designSystems": []}
     (out / "canvas.json").write_text(json.dumps(canvas, indent=1, ensure_ascii=False), encoding="utf-8")
 

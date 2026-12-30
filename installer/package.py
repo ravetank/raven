@@ -3,11 +3,11 @@ installer/package.py
 Makes what people download: one file for Linux, and the folder that Inno Setup
 turns into the installer for Windows.
 
-    uv run --no-project installer/package.py linux    --uv /path/to/uv       dist/raven-1.0.0-linux-x64.run
+    uv run --no-project installer/package.py linux    --uv /path/to/uv       dist/proofcrow-1.0.0-linux-x64.run
     uv run --no-project installer/package.py windows  --uv C:/path/to/uv.exe dist/windows, for raven.iss
 
 What goes in is what Git knows, so nothing private that lies in the folder can
-end up in a download. Raven's packages aren't in it: the installer fetches
+end up in a download. Proofcrow's packages aren't in it: the installer fetches
 exactly the locked ones from their makers.
 """
 
@@ -27,12 +27,12 @@ from app.installed import LEAVE_OUT
 
 HEAD = """\
 #!/bin/sh
-# Installs Raven {version} for your account. No administrator is needed.
+# Installs Proofcrow {version} for your account. No administrator is needed.
 #   sh {name}                     install or upgrade
 #   sh {name} --data /big/raven   keep your data there
 set -e
-case "$(uname -s) $(uname -m)" in "Linux x86_64") ;; *) echo "Raven runs on Linux with an x86-64 processor." >&2; exit 1;; esac
-if [ "$(id -u)" = 0 ] && [ -z "$RAVEN_PLACE" ]; then echo "Run this as yourself, not as root. Raven is installed for one account." >&2; exit 1; fi
+case "$(uname -s) $(uname -m)" in "Linux x86_64") ;; *) echo "Proofcrow runs on Linux with an x86-64 processor." >&2; exit 1;; esac
+if [ "$(id -u)" = 0 ] && [ -z "$RAVEN_PLACE" ]; then echo "Run this as yourself, not as root. Proofcrow is installed for one account." >&2; exit 1; fi
 here=$(mktemp -d)
 trap 'rm -rf "$here"' EXIT INT TERM
 tail -n +{line} "$0" > "$here/raven.tar.xz"
@@ -52,13 +52,13 @@ def version() -> str:
 
 
 def contents() -> list[Path]:
-    """The files that Git knows, without what only builds and tests Raven."""
+    """The files that Git knows, without what only builds and tests Proofcrow."""
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
     return [Path(name) for name in listed if name and Path(name).parts[0] not in LEAVE_OUT | {"installer", "window", ".gitignore"}]
 
 
 def examples() -> list[Path]:
-    """The invented manuals that people can try Raven with. The benchmark asks about them too."""
+    """The invented manuals that people can try Proofcrow with. The benchmark asks about them too."""
     return sorted((ROOT / "benchmark" / "documents" / "synths").glob("*.md"))
 
 
@@ -84,7 +84,7 @@ def linux(uv: Path, out: Path, window: Path | None = None) -> Path:
         if window:
             made.add(window, "raven/window/raven-window", filter=program)
             made.add(window.with_name("licences.txt"), "raven/window/licences.txt", filter=tidy)
-    name, data = f"raven-{version()}-linux-x64.run", packed.getvalue()
+    name, data = f"proofcrow-{version()}-linux-x64.run", packed.getvalue()
     sizes = {"version": version(), "name": name, "sum": hashlib.sha256(data).hexdigest()}
     head = HEAD.format(line=HEAD.count("\n") + 1, **sizes)
     out.mkdir(parents=True, exist_ok=True)
@@ -112,7 +112,7 @@ def windows(uv: Path, out: Path, window: Path | None = None) -> Path:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Make Raven's downloads")
+    parser = argparse.ArgumentParser(description="Make Proofcrow's downloads")
     parser.add_argument("system", choices=["linux", "windows"])
     parser.add_argument("--uv", type=Path, required=True)
     parser.add_argument("--window", type=Path, help="the app's window, built from window/. Without it, the app opens in the browser")

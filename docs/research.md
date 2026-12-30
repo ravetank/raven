@@ -1,6 +1,6 @@
 # Research
 
-Raven finds sources on the web for what you want to know, sorts them, and lets you choose what goes into a collection.
+Proofcrow finds sources on the web for what you want to know, sorts them, and lets you choose what goes into a collection.
 
 ```
 raven research "sourdough bread at 2,000 metres altitude, how to change hydration and proofing"
@@ -26,7 +26,7 @@ Choose a search service with `SEARCH_SERVICE`, and put your key in the environme
 | `searxng` | your own [SearXNG](https://docs.searxng.org), with `json` among the formats in its settings, at `SEARCH_SERVER_URL` | nothing |
 | none | pages to begin with: `--start https://example.com` | nothing |
 
-The words of your searches go to that service. Raven tells you the likely cost first and never goes past `RESEARCH_LIMIT`, which is 25 cents unless you change it. If the model that plans is a paid one, put its price in `RESEARCH_MODEL_PRICE`, so that it counts too.
+The words of your searches go to that service. Proofcrow tells you the likely cost first and never goes past `RESEARCH_LIMIT`, which is 25 cents unless you change it. If the model that plans is a paid one, put its price in `RESEARCH_MODEL_PRICE`, so that it counts too.
 
 ## How strict it is
 
@@ -51,7 +51,7 @@ Changing the stop only sorts again, so it is there at once and costs nothing. A 
 raven research --show NAME --claims
 ```
 
-This compares what the pages say: agreed when at least two independent sources say it, and disputed when they contradict each other. Pages that copied each other count as one. Raven doesn't say who is right.
+This compares what the pages say: agreed when at least two independent sources say it, and disputed when they contradict each other. Pages that copied each other count as one. Proofcrow doesn't say who is right.
 
 The model compares two claims at a time. In a test with a small one it found 49 of 50 contradictions, and called 4 of 50 claims disputed that really agreed. So read both pages before you believe a dispute.
 
@@ -69,7 +69,7 @@ Nothing enters a collection without this. A page that you take off the list with
 raven research --topics NAME
 ```
 
-Raven suggests subjects beside yours that would help you. It first counts what your pages speak of and never explain, then the model says why it matters to you. Each topic shows the pages behind it. One that only comes from what the model knows is marked as a hunch, and there are three of those at most.
+Proofcrow suggests subjects beside yours that would help you. It first counts what your pages speak of and never explain, then the model says why it matters to you. Each topic shows the pages behind it. One that only comes from what the model knows is marked as a hunch, and there are three of those at most.
 
 ## What is missing in a collection
 
@@ -81,6 +81,6 @@ The gap finder looks for links to pages that aren't there, chapters that the tex
 
 Those questions are kept on this computer only, and `REMEMBER_UNANSWERED = false` turns that off.
 
-## Raven is a polite guest
+## Proofcrow is a polite guest
 
-It gives its own name, `RavenCollector`, does what a site's `robots.txt` says, waits between two pages of a site, and doesn't read sites that ask not to be read by AI models. It never tries to get round a refusal, a sign-in or a check for robots. Such pages are listed with their link, so that you can open them yourself. No page can lead it to a device on your own network.
+It gives its own name, `ProofcrowCollector`, does what a site's `robots.txt` says, waits between two pages of a site, and doesn't read sites that ask not to be read by AI models. It never tries to get round a refusal, a sign-in or a check for robots. Such pages are listed with their link, so that you can open them yourself. No page can lead it to a device on your own network.

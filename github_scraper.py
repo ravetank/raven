@@ -480,7 +480,7 @@ def scrape_releases(
 def main():
     parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Collect the issues, discussions and releases of a project")
     parser.add_argument("--repo",        required=True, help="owner/repo e.g. owner/project")
-    parser.add_argument("--out",         default=None,  help="Name of the folder in Raven's data")
+    parser.add_argument("--out",         default=None,  help="Name of the folder in Proofcrow's data")
     parser.add_argument("--what",        nargs="+",     default=["issues", "discussions", "releases"],
                         choices=["issues", "discussions", "releases"],
                         help="Which content types to scrape")

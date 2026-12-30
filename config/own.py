@@ -1,7 +1,7 @@
 """
 config/own.py
-Your own settings, in settings.toml in Raven's data folder. A new version of
-Raven replaces config/settings.py and never touches that file.
+Your own settings, in settings.toml in Proofcrow's data folder. A new version of
+Proofcrow replaces config/settings.py and never touches that file.
 
 A line there is the name of a setting and its value, such as
     ANSWER_MODEL = "qwen3"
@@ -17,18 +17,18 @@ import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
-NOT_YOURS = {"BASE_DIR", "DATA_DIR", "RAW_DIR", "OWN_FILE"}  # where Raven is, which RAVEN_HOME decides
+NOT_YOURS = {"BASE_DIR", "DATA_DIR", "RAW_DIR", "OWN_FILE"}  # where Proofcrow is, which RAVEN_HOME decides
 TRYING = "RAVEN_TRY"  # values for one program, as JSON
 IN_ENVIRONMENT = re.compile(r'^([A-Z][A-Z_]*)\s*=\s*os\.environ\.get\("(\w+)"', re.M)
 
 BEGINNING = """\
-# Your own settings for Raven. What each one does is told by: raven set NAME
-# Raven reads this file when it starts. A line that you take out goes back to its default.
+# Your own settings for Proofcrow. What each one does is told by: raven set NAME
+# Proofcrow reads this file when it starts. A line that you take out goes back to its default.
 """
 
 
 class WrongSetting(Exception):
-    """Something in settings.toml that Raven can't use."""
+    """Something in settings.toml that Proofcrow can't use."""
 
 
 LEAST_AND_MOST = {  # where a number outside would only lead to an error later on
@@ -102,7 +102,7 @@ def sensible(changes: dict, known: dict) -> dict:
     """
     The new values, checked further than `fitting` does. That one also reads the
     file at every start, where a value that is merely useless must not stop
-    Raven. Here somebody is about to save it, and can be told.
+    Proofcrow. Here somebody is about to save it, and can be told.
     """
     fine = {name: None if value is None else fitting(name, value, known) for name, value in changes.items()}
     for name, value in fine.items():
@@ -122,7 +122,7 @@ def sensible(changes: dict, known: dict) -> dict:
             raise WrongSetting(f"{name} holds addresses such as https://chat.example.com, and this isn't one: {wrong[0]}")
 
     def then(name: str) -> object:
-        """The value that Raven would work with after this."""
+        """The value that Proofcrow would work with after this."""
         return known[name] if name not in fine else fine[name] if fine[name] is not None else _usual_of(name)
 
     if {"CHUNK_SIZE", "CHUNK_OVERLAP"} & set(fine) and then("CHUNK_OVERLAP") > then("CHUNK_SIZE") / 2:
@@ -141,7 +141,7 @@ def _usual_of(name: str) -> object:
 
 
 def _can_listen(host: str) -> None:
-    """An address that this computer doesn't have would keep Raven from starting at all."""
+    """An address that this computer doesn't have would keep Proofcrow from starting at all."""
     try:
         with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as trial:
             trial.bind((host, 0))
@@ -164,7 +164,7 @@ def read(path: Path) -> dict:
     except FileNotFoundError:
         return {}
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
-        raise WrongSetting(f"Raven can't read {path}: {error}") from error
+        raise WrongSetting(f"Proofcrow can't read {path}: {error}") from error
 
 
 def apply(known: dict, path: Path) -> None:
@@ -177,10 +177,10 @@ def apply(known: dict, path: Path) -> None:
             fine[name] = fitting(name, value, known)
         except WrongSetting as error:
             (wrong if name in names(known) else unknown).append(str(error))
-    if unknown:  # a slip, or a setting that only another version of Raven has. Neither is a reason to stand still
-        print(f"Raven leaves these lines in {path} aside:\n" + "\n".join(f"  - {each}" for each in unknown), file=sys.stderr)
+    if unknown:  # a slip, or a setting that only another version of Proofcrow has. Neither is a reason to stand still
+        print(f"Proofcrow leaves these lines in {path} aside:\n" + "\n".join(f"  - {each}" for each in unknown), file=sys.stderr)
     if wrong and sys.argv[1:2] != ["set"]:  # "raven set" has to run, because it can put them right
-        raise WrongSetting(f"Raven can't use these lines in {path}:\n" + "\n".join(f"  - {each}" for each in wrong)
+        raise WrongSetting(f"Proofcrow can't use these lines in {path}:\n" + "\n".join(f"  - {each}" for each in wrong)
                            + "\nCorrect them there, or with: raven set NAME VALUE. Back to the usual value: raven set NAME --default")
     known.update({name: value for name, value in fine.items() if name not in from_outside})
     if tried := os.environ.get(TRYING):  # the app tries values before it keeps them, in a program of its own

@@ -1,6 +1,6 @@
 """
 app/adding.py
-Puts your own files into a collection: Raven keeps a copy of their text in its
+Puts your own files into a collection: Proofcrow keeps a copy of their text in its
 data folder and reads PDFs and pictures on the way. Your files stay as they are.
 
 Add the same folder again after a change, and only what is new, changed or
@@ -24,7 +24,7 @@ from config import settings
 
 LIST = ".added.json"  # where each document in a collection came from
 TROUBLE = ".trouble.json"  # files that couldn't be read, with the reason
-LEFT_OUT = ".left_out.json"  # files that you took out of Raven, so that adding their folder again doesn't bring them back
+LEFT_OUT = ".left_out.json"  # files that you took out of Proofcrow, so that adding their folder again doesn't bring them back
 PLACES = ".places.json"  # the folders and files that were added
 FIRST_LOOK = 45  # seconds of reading, after which what is ready can be asked about. Each time after that takes twice as long
 MOST_NAMED = 20
@@ -38,10 +38,10 @@ class Added:
     new: int = 0
     unchanged: int = 0
     gone: int = 0
-    unread: list[str] = field(default_factory=list)  # files of a kind that Raven can't read
+    unread: list[str] = field(default_factory=list)  # files of a kind that Proofcrow can't read
     failed: list[str] = field(default_factory=list)  # files that it should have been able to read
     lost: list[str] = field(default_factory=list)    # added earlier from places that aren't there now
-    left_out: int = 0                                # files that you took out of Raven earlier
+    left_out: int = 0                                # files that you took out of Proofcrow earlier
     passages: int = 0
 
 
@@ -74,7 +74,7 @@ def add(path: Path, name: str = "", say: Callable[[str], None] = print, tell: Ca
     if not path.exists():
         raise RavenError(f"There is nothing at {path}.", 404, "not_found")
     if path == settings.RAW_DIR.resolve() or settings.RAW_DIR.resolve() in path.parents or path in settings.RAW_DIR.resolve().parents:
-        raise RavenError(f"{path} belongs to Raven itself. Give it a folder of your own.", 400, "own_folder")
+        raise RavenError(f"{path} belongs to Proofcrow itself. Give it a folder of your own.", 400, "own_folder")
     name = re.sub(r"\W+", "_", name.casefold()).strip("_") or name_for(path)
     if name == store.EVERYTHING:
         raise RavenError(f"'{name}' is the name for all collections together. Choose another one.", 400, "name_taken")
@@ -88,7 +88,7 @@ def add(path: Path, name: str = "", say: Callable[[str], None] = print, tell: Ca
     done.left_out = sum(str(file) in left_out for file in files)
     files = [file for file in files if str(file) not in left_out]
     if not files and not any(_within(Path(each["from"]), path) for each in before.values()):
-        raise RavenError(f"There is nothing in {path} that Raven can read. It reads {KINDS}.", 400, "nothing_to_read")
+        raise RavenError(f"There is nothing in {path} that Proofcrow can read. It reads {KINDS}.", 400, "nothing_to_read")
     if files and (problem := embedder.check()):
         raise RavenError(problem, 503, "embedder_unavailable")  # before hours of reading, and not after them
     there.mkdir(parents=True, exist_ok=True)
@@ -150,7 +150,7 @@ def add(path: Path, name: str = "", say: Callable[[str], None] = print, tell: Ca
 
 
 def _files(path: Path, root: Path, done: Added) -> list[Path]:
-    """What Raven can read there, apart from hidden files and links that lead out of the folder."""
+    """What Proofcrow can read there, apart from hidden files and links that lead out of the folder."""
     found = []
     for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
         inside = file.relative_to(root)
@@ -231,7 +231,7 @@ def _take(file: Path, place: Path) -> bool:
 
 
 def _forget(place: Path) -> None:
-    """Remove a document and what Raven kept beside it."""
+    """Remove a document and what Proofcrow kept beside it."""
     place.unlink(missing_ok=True)
     for beside in place.parent.glob("*"):
         if re.fullmatch(re.escape(place.stem) + r"\.(meta\.json|pages\.json|original\.\w+)", beside.name):
@@ -250,7 +250,7 @@ def _kept(folder: Path, name: str, otherwise=()):
 
 
 def is_from_here(folder: Path) -> bool:
-    """Whether a folder of documents is Raven's copy of something on this computer."""
+    """Whether a folder of documents is Proofcrow's copy of something on this computer."""
     return bool(_kept(folder, PLACES))
 
 
@@ -290,7 +290,7 @@ def say_it(done: Added) -> str:
     if done.failed:
         lines.append("These couldn't be read:\n" + "\n".join(f"  - {each}" for each in done.failed[:MOST_NAMED]))
     if done.unread:
-        lines.append(f"Raven can't read {len(done.unread)} other files, such as {', '.join(done.unread[:3])}. It reads {KINDS}.")
+        lines.append(f"Proofcrow can't read {len(done.unread)} other files, such as {', '.join(done.unread[:3])}. It reads {KINDS}.")
     if done.left_out:
         lines.append(f"{done.left_out} files stay out, because you removed them from this collection. Add one by itself to have it back.")
     if done.lost:

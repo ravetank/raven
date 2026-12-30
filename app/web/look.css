@@ -24,7 +24,7 @@ code{overflow-wrap:anywhere}.mono,code,pre{font-family:'Atkinson Hyperlegible Mo
 .side li a{display:flex;gap:12px;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:var(--ink);text-decoration:none}
 .side li a:hover{background:var(--tint)}.side li a[aria-current]{background:var(--tint);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--main)}
 .side li svg{flex:none}
-.brand{align-self:flex-start;margin-left:8px;display:inline-flex;align-items:center;gap:.28em;font:800 24px/1 'Bricolage Grotesque','Atkinson Hyperlegible Next',sans-serif;letter-spacing:-.03em;color:var(--ink);text-decoration:none}
+.brand{align-self:flex-start;margin-left:8px;display:inline-flex;align-items:center;gap:.28em;font:800 24px/1 'Bricolage Grotesque','Atkinson Hyperlegible Next',sans-serif;letter-spacing:-.015em;color:var(--ink);text-decoration:none}
 .under{margin-top:auto;padding:0 12px;display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--soft)}
 .under button{align-self:flex-start}
 .busy{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;background:var(--card);color:var(--ink);text-decoration:none;font-size:14px}

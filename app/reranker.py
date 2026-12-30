@@ -2,7 +2,7 @@
 app/reranker.py
 Reads a question together with each passage that was found, and says how well
 they fit. That is slower than searching and much more exact, so it only sees
-the best finds. It runs inside Raven or on a server with a rerank address, such
+the best finds. It runs inside Proofcrow or on a server with a rerank address, such
 as llama.cpp, vLLM or Infinity.
 """
 
@@ -63,7 +63,7 @@ class RerankerOnServer:
         except (httpx.HTTPError, httpx.InvalidURL) as error:
             raise offline.why(error) or RavenError(
                 f"The reranker's server isn't answering at {RERANKER_SERVER_URL}. Start it, or correct "
-                "RERANKER_SERVER_URL in settings.toml. Without an address there, Raven runs the reranker itself.",
+                "RERANKER_SERVER_URL in settings.toml. Without an address there, Proofcrow runs the reranker itself.",
                 status=503, code="reranker_unavailable",
             ) from error
         if reply.is_error:
@@ -102,7 +102,7 @@ def load(name: str):
 
 
 def _as_it_is(scores):
-    """Some models turn their scores into chances by themselves and some don't, so Raven does it for all."""
+    """Some models turn their scores into chances by themselves and some don't, so Proofcrow does it for all."""
     return scores
 
 

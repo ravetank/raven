@@ -102,10 +102,10 @@ def main() -> int:
         if service():
             print(f"{cost.searches} searches at most with {service().title}. {cost}")
         elif not given.start:
-            raise RavenError("Raven has no search service yet. Choose one with: raven set SEARCH_SERVICE tavily (or exa, brave, searxng). "
+            raise RavenError("Proofcrow has no search service yet. Choose one with: raven set SEARCH_SERVICE tavily (or exa, brave, searxng). "
                              "Without one, give it pages to begin with: --start https://example.com", 400, "no_search_service")
         else:
-            print("No search service is set, so Raven only follows links from the pages you gave.")
+            print("No search service is set, so Proofcrow only follows links from the pages you gave.")
         if not given.yes and not _agreed("Begin?"):
             return 1
         run = Research.begin(given.request, given.start, given.without, given.limit)
@@ -189,7 +189,7 @@ def show(run: Research) -> None:
             for answer in finding.answers:
                 print(f"  {answer[0].answer}: {', '.join(f'{each.source} ({each.date or chr(63)})' for each in answer)}")
     if run.refused:
-        print(f"\n{len(run.refused)} pages that Raven couldn't read. You can open them yourself:\n")
+        print(f"\n{len(run.refused)} pages that Proofcrow couldn't read. You can open them yourself:\n")
         for each in run.refused:
             print(f"- {each.url}\n  {each.why}")
     print(f"\nSpent: ${run.purse.spent:.3f} of ${run.purse.limit:.2f}.{' ' + run.note if run.note else ''}")

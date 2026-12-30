@@ -26,7 +26,7 @@ def library(raven):
 
 @pytest.fixture
 def address(library):
-    """Raven as it really runs, on a free port of this computer."""
+    """Proofcrow as it really runs, on a free port of this computer."""
     import uvicorn
 
     with socket.socket() as probe:

@@ -1,6 +1,6 @@
 """
 tests/stand.py
-A whole Raven to try the app with: the real program, started the way people
+A whole Proofcrow to try the app with: the real program, started the way people
 start it, with stand-ins for the models and invented manuals to read.
 
     uv run python -m tests.stand 8799 [FOLDER] [--empty] [--many]
@@ -112,7 +112,7 @@ def start(port: int, home: Path, empty: bool = False) -> tuple[subprocess.Popen,
             time.sleep(.2)
     else:
         running.kill()
-        raise AssertionError(f"Raven doesn't answer. It said: {(home / 'said.log').read_text('utf-8')}")
+        raise AssertionError(f"Proofcrow doesn't answer. It said: {(home / 'said.log').read_text('utf-8')}")
     return running, [ollama, model, reranker]
 
 

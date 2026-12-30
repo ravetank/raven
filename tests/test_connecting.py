@@ -13,7 +13,7 @@ HERE = {"base_url": "http://localhost", "client": ("127.0.0.1", 50000)}
 
 @pytest.fixture
 def linked(raven, tmp_path, monkeypatch):
-    """Raven, and a home folder with two assistants that are installed."""
+    """Proofcrow, and a home folder with two assistants that are installed."""
     from app import api, connecting
 
     raven.add("synths", {"tern.md": "# Tern 3\n\nThe Tern 3 holds 32 notes at once."})

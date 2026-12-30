@@ -329,13 +329,13 @@ def test_a_streamed_reply_lists_its_sources(filled):
 
 @pytest.mark.parametrize("stream", [False, True])
 def test_any_chat_app_shows_the_sources(filled, stream):
-    """Apps that know nothing of Raven only show the text, so it holds the links."""
+    """Apps that know nothing of Proofcrow only show the text, so it holds the links."""
     response = filled.ask("what activates a lorebook entry", stream=stream)
     text = stream_text(response) if stream else response.json()["choices"][0]["message"]["content"]
     assert "https://example.test/risuai_docs/lorebook" in text
 
 
-# ── who may call Raven ───────────────────────────────────────────────────────
+# ── who may call Proofcrow ───────────────────────────────────────────────────────
 
 def test_raven_listens_only_on_this_computer(raven):
     assert raven.settings.API_HOST in ("127.0.0.1", "localhost")

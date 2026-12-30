@@ -8,12 +8,12 @@ a search, and more of a document around what it found. The names `search` and
 `fetch`, and the shape of what they give back, are the ones that OpenAI's apps
 expect, and the others don't mind.
 
-Raven itself answers at /mcp. Assistants that start a program instead of
+Proofcrow itself answers at /mcp. Assistants that start a program instead of
 opening an address use
 
     uv run python -m app.assistants
 
-which passes everything on to the Raven that is running.
+which passes everything on to the Proofcrow that is running.
 """
 
 import argparse
@@ -36,7 +36,7 @@ MOST = 25            # passages for one search
 FARTHEST = 10        # passages before and after one, for one fetch
 FACTS_ROOM = 1500    # tokens for facts from other documents
 
-INSTRUCTIONS = """Raven searches the person's own collections of documents, on their computer. Search in their words, or in the \
+INSTRUCTIONS = """Proofcrow searches the person's own collections of documents, on their computer. Search in their words, or in the \
 words that the documents would use, and search again in other words when the first try brings little. Say where each thing \
 stands, with the title and the link that comes with it. When the documents don't say something, say that too.
 
@@ -133,7 +133,7 @@ def _known(collection: str) -> str:
     seen = connecting.may_see()
     names = [name for name in store.sizes() if seen is None or name in seen]
     if not names:
-        raise RavenError("Raven has no collections yet.", 404, "no_collections")
+        raise RavenError("Proofcrow has no collections yet.", 404, "no_collections")
     if collection not in names and collection != EVERYTHING:
         raise RavenError(f"There is no collection named '{collection}'. Collections: {', '.join(names)}, or all.", 404, "collection_not_found")
     return collection if collection != EVERYTHING or seen is None else ",".join(names)
@@ -153,13 +153,13 @@ def _as_found(passage) -> Found:
 # ── the connection ─────────────────────────────────────────────────────────────
 
 def server(find: Callable = search, read: Callable = fetch, names: Callable = collections):
-    """What an assistant sees. The three functions do the work, here or in the Raven that is running."""
+    """What an assistant sees. The three functions do the work, here or in the Proofcrow that is running."""
     from mcp.server import MCPServer
     from mcp.server.mcpserver.exceptions import ToolError
     from mcp.types import ToolAnnotations
 
     only_reads = {"read_only_hint": True, "destructive_hint": False, "idempotent_hint": True, "open_world_hint": False}
-    made = MCPServer("raven", title="Raven", instructions=INSTRUCTIONS, version="1.0.0")
+    made = MCPServer("raven", title="Proofcrow", instructions=INSTRUCTIONS, version="1.0.0")
 
     def told(work: Callable, *given) -> Any:
         try:
@@ -194,15 +194,15 @@ def server(find: Callable = search, read: Callable = fetch, names: Callable = co
 
 class Doorway:
     """
-    Raven's address for assistants, /mcp. A server of this kind can only be
-    started once, so every start of Raven makes a new one.
+    Proofcrow's address for assistants, /mcp. A server of this kind can only be
+    started once, so every start of Proofcrow makes a new one.
     """
 
     def __init__(self) -> None:
         self._app = None
 
     def open(self):
-        """For as long as Raven runs: `async with doorway.open(): ...`"""
+        """For as long as Proofcrow runs: `async with doorway.open(): ...`"""
         import contextlib
 
         from mcp.server.transport_security import TransportSecuritySettings
@@ -227,7 +227,7 @@ class Doorway:
         if self._app is None:
             from fastapi.responses import JSONResponse
 
-            return await JSONResponse(RavenError("Raven isn't ready yet.", 503, "not_ready").as_dict(), 503)(scope, receive, send)
+            return await JSONResponse(RavenError("Proofcrow isn't ready yet.", 503, "not_ready").as_dict(), 503)(scope, receive, send)
         from urllib.parse import parse_qs
 
         connecting.WHO.set(parse_qs(scope.get("query_string", b"").decode("latin-1")).get("as", [""])[0][:60])
@@ -237,29 +237,29 @@ class Doorway:
 # ── for assistants that start a program ────────────────────────────────────────
 
 def _ask(path: str, body: dict | None = None, by: str = "") -> dict:
-    """Ask the Raven that is running."""
+    """Ask the Proofcrow that is running."""
     address = os.environ.get("RAVEN_ADDRESS") or f"http://127.0.0.1:{settings.API_PORT}"
     key = os.environ.get("RAVEN_API_KEY") or settings.API_KEY
     try:
         reply = httpx.request("POST" if body is not None else "GET", f"{address.rstrip('/')}{path}", params={"by": by} if by else None, json=body, timeout=120,
                               headers={"Authorization": f"Bearer {key}"} if key else {})
     except (httpx.HTTPError, httpx.InvalidURL) as error:
-        raise RavenError(f"Raven isn't running at {address}. Start it, and ask again.", 503, "not_running") from error
+        raise RavenError(f"Proofcrow isn't running at {address}. Start it, and ask again.", 503, "not_running") from error
     try:
         said = reply.json()
     except ValueError:
         said = {}
     if reply.is_error:
         problem = said.get("error") if isinstance(said, dict) else None
-        raise RavenError(problem["message"] if isinstance(problem, dict) and problem.get("message") else f"Raven said {reply.status_code}.",
+        raise RavenError(problem["message"] if isinstance(problem, dict) and problem.get("message") else f"Proofcrow said {reply.status_code}.",
                          reply.status_code, "refused")
     return said
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description=(
-        "Passes the questions of an AI assistant on to the Raven that is running, over MCP. The assistant starts it, and it isn't for typing. "
-        "RAVEN_ADDRESS and RAVEN_API_KEY say where Raven is, if that isn't this computer."))
+        "Passes the questions of an AI assistant on to the Proofcrow that is running, over MCP. The assistant starts it, and it isn't for typing. "
+        "RAVEN_ADDRESS and RAVEN_API_KEY say where Proofcrow is, if that isn't this computer."))
     parser.add_argument("--as", dest="by", default="", metavar="ASSISTANT", help="who is asking, so that it sees only the collections you chose for it")
     by = parser.parse_args().by
     server(

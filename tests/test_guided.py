@@ -1,4 +1,4 @@
-"""Guided search: the model says what is missing, and Raven looks for that."""
+"""Guided search: the model says what is missing, and Proofcrow looks for that."""
 
 import json
 

@@ -2,7 +2,7 @@
 
     python design/contrast.py
 
-Words need 7 to 1 in dark, which is how Raven opens, and 5 to 1 in light. Edges of boxes
+Words need 7 to 1 in dark, which is how Proofcrow opens, and 5 to 1 in light. Edges of boxes
 and buttons, bars and focus rings need 3 to 1.
 """
 

@@ -12,7 +12,7 @@ someone wrote about in another document.
 
 A model reads every passage once, which takes one request each: a night for a
 large collection. It can be stopped at any moment, and only what is new or
-changed is read the next time. Without facts, Raven works as before.
+changed is read the next time. Without facts, Proofcrow works as before.
 """
 
 import argparse
@@ -364,11 +364,11 @@ def main() -> None:
         print(f"✓ The facts of '{args.remove}' are gone. The documents and their passages are still there")
         return
     if args.status:
-        print("\n".join(map(str, status())) or "Raven has no documents yet. Give it a folder of yours: raven add FOLDER")
+        print("\n".join(map(str, status())) or "Proofcrow has no documents yet. Give it a folder of yours: raven add FOLDER")
         return
     folders = [args.corpus] if args.corpus else store.folders(embedder.name)
     if not folders:
-        raise RavenError("Raven has no documents yet. Give it a folder of yours: raven add FOLDER", 404, "folder_not_found")
+        raise RavenError("Proofcrow has no documents yet. Give it a folder of yours: raven add FOLDER", 404, "folder_not_found")
     stop = threading.Event()
     for folder in folders:
         build(folder, stop)

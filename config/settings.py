@@ -1,7 +1,7 @@
 """
 config/settings.py
-What Raven can be told, with the usual values. Don't change them here, because
-a new version of Raven replaces this file. Your own values go in settings.toml
+What Proofcrow can be told, with the usual values. Don't change them here, because
+a new version of Proofcrow replaces this file. Your own values go in settings.toml
 in the data folder, one to a line, such as ANSWER_MODEL = "qwen3".
 """
 
@@ -12,7 +12,7 @@ from config import own
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
 BASE_DIR        = Path(__file__).resolve().parent.parent
-# Your documents, collections and settings. An installed Raven keeps them outside its own folder
+# Your documents, collections and settings. An installed Proofcrow keeps them outside its own folder
 DATA_DIR        = Path(os.environ.get("RAVEN_HOME") or BASE_DIR / "data").resolve()
 RAW_DIR         = DATA_DIR / "raw"
 
@@ -30,7 +30,7 @@ OLLAMA_BASE_URL       = "http://localhost:11434"
 EMBED_SERVER_URL      = ""
 # The key of that server, if it wants one.
 EMBED_API_KEY         = os.environ.get("RAVEN_EMBED_KEY", "")
-# What the embedder wants around a question, such as "query: {text}". Empty means that Raven goes by the model's name,
+# What the embedder wants around a question, such as "query: {text}". Empty means that Proofcrow goes by the model's name,
 # and it knows the usual ones.
 EMBED_QUESTION_FORMAT = ""
 # The same for a passage, such as "passage: {text}". After a change every folder has to be ingested again.
@@ -44,7 +44,7 @@ RERANKER_MODEL      = "hindsight-ai/hs-rerank-1"
 RERANKER_MAX_LENGTH = 1024
 # The graphics card it runs on, such as "cuda:1", or "cpu" for the processor. Empty means the card with the most room.
 RERANKER_DEVICE     = ""
-# A server with a rerank address, such as "http://localhost:8080/v1" for llama.cpp. Empty means that Raven runs the
+# A server with a rerank address, such as "http://localhost:8080/v1" for llama.cpp. Empty means that Proofcrow runs the
 # reranker itself.
 RERANKER_SERVER_URL = ""
 # The key of that server, if it wants one.
@@ -89,7 +89,7 @@ explicitly and indicate what additional documentation would be needed.
 
 # Make the numbers in an answer links to the places they stand for, and list its sources under it.
 LIST_SOURCES        = True
-# Small models often forget to say where something stands. Then Raven adds the number itself, behind each sentence that one
+# Small models often forget to say where something stands. Then Proofcrow adds the number itself, behind each sentence that one
 # place in your documents surely says too. Turn it off to see only what the model named.
 ADD_CITATIONS       = True
 # Let answers link to addresses that stand neither in your documents nor in the conversation. That is off, so that a
@@ -133,7 +133,7 @@ GUIDED_SEARCHES     = 3
 # Keep the questions that a collection had no answer to, on this computer only. The gap finder uses them to show what is
 # missing.
 REMEMBER_UNANSWERED = True
-# Keep the questions that you ask in Raven's own app, with their answers, on this computer only, so that you can go back to
+# Keep the questions that you ask in Proofcrow's own app, with their answers, on this computer only, so that you can go back to
 # them.
 REMEMBER_CONVERSATIONS = True
 
@@ -156,18 +156,18 @@ NOTES_AT_ONCE       = 4
 SCAN_READER         = "auto"
 # The model that reads scans.
 SCAN_MODEL          = "PaddlePaddle/PaddleOCR-VL-1.8"
-# The exact version of it, which was tested with Raven. For another model, name its version, or "main".
+# The exact version of it, which was tested with Proofcrow. For another model, name its version, or "main".
 SCAN_MODEL_REVISION = "7ce6ff8e4aac449e61f6086641912161b09216ae"
 # How sharp a page is drawn before it is read, in dots per inch. Small print may need 300.
 SCAN_DPI            = 200
 # A server that runs the model for scans, such as "http://localhost:8080/v1" for llama.cpp or vLLM. Empty means that
-# Raven runs it itself.
+# Proofcrow runs it itself.
 SCAN_SERVER_URL     = ""
 # The key of that server, if it wants one.
 SCAN_API_KEY        = os.environ.get("RAVEN_SCAN_KEY", "")
 # The graphics card for reading pages, such as "cuda:1". Empty means the one with the most room.
 READING_DEVICE      = os.environ.get("TORCH_DEVICE", "")
-# Folders outside Raven's own data that links in it may lead to.
+# Folders outside Proofcrow's own data that links in it may lead to.
 ALLOWED_FOLDERS     = []
 
 # ── Connecting facts ───────────────────────────────────────────────────────────
@@ -190,7 +190,7 @@ FACTS_OPTIONS       = {}
 
 # ── Research on the web ────────────────────────────────────────────────────────
 
-# Who searches the web for "raven research": "tavily", "exa", "brave", "searxng", or "" for nobody. Without one, Raven only
+# Who searches the web for "raven research": "tavily", "exa", "brave", "searxng", or "" for nobody. Without one, Proofcrow only
 # follows links from the pages you give it.
 SEARCH_SERVICE      = ""
 # Your key for that service.
@@ -199,7 +199,7 @@ SEARCH_API_KEY      = os.environ.get("RAVEN_SEARCH_KEY", "")
 SEARCH_SERVER_URL   = ""
 # Dollars for one search, if yours differs from the usual price of the service.
 SEARCH_PRICE        = None
-# Dollars that one piece of research may cost. Raven stops before it.
+# Dollars that one piece of research may cost. Proofcrow stops before it.
 RESEARCH_LIMIT      = 0.25
 # Searches for one piece of research, at most.
 RESEARCH_SEARCHES   = 12
@@ -215,7 +215,7 @@ RESEARCH_TIMEOUT    = 30
 RESEARCH_LANGUAGES  = "en"
 # Sites that are never searched or read, such as ["example.com"].
 RESEARCH_WITHOUT    = []
-# An address or web page where sites can reach you, if you want to give one. Every site that Raven reads sees it.
+# An address or web page where sites can reach you, if you want to give one. Every site that Proofcrow reads sees it.
 RESEARCH_CONTACT    = ""
 # The server of the model that plans the research and reads the pages. Empty means the one that writes the answers.
 RESEARCH_SERVER_URL = ""
@@ -228,20 +228,20 @@ RESEARCH_OPTIONS    = {}
 # Dollars for a million tokens, read and written, so that a paid model counts towards RESEARCH_LIMIT too.
 RESEARCH_MODEL_PRICE = (0.0, 0.0)
 
-# ── Who can reach Raven ────────────────────────────────────────────────────────
+# ── Who can reach Proofcrow ────────────────────────────────────────────────────────
 
-# Only this computer with "127.0.0.1", or your whole network with "0.0.0.0". Then Raven asks other devices for a key, which
+# Only this computer with "127.0.0.1", or your whole network with "0.0.0.0". Then Proofcrow asks other devices for a key, which
 # is in the file api_key in its data folder.
 API_HOST            = os.environ.get("RAVEN_HOST", "127.0.0.1")
 # The port it answers on.
 API_PORT            = 8765
-# A key of your own, which every program then has to send. Without one, Raven makes a key for the network and keeps it in
+# A key of your own, which every program then has to send. Without one, Proofcrow makes a key for the network and keeps it in
 # the file api_key in its data folder. It is safer in the environment than in a file.
 API_KEY             = os.environ.get("RAVEN_API_KEY", "")
-# How other devices reach Raven, such as "http://192.168.1.20:8765". Links to your own documents begin with it. Empty means
+# How other devices reach Proofcrow, such as "http://192.168.1.20:8765". Links to your own documents begin with it. Empty means
 # that they only open on this computer.
 PUBLIC_ADDRESS      = os.environ.get("RAVEN_PUBLIC_ADDRESS", "")
-# Websites that may use Raven from a browser, such as ["https://chat.example.com"]. Pages that this computer serves always
+# Websites that may use Proofcrow from a browser, such as ["https://chat.example.com"]. Pages that this computer serves always
 # may.
 ALLOWED_ORIGINS     = []
 # Open no connection to the internet at all. Your own network still works, and the models have to be on this computer

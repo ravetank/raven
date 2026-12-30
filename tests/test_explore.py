@@ -258,7 +258,7 @@ def test_the_command_tells_both(desk, sorted_run, pottery, monkeypatch, capsys):
     assert "4 documents" in said and "Firing in a kiln" in said and "use the word" in said
 
 
-# ── the holes that Raven is tried on ───────────────────────────────────────────
+# ── the holes that Proofcrow is tried on ───────────────────────────────────────────
 
 def test_ten_collections_have_known_holes():
     from benchmark import research

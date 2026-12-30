@@ -3,7 +3,7 @@ app/research/search.py
 The services that search the web, each with your own key, and a purse that
 never pays more than the limit you set.
 
-Raven keeps the addresses that a search brings and the pages it reads itself.
+Proofcrow keeps the addresses that a search brings and the pages it reads itself.
 The texts that a service sends along are only used to choose what to read, and
 are thrown away after that.
 """
@@ -146,7 +146,7 @@ def service() -> Service | None:
     if not settings.SEARCH_SERVICE:
         return None
     if settings.SEARCH_SERVICE not in SERVICES:
-        raise RavenError(f"Raven knows no search service called '{settings.SEARCH_SERVICE}'. Set SEARCH_SERVICE in "
+        raise RavenError(f"Proofcrow knows no search service called '{settings.SEARCH_SERVICE}'. Set SEARCH_SERVICE in "
                          f"settings.toml to one of these: {', '.join(SERVICES)}, or \"\" for none.", 500, "search_unknown")
     chosen = SERVICES[settings.SEARCH_SERVICE]
     if chosen.needs_key and not settings.SEARCH_API_KEY:
@@ -206,10 +206,10 @@ def search(words: str, purse: Purse) -> list[Found]:
     except (httpx.HTTPError, httpx.InvalidURL) as error:
         paid = 0.0 if isinstance(error, httpx.ConnectError) else most  # it may have counted
         raise offline.why(error) or RavenError(
-            f"{chosen.title} isn't answering, so Raven can't search. Try again in a while.", 503, "search_down") from error
+            f"{chosen.title} isn't answering, so Proofcrow can't search. Try again in a while.", 503, "search_down") from error
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         paid = most
-        raise RavenError(f"{chosen.title} sent a reply that Raven can't read.", 502, "search_failed") from error
+        raise RavenError(f"{chosen.title} sent a reply that Proofcrow can't read.", 502, "search_failed") from error
     finally:
         purse.settle(most, paid)
     return [each for each in found if tidy_address(each.url) and not left_out(each.url)]

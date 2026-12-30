@@ -117,7 +117,7 @@ def _keep_original(path: Path, out_path: Path) -> None:
 def main():
     parser = argparse.ArgumentParser(description="Turn PDFs and pictures of pages into text")
     parser.add_argument("--input", "-i", required=True, help="Folder with PDFs and pictures")
-    parser.add_argument("--out", "-o", required=True, help="Name of the folder in Raven's data for the text, or the path of another one")
+    parser.add_argument("--out", "-o", required=True, help="Name of the folder in Proofcrow's data for the text, or the path of another one")
     parser.add_argument("--pdf-only", action="store_true", help="Only read PDF files")
     parser.add_argument("--png-only", action="store_true", help="Only read pictures, of any type")
     parser.add_argument(

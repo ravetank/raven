@@ -1,6 +1,6 @@
 """
 tests/served.py
-Raven with a small collection about invented synthesizers, for trying it with
+Proofcrow with a small collection about invented synthesizers, for trying it with
 other programs. Every search and every fetch is written down.
 
     uv run python -m tests.served 8765 EMBED_MODEL=... EMBED_SERVER_URL=...

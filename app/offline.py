@@ -1,11 +1,11 @@
 """
 app/offline.py
-Offline mode: Raven opens no connection to the internet, whatever the settings,
+Offline mode: Proofcrow opens no connection to the internet, whatever the settings,
 a library or a document would have it do.
 
 Turn it on with OFFLINE in settings.toml, or for one run with
 RAVEN_OFFLINE=1. Servers on this computer and its own network still work. The
-models have to be there already, so use Raven once before you turn it on.
+models have to be there already, so use Proofcrow once before you turn it on.
 Models that a library loads by itself are told to stay offline, and anything
 that tries to connect all the same is stopped before it asks for an address.
 """
@@ -17,7 +17,7 @@ from app.errors import RavenError
 from app.outside import is_outside_host
 from config import settings
 
-# Raven's libraries have no business reporting on you, offline or not
+# Proofcrow's libraries have no business reporting on you, offline or not
 for name in ("HF_HUB_DISABLE_TELEMETRY", "DO_NOT_TRACK"):
     os.environ.setdefault(name, "1")
 
@@ -37,7 +37,7 @@ def _watch(event: str, values: tuple) -> None:
     if isinstance(host, bytes):
         host = host.decode("ascii", "replace")
     if isinstance(host, str) and not host.startswith(("/", "\0")) and host and is_outside_host(host):
-        raise Blocked(f"Raven is offline, so it doesn't connect to {host}.")
+        raise Blocked(f"Proofcrow is offline, so it doesn't connect to {host}.")
 
 
 def begin() -> None:
@@ -70,12 +70,12 @@ def why(error: BaseException | None) -> RavenError | None:
 def refuse(what: str) -> None:
     """The same for a request to the service."""
     if settings.OFFLINE:
-        raise RavenError(f"{what} needs the internet, and Raven is offline. Turn offline mode off first: OFFLINE in "
+        raise RavenError(f"{what} needs the internet, and Proofcrow is offline. Turn offline mode off first: OFFLINE in "
                          "settings.toml, and RAVEN_OFFLINE in the environment.", status=503, code="offline")
 
 
 def needs_the_internet(what: str) -> None:
     """Ends a program that has nothing to do offline, with the reason."""
     if settings.OFFLINE:
-        sys.exit(f"✗ {what} fetches from the internet, and Raven is offline. Turn offline mode off first: "
+        sys.exit(f"✗ {what} fetches from the internet, and Proofcrow is offline. Turn offline mode off first: "
                  "OFFLINE in settings.toml, and RAVEN_OFFLINE in the environment.")

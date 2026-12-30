@@ -66,7 +66,7 @@ def checker() -> str:
     from app.checker import get_checker
 
     if not settings.CHECKER_MODEL:
-        return "Without a model, Raven only looks for numbers and names that stand nowhere in your documents."
+        return "Without a model, Proofcrow only looks for numbers and names that stand nowhere in your documents."
     right, wrong = (get_checker().score(["The Tern 3 weighs 4.2 kg."], sentence)[0] for sentence in ("The Tern 3 weighs 4.2 kg.", "The Tern 3 weighs 9 kg."))
     return f"{settings.CHECKER_MODEL} works." if right > wrong else f"{settings.CHECKER_MODEL} runs, but it took a wrong sentence for a right one."
 

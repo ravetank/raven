@@ -1,10 +1,10 @@
-"""Small local stand-ins for the services Raven talks to.
+"""Small local stand-ins for the services Proofcrow talks to.
 
-Raven's own code, LanceDB, SQLite and FastAPI are the real ones in these
+Proofcrow's own code, LanceDB, SQLite and FastAPI are the real ones in these
 tests. Only the three things that need a graphics card or a download are
 replaced: Ollama (embeddings), TabbyAPI (answers) and the reranker model.
 The first two are real HTTP servers on localhost, so a test sees exactly what
-Raven sends over the wire.
+Proofcrow sends over the wire.
 """
 
 from __future__ import annotations
@@ -131,7 +131,7 @@ class FakeOllama(_Server):
 
     @property
     def embedded(self) -> list[str]:
-        """Every text Raven asked to have embedded, in order."""
+        """Every text Proofcrow asked to have embedded, in order."""
         out: list[str] = []
         for item in self.requests:
             texts = item["body"].get("input", item["body"].get("prompt", ""))

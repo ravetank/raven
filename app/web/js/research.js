@@ -2,7 +2,7 @@
 
 import { get, post, send } from './api.js';
 import { button, capital, count, dialog, h, later, say, when } from './dom.js';
-import { own, refresh, state } from './state.js';
+import { refresh, state } from './state.js';
 
 const R = '/v1/research';
 const STOPS = [['exact', 'Exact'], ['close', 'Close'], ['related', 'Related'], ['wide', 'Wide']];
@@ -81,7 +81,7 @@ async function one(page, id) {
   const doing = h('p', { role: 'status' }), log = h('ul', { class: 'bare-list soft small log' }), counted = h('p', { class: 'soft' });
   function progress() {
     doing.textContent = now.doing ? `${now.doing[0].toUpperCase()}${now.doing.slice(1)} …` : '';
-    log.replaceChildren(...now.progress.slice(-6).map((each) => h('li', { class: 'cut' }, own(each))));
+    log.replaceChildren(...now.progress.slice(-6).map((each) => h('li', { class: 'cut' }, each)));
     const read = Object.values(now.piles).flat().length;
     counted.textContent = [count(now.searches.length, 'search', 'searches'), `${count(read, 'page')} read`, now.refused.length && `${now.refused.length} refused`, now.spent ? `$${now.spent.toFixed(3)} of at most $${now.limit.toFixed(2)}` : ''].filter(Boolean).join(', ');
   }
@@ -95,7 +95,7 @@ async function one(page, id) {
 
   async function ready() {
     const cost = await get(`${R}/cost`);
-    return h('div', { class: 'card row between' }, h('div', { class: 'grow' }, h('p', {}, h('b', {}, cost.service ? `Up to ${count(cost.searches, 'search', 'searches')} with ${cost.service}.` : 'No search service is chosen.')), h('p', { class: 'soft' }, cost.service ? own(cost.said) : [`${state.name} then only follows links from the pages that you name. `, h('a', { href: '#/settings/all/SEARCH' }, 'Choose a search service')])),
+    return h('div', { class: 'card row between' }, h('div', { class: 'grow' }, h('p', {}, h('b', {}, cost.service ? `Up to ${count(cost.searches, 'search', 'searches')} with ${cost.service}.` : 'No search service is chosen.')), h('p', { class: 'soft' }, cost.service ? cost.said : [`${state.name} then only follows links from the pages that you name. `, h('a', { href: '#/settings/all/SEARCH' }, 'Choose a search service')])),
       button('Find sources', act('start'), 'btn go'));
   }
 
@@ -106,7 +106,7 @@ async function one(page, id) {
       h('form', { class: 'row bottom', onsubmit: async (event) => { event.preventDefault(); await reply(() => field.value.trim())(); } }, h('div', { class: 'stack tight grow' }, h('label', { for: 'answer' }, 'Or in your own words'), field), h('button', { class: 'btn' }, 'Answer')));
   }
 
-  const why = (each) => { const [first, ...others] = each.why; return first ? [h('p', {}, `${{ fits: 'It fits: ', "doesn't fit": 'It doesn’t fit: ' }[pile] ?? ''}${own(first.reason)}`, first.words && [' ', h('mark', {}, `“${first.words}”`)]), others.filter((one) => one.words).slice(0, 2).map((one) => h('p', { class: 'soft' }, `${capital(own(one.reason))} `, h('span', {}, `“${one.words}”`)))] : ''; };
+  const why = (each) => { const [first, ...others] = each.why; return first ? [h('p', {}, `${{ fits: 'It fits: ', "doesn't fit": 'It doesn’t fit: ' }[pile] ?? ''}${first.reason}`, first.words && [' ', h('mark', {}, `“${first.words}”`)]), others.filter((one) => one.words).slice(0, 2).map((one) => h('p', { class: 'soft' }, `${capital(one.reason)} `, h('span', {}, `“${one.words}”`)))] : ''; };
 
   function sources() {
     const them = now.piles[pile];
@@ -140,7 +140,7 @@ async function one(page, id) {
 
   function topics() {
     side.hidden = !Object.values(now.piles).flat().length || now.busy && !now.topics;
-    side.replaceChildren(h('h2', {}, 'You didn’t ask, but'), ...(now.topics?.length ? now.topics.map((each) => h('div', { class: 'card stack' }, h('h3', {}, each.topic), each.hunch && h('p', {}, h('span', { class: 'tag' }, 'A hunch')), h('p', {}, own(each.why)), each.hunch ? h('p', { class: 'soft' }, 'No page led here. It is the model’s own idea.') : h('details', {}, h('summary', {}, 'What shows it'), h('ul', { class: 'bare-list rule' }, each.evidence.map((one) => h('li', { class: 'line' }, h('p', {}, own(one.reason)), (one.where ?? []).slice(0, 3).map((place) => h('p', { class: 'soft' }, place.words && h('span', {}, `“${place.words}” `), place.document)))))),
+    side.replaceChildren(h('h2', {}, 'You didn’t ask, but'), ...(now.topics?.length ? now.topics.map((each) => h('div', { class: 'card stack' }, h('h3', {}, each.topic), each.hunch && h('p', {}, h('span', { class: 'tag' }, 'A hunch')), h('p', {}, each.why), each.hunch ? h('p', { class: 'soft' }, 'No page led here. It is the model’s own idea.') : h('details', {}, h('summary', {}, 'What shows it'), h('ul', { class: 'bare-list rule' }, each.evidence.map((one) => h('li', { class: 'line' }, h('p', {}, one.reason), (one.where ?? []).slice(0, 3).map((place) => h('p', { class: 'soft' }, place.words && h('span', {}, `“${place.words}” `), place.document)))))),
       h('div', {}, button('Look into it', () => lookInto(each.search || each.topic, id), 'btn')))) : [h('p', { class: 'soft' }, now.topics ? 'Nothing stood out beside what you asked for.' : 'Side topics that these pages point to, and that you may not know of.'), !now.topics && button('Suggest some', act('topics'), 'btn', { disabled: now.busy })]),
     now.piles.fits.length > 1 ? h('a', { class: 'btn', href: `#/research/${encodeURIComponent(id)}/claims` }, 'See what the sources agree on') : '');
   }
@@ -150,7 +150,7 @@ async function one(page, id) {
     const { subject } = now, all = Object.values(now.piles).flat(), found = all.length > 0;
     const busyNow = now.busy && h('section', { class: 'card stack' }, h('div', { class: 'row between' }, h('div', { class: 'grow' }, doing, counted), button('Stop', act('stop'), 'btn')), h('progress', { class: 'bar', 'aria-label': 'It is working' }), log);
     const head = found ? `${count(now.piles.fits.length, 'source')} ${now.piles.fits.length === 1 ? 'fits' : 'fit'}: ${subject.about}` : subject.about;
-    const parts = [h('nav', { 'aria-label': 'Back' }, h('a', { href: '#/research' }, 'All research')), h('h1', { tabIndex: -1 }, head), now.error && h('p', { class: 'card trouble', role: 'alert' }, own(now.error)), now.note && !now.error && h('p', { class: 'card' }, own(now.note)), busyNow];
+    const parts = [h('nav', { 'aria-label': 'Back' }, h('a', { href: '#/research' }, 'All research')), h('h1', { tabIndex: -1 }, head), now.error && h('p', { class: 'card trouble', role: 'alert' }, now.error), now.note && !now.error && h('p', { class: 'card' }, now.note), busyNow];
     if (now.state === 'question') parts.push(question());
     else if (!found && !now.busy) parts.push(understood(), await ready());
     else if (!found) parts.push(understood());
@@ -159,7 +159,7 @@ async function one(page, id) {
         now.stops.exact && h('section', { class: 'card stack', 'aria-label': 'How strict to be' }, h('div', { class: 'row between' }, h('h2', {}, `How strict should ${state.name} be?`), h('p', { class: 'soft' }, 'This sorts again what was read. It doesn’t search again.')),
           h('div', { class: 'stops', role: 'group', 'aria-label': 'Strictness' }, STOPS.map(([key, words]) => h('button', { type: 'button', class: `btn${now.stop === key ? ' go' : ''}`, 'aria-pressed': String(now.stop === key), 'data-stop': key, onclick: () => restrict(key) }, words))), h('p', { class: 'lead' }, now.stops[now.stop]), rules()),
         h('section', { class: 'stack piles', 'aria-label': 'Sources' }, sources()),
-        now.refused.length ? h('details', { class: 'card' }, h('summary', {}, `${count(now.refused.length, 'page')} refused ${state.name}`), h('p', { class: 'soft' }, `${state.name} never tries to get round a refusal. You can open these yourself, and add what you save.`), h('ul', { class: 'bare-list rule' }, now.refused.map((each) => h('li', { class: 'line' }, link(each.url, each.url), h('p', { class: 'soft' }, own(each.why ?? '')))))) : '',
+        now.refused.length ? h('details', { class: 'card' }, h('summary', {}, `${count(now.refused.length, 'page')} refused ${state.name}`), h('p', { class: 'soft' }, `${state.name} never tries to get round a refusal. You can open these yourself, and add what you save.`), h('ul', { class: 'bare-list rule' }, now.refused.map((each) => h('li', { class: 'line' }, link(each.url, each.url), h('p', { class: 'soft' }, each.why ?? ''))))) : '',
         h('details', { class: 'card' }, h('summary', {}, `How ${state.name} looked for them`), understood(), h('ul', { class: 'bare-list rule' }, now.searches.map((each) => h('li', { class: 'line' }, h('b', {}, each.words), each.why && h('p', { class: 'soft' }, each.why))))));
     }
     if (ended) return;
@@ -188,7 +188,7 @@ async function claims(page, id) {
     const found = now.findings, of = (name) => (found ?? []).filter((each) => each.state === name);
     const simple = (title, them, words) => them.length ? h('section', { class: 'card stack' }, h('h2', {}, title), words && h('p', { class: 'soft' }, words), h('ul', { class: 'bare-list rule' }, them.map((each) => h('li', { class: 'line stack tight' }, h('h3', {}, each.question), answer(each.answers[0]))))) : '';
     main.replaceChildren(...[h('nav', { 'aria-label': 'Back' }, h('a', { href: `#/research/${encodeURIComponent(id)}` }, 'Back to the sources')), h('div', { class: 'stack' }, h('h1', { tabIndex: -1 }, 'Where the sources agree, and where they don’t'), h('p', { class: 'soft' }, `${state.name} can’t promise that a claim is true. It shows who says it. Copies of one text count once.`)),
-      now.error && h('p', { class: 'card trouble', role: 'alert' }, own(now.error)),
+      now.error && h('p', { class: 'card trouble', role: 'alert' }, now.error),
       now.busy ? h('section', { class: 'card stack' }, h('p', { role: 'status' }, `${now.doing[0].toUpperCase()}${now.doing.slice(1)} …`), h('progress', { class: 'bar', 'aria-label': 'It is working' })) : h('div', { class: 'row' }, button(found ? 'Compare again' : 'Compare what they claim', async () => { now = await post(`${at(id)}/claims`); draw(); follow(); }, found ? 'btn' : 'btn go'), !found && h('p', { class: 'soft grow' }, 'Your model reads every page that fits, which takes a while.')),
       of('disputed').length ? h('section', { class: 'stack' }, h('h2', {}, 'Disputed'), of('disputed').map((each) => h('div', { class: 'card stack trouble-soft' }, h('h3', {}, each.question), h('div', { class: 'row wide top' }, each.answers.map(answer))))) : '',
       simple('Agreed by independent sources', of('agreed')), simple('Said by one source only', of('single source')), found && !found.length ? h('p', { class: 'card' }, 'These pages make no claims that can be compared.') : ''].filter(Boolean));

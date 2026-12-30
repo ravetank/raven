@@ -1,4 +1,4 @@
-# Known issues in Raven's packages that have no safe update yet.
+# Known issues in Proofcrow's packages that have no safe update yet.
 #
 # Each entry says why it is accepted and which piece of work removes it.
 # tools/scan_packages.py fails on any issue that isn't listed here.
@@ -7,7 +7,7 @@
 [[accepted]]
 package = "pillow"
 until = "a fixed release"
-reason = "No fixed release exists. Only a division in Pillow's ImageMath is affected, and Raven doesn't use ImageMath."
+reason = "No fixed release exists. Only a division in Pillow's ImageMath is affected, and Proofcrow doesn't use ImageMath."
 ids = [
     "CVE-2026-137940",
 ]

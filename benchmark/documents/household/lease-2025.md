@@ -1,6 +1,6 @@
 # Rental agreement 2025
 
-Everyone and everything in these household papers is invented for Raven's benchmark.
+Everyone and everything in these household papers is invented for Proofcrow's benchmark.
 
 ## Parties and home
 

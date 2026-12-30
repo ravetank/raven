@@ -1,4 +1,4 @@
-"""Everything that Raven is made of is named, with a licence that allows passing Raven on."""
+"""Everything that Proofcrow is made of is named, with a licence that allows passing Proofcrow on."""
 
 import shutil
 
@@ -23,7 +23,7 @@ def test_what_is_wrong_with_the_page_is_said():
     assert notices.faults(page, {"one": "1.0", "two": "1.0", "three": "2.0", "four": "1.0"}) == [
         "three 2.0 is missing", "four 1.0 is missing", "two has a licence that nobody has checked: GPL-3.0"]
     assert notices.faults(page, {"one": "1.0", "three": "1.0"}) == [
-        "two isn't in Raven any more", "two has a licence that nobody has checked: GPL-3.0"]
+        "two isn't in Proofcrow any more", "two has a licence that nobody has checked: GPL-3.0"]
 
 
 def test_the_page_names_every_model_that_raven_fetches():

@@ -5,7 +5,7 @@ Compares rerankers: every one sorts the same passages for the same questions.
     uv run python -m benchmark prepare
     uv run python -m benchmark.rerankers cross-encoder/ms-marco-MiniLM-L-6-v2 BAAI/bge-reranker-v2-m3
 
-The passages come from Raven's own search with the small embedder, so the
+The passages come from Proofcrow's own search with the small embedder, so the
 comparison needs no server and leaves only one thing to differ.
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 from benchmark.question_set import proves, read_all
 from benchmark.scoring import in_top
 
-FOUND = 30  # passages to sort. Raven gives its reranker the best 20 of them
+FOUND = 30  # passages to sort. Proofcrow gives its reranker the best 20 of them
 DEPTHS = (1, 3, 10)
 
 

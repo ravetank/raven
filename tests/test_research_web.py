@@ -1,4 +1,4 @@
-"""How Raven behaves as a guest on the web: test 45, and what a page may not make it do."""
+"""How Proofcrow behaves as a guest on the web: test 45, and what a page may not make it do."""
 
 import importlib
 import socket
@@ -67,14 +67,14 @@ Sitemap: https://site.example.com/sitemap.xml
     ("/caf%c3%a9", False), ("/robots.txt", True), ("/PRIVATE/", True),
 ])
 def test_a_robots_file_is_read_as_the_standard_says(web, path, allowed):
-    rules = web.robots.read(ROBOTS, "RavenCollector")
+    rules = web.robots.read(ROBOTS, "ProofcrowCollector")
     assert rules.allow(f"https://site.example.com{path}") is allowed
     assert rules.delay == 3 and rules.for_models
 
 
 def test_the_group_with_ravens_name_counts_alone_and_can_stand_twice(web):
-    text = "User-agent: *\nDisallow: /\n\nUser-agent: ravencollector\nDisallow: /a\n\nUser-agent: RavenCollector\nDisallow: /b\n"
-    rules = web.robots.read(text, "RavenCollector")
+    text = "User-agent: *\nDisallow: /\n\nUser-agent: proofcrowcollector\nDisallow: /a\n\nUser-agent: ProofcrowCollector\nDisallow: /b\n"
+    rules = web.robots.read(text, "ProofcrowCollector")
     assert [rules.allow(f"https://x.example.com/{name}") for name in "abc"] == [False, False, True]
     assert not web.robots.read(text, "SomeoneElse").allow("https://x.example.com/c")
 
@@ -85,7 +85,7 @@ def test_the_group_with_ravens_name_counts_alone_and_can_stand_twice(web):
     ("Content-Signal: search=yes,use=reference", True),
 ])
 def test_a_site_can_say_that_no_model_may_read_it(web, line, allowed):
-    assert web.robots.read(f"User-agent: *\n{line}\nAllow: /\n", "RavenCollector").for_models is allowed
+    assert web.robots.read(f"User-agent: *\n{line}\nAllow: /\n", "ProofcrowCollector").for_models is allowed
 
 
 # ── ten ways to refuse, and more ───────────────────────────────────────────────
@@ -127,7 +127,7 @@ def test_a_refusal_is_final_and_listed_with_its_link(web, way):
     if way != "circle":
         assert web.asked("site.example.com").count("/page") == (0 if code.startswith(("rules", "no-models")) and way != "noai" else 1)
     names = {headers["user-agent"] for _, _, headers in web.visits}
-    assert len(names) == 1 and names.pop().startswith("RavenCollector/1.0"), "one true name for every visit"
+    assert len(names) == 1 and names.pop().startswith("ProofcrowCollector/1.0"), "one true name for every visit"
 
 
 def test_a_site_that_refuses_is_left_alone(web):
@@ -162,7 +162,7 @@ def test_waiting_times_are_kept(web):
     assert waits["never"][0][0].code == "too-slow" and not web.asked("never.example.com")
 
 
-# ── what a page can't make Raven do ────────────────────────────────────────────
+# ── what a page can't make Proofcrow do ────────────────────────────────────────────
 
 @pytest.mark.parametrize("url", [
     "http://127.0.0.1:8765/health", "http://localhost/", "http://192.168.1.1/admin", "http://[::1]/", "http://router/",

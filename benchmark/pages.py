@@ -8,7 +8,7 @@ model before.
     uv run python -m benchmark.pages read FOLDER --reader raven
     uv run python -m benchmark.pages score FOLDER
 
-Readers that Raven doesn't come with run in an environment of their own, for
+Readers that Proofcrow doesn't come with run in an environment of their own, for
 example `uv run --no-project --with pymupdf python -m benchmark.pages read ...`.
 """
 
@@ -193,7 +193,7 @@ def _pdfium(_model: str, _server: str):
 
 
 def _surya(_model: str, _server: str):
-    """What Raven used before, as preprocess.py called it."""
+    """What Proofcrow used before, as preprocess.py called it."""
     import pypdfium2
     from surya.detection import DetectionPredictor
     from surya.recognition import RecognitionPredictor
@@ -334,10 +334,10 @@ def below(table: dict, floors: dict) -> list[str]:
 
 def read_one_line() -> bool:
     """
-    Read one line with PaddleOCR-VL inside Raven. That is all a computer without
+    Read one line with PaddleOCR-VL inside Proofcrow. That is all a computer without
     a graphics card does in reasonable time, and it shows that the model loads.
     """
-    from app import reading  # first, because it tells the libraries whether Raven is offline
+    from app import reading  # first, because it tells the libraries whether Proofcrow is offline
     from config import settings
 
     from PIL import Image, ImageDraw, ImageFont

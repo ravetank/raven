@@ -182,7 +182,7 @@ def test_a_link_out_of_the_folder_is_not_followed(mine, tmp_path):
     assert not any("my secret" in text for text in texts(mine))
 
 
-@pytest.mark.parametrize("what, said", [("nowhere", "nothing at"), ("raw", "belongs to Raven"), ("empty", "nothing in"), ("all", "all collections")])
+@pytest.mark.parametrize("what, said", [("nowhere", "nothing at"), ("raw", "belongs to Proofcrow"), ("empty", "nothing in"), ("all", "all collections")])
 def test_what_cannot_be_added_says_why(mine, tmp_path, what, said):
     (tmp_path / "empty").mkdir()
     where = {"raw": mine.raw / "x", "all": mine.folder}.get(what, tmp_path / what)
@@ -284,7 +284,7 @@ def test_removing_a_collection_asks_first(cli, mine, monkeypatch, capsys):
     before = sorted(path.name for path in mine.folder.rglob("*"))
     assert cli.main(["remove", "manuals"]) == 0
     said = capsys.readouterr().out
-    assert "Raven's own copy" in said and "'manuals' is gone" in said and sorted(path.name for path in mine.folder.rglob("*")) == before
+    assert "Proofcrow's own copy" in said and "'manuals' is gone" in said and sorted(path.name for path in mine.folder.rglob("*")) == before
     assert cli.main(["remove", "manuals"]) == 1 and "There is no collection" in capsys.readouterr().out
 
 
@@ -306,7 +306,7 @@ def test_removing_only_what_is_missing(cli, mine, capsys):
 
 def test_the_collectors_run_in_your_own_folder(cli, monkeypatch, tmp_path):
     (tmp_path / "app").mkdir()
-    (tmp_path / "app" / "__init__.py").write_text("raise RuntimeError('not a part of Raven')")
+    (tmp_path / "app" / "__init__.py").write_text("raise RuntimeError('not a part of Proofcrow')")
     (tmp_path / "plugins.txt").write_text("# nothing yet")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("RAVEN_HOME", str(tmp_path / "home"))

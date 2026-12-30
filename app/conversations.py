@@ -1,6 +1,6 @@
 """
 app/conversations.py
-Keeps the questions asked in Raven's own app, with their answers and sources,
+Keeps the questions asked in Proofcrow's own app, with their answers and sources,
 on this computer only. REMEMBER_CONVERSATIONS in settings.toml turns it off.
 Chat apps keep their own.
 """
@@ -143,7 +143,7 @@ def forget_all() -> None:
 
 
 def tidy() -> None:
-    """Forget what was removed a day ago, and note answers that a stop of Raven cut short."""
+    """Forget what was removed a day ago, and note answers that a stop of Proofcrow cut short."""
     before = (datetime.now(timezone.utc) - UNDO).isoformat(timespec="milliseconds")
     with _notes() as notes:
         notes.execute("DELETE FROM turns WHERE conversation IN (SELECT id FROM conversations WHERE removed <> '' AND removed < ?)", (before,))

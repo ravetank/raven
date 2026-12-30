@@ -55,12 +55,12 @@ def windows() -> bool:
 
 def main() -> None:
     folder, command = Path(sys.argv[1]), sys.argv[2:]
-    assert not is_up(), "Raven must not run yet"
+    assert not is_up(), "Proofcrow must not run yet"
     begin(command)
     time.sleep(1.5)
     picture(folder, "1-just-opened")
     wait(windows, 20, "the window is there")
-    wait(is_up, 180, "it started Raven")
+    wait(is_up, 180, "it started Proofcrow")
     time.sleep(8)
     picture(folder, "2-ready")
     begin(command)  # once more
@@ -71,7 +71,7 @@ def main() -> None:
     else:
         subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "raven-window", "windowclose"], check=False)
     wait(lambda: not windows(), 20, "it closes")
-    wait(lambda: not is_up(), 30, "and Raven with it, because the window had started it")
+    wait(lambda: not is_up(), 30, "and Proofcrow with it, because the window had started it")
 
 
 if __name__ == "__main__":

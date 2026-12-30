@@ -45,7 +45,7 @@ log = logging.getLogger("raven")
 ROOM = max(DENSE_TOP_K, SPARSE_TOP_K)  # passages that the reranker reads
 FEWEST = 30      # questions, below which a difference says nothing
 SURE = 0.98      # how sure it has to be that the new way is better. Then luck alone passes about one time in twenty
-TRY = {          # rerankers that did well in Raven's benchmark, with the size of their download in GB
+TRY = {          # rerankers that did well in Proofcrow's benchmark, with the size of their download in GB
     "hindsight-ai/hs-rerank-1": 0.5,
     "Horizon-Labs/multilingual-reranker-small": 0.6,
     "Horizon-Labs/multilingual-reranker-base": 1.2,
@@ -181,7 +181,7 @@ def questions_for(name: str, collection: Collection, count: int, say: Callable[[
         except FileNotFoundError:
             pass
         except (OSError, ValueError, TypeError) as error:
-            log.warning("Raven can't read %s, so it writes new questions: %s", path, error)
+            log.warning("Proofcrow can't read %s, so it writes new questions: %s", path, error)
     if kept:
         say(f"  {len(kept)} questions from the last time still hold")
     if len(kept) < count:
@@ -421,7 +421,7 @@ def main() -> int:
 
 
 def _agrees(name: str, count: int, others: list[str]) -> bool:
-    print(f"Raven has your model write {count} questions about '{name}', and tries how well the search finds their answers.")
+    print(f"Proofcrow has your model write {count} questions about '{name}', and tries how well the search finds their answers.")
     if others:
         print("It tries these rerankers too, and downloads those that aren't here yet:")
         for each in others:

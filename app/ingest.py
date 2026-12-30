@@ -99,7 +99,7 @@ def find_files(corpus_dir: Path) -> list[Path]:
     """
     The documents in a folder and the folders in it, apart from hidden ones.
     A downloaded folder can hold links to private files elsewhere on the
-    computer, so those are left out. Files Raven can't read are named.
+    computer, so those are left out. Files Proofcrow can't read are named.
     """
     files, unreadable = [], []
     for path in sorted(corpus_dir.rglob("*")):
@@ -114,7 +114,7 @@ def find_files(corpus_dir: Path) -> list[Path]:
         else:
             print(f"  ! {name.as_posix()} was skipped, because it is a link to somewhere outside data/raw")
     if unreadable:
-        print(f"  ! Raven can't read {len(unreadable)} of the files here: {', '.join(unreadable[:20])}"
+        print(f"  ! Proofcrow can't read {len(unreadable)} of the files here: {', '.join(unreadable[:20])}"
               f"{' and more' if len(unreadable) > 20 else ''}")
         print("    preprocess.py turns PDFs and pictures into text. Other files have to be saved as .md or .txt first.")
     return files
@@ -275,8 +275,8 @@ def only_in(collection: str) -> list[str]:
 
 def remove_collection(collection: str, documents: bool = True) -> list[str]:
     """
-    Take a collection out of Raven, and with `documents` also Raven's own copy
-    of what is in it. Files outside Raven's data folder are never touched.
+    Take a collection out of Proofcrow, and with `documents` also Proofcrow's own copy
+    of what is in it. Files outside Proofcrow's data folder are never touched.
     Returns the folders that are gone.
     """
     if collection not in store.sizes():

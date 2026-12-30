@@ -1,7 +1,7 @@
 """
 app/research/robots.py
 What a site allows, read from its robots.txt by the rules of RFC 9309: the
-group with Raven's name counts, or else the one for everybody, and in it the
+group with Proofcrow's name counts, or else the one for everybody, and in it the
 longest rule that fits. Two newer lines count as well. Content-Signal and
 Content-Usage say what a page may be used for, and a site that wants no AI
 model to read its pages isn't collected.
@@ -13,14 +13,14 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 
-NAME = "RavenCollector"
+NAME = "ProofcrowCollector"
 AGENT = f"{NAME}/1.0 (reads pages for one person's own collection)"
 LONGEST_FILE = 500 * 1024  # bytes. The rules ask to read at least this much
 
 
 @dataclass
 class Rules:
-    """What holds for Raven on one site."""
+    """What holds for Proofcrow on one site."""
     lines: list[tuple[bool, str]] = field(default_factory=list)  # whether it allows, and what
     delay: float = 0.0                # seconds that the site wants between two pages
     signals: dict[str, bool] = field(default_factory=dict)  # such as ai-input: False
@@ -84,7 +84,7 @@ def read(text: str, name: str) -> Rules:
 
 
 def _take_signals(rules: Rules, value: str) -> None:
-    """Such as: search=yes, ai-input=no. One that begins with a path only holds there, and Raven keeps to it everywhere."""
+    """Such as: search=yes, ai-input=no. One that begins with a path only holds there, and Proofcrow keeps to it everywhere."""
     for signal, said in re.findall(r"([\w-]+)\s*=\s*([\w-]+)", value.lower()):
         if said in ("yes", "y", "no", "n"):
             rules.signals[signal] = rules.signals.get(signal, True) and said[0] == "y"

@@ -58,7 +58,7 @@ def test_a_model_that_reads_little_gets_less(raven, stream, guided, caplog):
     assert "can't read that much at once" in caplog.text
     asked = len(raven.model.requests)
     raven.ask("lorebook entry number 4", model="long", stream=stream, guided=False)
-    assert len(raven.model.requests) == asked + 1, "Raven remembers how much it can read"
+    assert len(raven.model.requests) == asked + 1, "Proofcrow remembers how much it can read"
 
 
 def test_a_model_that_reads_too_little_is_an_error_that_says_what_to_do(filled):

@@ -1,9 +1,8 @@
 """
 app/product.py
-What this product is called. Screens, windows and installers take the name from
-here, so that another one needs a change in one place. The commands, folders
-and settings keep theirs, because what people wrote down goes on working.
+What this product is called on its pages, in its window and in the menu. The
+command is still raven, and the folders and settings keep their names too,
+because what people wrote down or set up with them goes on working.
 """
 
-NAME = "Raven"
-ENGINE = "Raven"  # what the parts underneath call it in what they say; the screens put the name above in its place
+NAME = "Proofcrow"

@@ -74,10 +74,10 @@ nav { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem
 <nav><button class="plain" id="back">Back</button><button class="plain" id="on">Next</button></nav>
 <p id="saved" role="status"></p>
 <details id="help"><summary>How this works</summary>
-<p>Each card shows a question, the answer Raven should give, and the words in the document that prove it, marked in pink.
+<p>Each card shows a question, the answer Proofcrow should give, and the words in the document that prove it, marked in pink.
 You don't have to know the subject, because those words and the text around them are enough to judge by. Press Right, Wrong or Not sure, or
 the keys 1, 2 and 3. A card marked Right moves on by itself.</p>
-<p>Some questions can't be answered from the documents, and there the right thing is for Raven to say so.</p></details>
+<p>Some questions can't be answered from the documents, and there the right thing is for Proofcrow to say so.</p></details>
 </main>
 <script type="module">
 const cards = [...document.querySelectorAll("article")];
@@ -210,7 +210,7 @@ if (window.claude?.use) {
     byId("saved").textContent = "Answers are kept in this browser only. Sign in to Claude to save them.";
   }
 } else {
-  byId("next").textContent = "Save the file and give it to Raven's benchmark.";
+  byId("next").textContent = "Save the file and give it to Proofcrow's benchmark.";
   byId("file").hidden = false;
   byId("file").onclick = () => {
     const verdicts = cards.filter(chosen).map(card =>

@@ -43,7 +43,7 @@ def test_awkward_titles_and_links_are_harmless(odd):
     assert r"[A \[B\](https://evil.example) \\ \`c\` \<img\>](<https://site.test/a_(b)>)" in text
     assert "javascript:" not in text
     assert "evil.example)" not in text.replace(r"\[B\](https://evil.example)", "")
-    for title in ("Script", "Broken", "2.md"):  # no link to a website, so Raven's own copy opens
+    for title in ("Script", "Broken", "2.md"):  # no link to a website, so Proofcrow's own copy opens
         assert f". [{title}](http://localhost:8765/documents/notes/" in text
 
 

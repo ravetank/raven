@@ -59,10 +59,10 @@ def feather(body="#a9bdd1", lit="#57e6c4", small=False, one=False) -> str:
         cx = 206 - 128 * (bottom - 20) / 186 * t - 14 * math.sin(math.pi * t)
         place = t * (7 if small else 8)
         at, rest = int(place), place - int(place)
-        l, r = (wide[n] * (side[at] * (1 - rest) + side[min(8, at + 1)] * rest) for n, side in enumerate((left, right)))
+        west, east = (wide[n] * (side[at] * (1 - rest) + side[min(8, at + 1)] * rest) for n, side in enumerate((left, right)))
         slant = h * .62
         colour = lit if i == lit_row and not one else body
-        for a, b in ((cx - l, cx - slit / 2), (cx + slit / 2, cx + r)):
+        for a, b in ((cx - west, cx - slit / 2), (cx + slit / 2, cx + east)):
             out.append(f'<path fill="{colour}" d="M{b + slant / 2:.1f} {y:.1f}H{a + slant / 2:.1f}L{a - slant / 2:.1f} '
                        f'{y + h:.1f}H{b - slant / 2:.1f}z"/>')
     stem = "M66 218L42 242" if small else "M70 220C60 232 50 242 40 250"
@@ -75,7 +75,7 @@ def beam(dim="#44516f", lit="#ffc05c", small=False, one=False, light=True) -> st
     ys = [80 + i * 140 / (rows - 1) for i in range(rows)]
 
     def bars(h: float) -> str:
-        return "".join(f'<rect x="24" y="{y - h / 2:.1f}" width="{w}" height="{h}" rx="{h * .2:.1f}"/>' for y, w in zip(ys, long))
+        return "".join(f'<rect x="24" y="{y - h / 2:.1f}" width="{w}" height="{h}" rx="{h * .2:.1f}"/>' for y, w in zip(ys, long, strict=False))
 
     glow = (f'<linearGradient id="IDg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{lit}" stop-opacity=".5"/>'
             f'<stop offset="1" stop-color="{lit}" stop-opacity=".06"/></linearGradient>') if light and not one else ""

@@ -54,7 +54,7 @@ FORM = {
 
 @dataclass
 class Step:
-    """One more look: what was missing, what Raven searched for, and how many new passages that brought."""
+    """One more look: what was missing, what Proofcrow searched for, and how many new passages that brought."""
     missing: str
     searches: list[str]
     found: int = 0
@@ -124,7 +124,7 @@ def _ask(messages: list[dict]) -> _Wish:
         said = complete(messages, {"temperature": 0, "max_tokens": 1500, "response_format": FORM}).text
     except RavenError as error:
         if error.code in ("answer_empty", "model_server_error"):
-            log.warning("The model couldn't say what is missing, so Raven answers from the first search. %s", error.message)
+            log.warning("The model couldn't say what is missing, so Proofcrow answers from the first search. %s", error.message)
             return _Wish()
         raise
     item = next((each for each in objects_in(said) if "searches" in each), {})

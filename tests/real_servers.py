@@ -1,6 +1,6 @@
 """
 tests/real_servers.py
-Tries Raven with real model servers, from reading documents to the answers.
+Tries Proofcrow with real model servers, from reading documents to the answers.
 It isn't part of the ordinary tests, because it needs the servers and minutes.
 
     uv run python -m tests.real_servers ANSWER_SERVER_URL=http://localhost:8080/v1 \\

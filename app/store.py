@@ -10,7 +10,7 @@ In the data folder there are:
 
 A folder changes in a single commit. Until then questions are answered from
 what was there before, so an ingest that is stopped changes nothing, and the
-next one goes on with what was made already. Raven sees a commit
+next one goes on with what was made already. Proofcrow sees a commit
 straight away, also when another program made it.
 """
 
@@ -142,7 +142,7 @@ def folders(embedder: str) -> list[str]:
 
 
 def old_collections() -> list[str]:
-    """The collections in a database from before Raven moved to LanceDB."""
+    """The collections in a database from before Proofcrow moved to LanceDB."""
     path = DATA_DIR / "chroma" / "chroma.sqlite3"
     if not path.exists():
         return []
@@ -222,7 +222,7 @@ class Collection:
             if others := sorted({other for _, other, _ in folders} - {embedder}):
                 stale = ", ".join(folder for folder, other, _ in folders if other != embedder)
                 raise RavenError(
-                    f"These folders were read with the embedder '{', '.join(others)}', and Raven now uses "
+                    f"These folders were read with the embedder '{', '.join(others)}', and Proofcrow now uses "
                     f"'{embedder}': {stale}. The two can't be compared. Ingest them again with "
                     "raven ingest, or set EMBED_MODEL back.", 409, "embedder_changed",
                 )

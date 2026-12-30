@@ -102,7 +102,7 @@ class Page:
 # ── originals ──────────────────────────────────────────────────────────────────
 
 def _original(collection: str, file: str) -> Path:
-    """The original of a document that Raven's readers made."""
+    """The original of a document that Proofcrow's readers made."""
     for folder in (materials.ORIGINALS / collection, materials.WRITTEN / collection):
         for path in (folder / file, folder / file.removesuffix(".md"), folder / Path(file).with_suffix(".pdf")):
             if path.is_file():
@@ -114,7 +114,7 @@ def _original(collection: str, file: str) -> Path:
 def _page(path: Path) -> Page:
     if path.suffix == ".html":
         return Page(BeautifulSoup(path.read_bytes(), "html.parser"))
-    page = Page(BeautifulSoup("", "html.parser"))  # Raven shows a text as it is
+    page = Page(BeautifulSoup("", "html.parser"))  # Proofcrow shows a text as it is
     page.blocks = [" ".join(line.split()).casefold() for line in read_text(path).splitlines()]
     return page
 

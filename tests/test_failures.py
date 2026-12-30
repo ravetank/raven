@@ -1,4 +1,4 @@
-"""What people see when a part Raven depends on is missing, slow or wrong."""
+"""What people see when a part Proofcrow depends on is missing, slow or wrong."""
 
 import logging
 import random

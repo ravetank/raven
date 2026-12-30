@@ -1,9 +1,9 @@
-"""Write NOTICES.md: everything that Raven is made of, whose it is, and under which licence.
+"""Write NOTICES.md: everything that Proofcrow is made of, whose it is, and under which licence.
 
     uv run python -m tools.notices           # after the lock file changed. Asks PyPI about packages that are new
     uv run python -m tools.notices --check   # says whether NOTICES.md fits the lock file, without the internet
 
-It covers the packages of every computer that Raven runs on, so also those for
+It covers the packages of every computer that Proofcrow runs on, so also those for
 graphics cards and for Windows, which aren't installed where this runs.
 """
 
@@ -44,13 +44,13 @@ MODELS = [  # name, what for, licence, where it is
 ]
 
 HEAD = """\
-# What Raven is made of
+# What Proofcrow is made of
 
-Raven stands on the work of the people below. This page is written by `tools/notices.py` from the locked list of packages, and a test sees to it that nothing is missing.
+Proofcrow stands on the work of the people below. This page is written by `tools/notices.py` from the locked list of packages, and a test sees to it that nothing is missing.
 
 ## In the download itself
 
-**uv** {uv}, by Astral Software Inc., which fetches everything else. It may be used under the MIT licence or the Apache licence 2.0, and Raven uses it under the first:
+**uv** {uv}, by Astral Software Inc., which fetches everything else. It may be used under the MIT licence or the Apache licence 2.0, and Proofcrow uses it under the first:
 
 ```
 {mit}
@@ -64,7 +64,7 @@ The Windows installer is made with [Inno Setup](https://jrsoftware.org) by Jorda
 
 ## Fetched by the installer, from their makers
 
-Raven doesn't pass these on. The installer fetches the locked versions, with Python from [python-build-standalone](https://github.com/astral-sh/python-build-standalone), and each one brings its own licence text into the `.venv` folder of the installed version. Which ones you have depends on your system and your graphics card.
+Proofcrow doesn't pass these on. The installer fetches the locked versions, with Python from [python-build-standalone](https://github.com/astral-sh/python-build-standalone), and each one brings its own licence text into the `.venv` folder of the installed version. Which ones you have depends on your system and your graphics card.
 
 | Package | Version | Licence |
 |---|---|---|
@@ -85,7 +85,7 @@ Fetched on the first use, from Hugging Face or by Ollama. A model of your own ch
 
 
 def shipped() -> dict[str, str]:
-    """Every package that somebody's Raven has, with its version."""
+    """Every package that somebody's Proofcrow has, with its version."""
     found: dict[str, set[str]] = {}
     for build in BUILDS:
         listed = subprocess.run(
@@ -120,7 +120,7 @@ def faults(page: str, packages: dict[str, str]) -> list[str]:
     """What is wrong with the page: packages that it lacks or needn't name, and licences that nobody accepted."""
     there = written(page)
     return [f"{name} {version} is missing" for name, version in packages.items() if there.get(name, ("",))[0] != version] \
-        + [f"{name} isn't in Raven any more" for name in there if name not in packages] \
+        + [f"{name} isn't in Proofcrow any more" for name in there if name not in packages] \
         + [f"{name} has a licence that nobody has checked: {licence}" for name, (_, licence, _) in there.items() if not is_accepted(licence)]
 
 

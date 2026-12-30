@@ -5,7 +5,7 @@ language, and says clearly when it can't.
 
 Most embedders were trained with a few fixed words in front of a question, and
 some also in front of a passage. Leaving them out costs accuracy, and no server
-adds them by itself. Raven knows them for the usual models. For any other one
+adds them by itself. Proofcrow knows them for the usual models. For any other one
 they can be set in settings.toml.
 """
 
@@ -93,10 +93,10 @@ def _key() -> dict[str, str]:
 
 def _not_answering() -> RavenError:
     if EMBED_SERVER_URL:
-        way_out = f"The embedding server isn't answering at {EMBED_SERVER_URL}, so Raven can't search. Start it, or " \
+        way_out = f"The embedding server isn't answering at {EMBED_SERVER_URL}, so Proofcrow can't search. Start it, or " \
                   "correct EMBED_SERVER_URL in settings.toml."
     else:
-        way_out = f"Ollama isn't answering at {OLLAMA_BASE_URL}, so Raven can't search. Start Ollama, or correct " \
+        way_out = f"Ollama isn't answering at {OLLAMA_BASE_URL}, so Proofcrow can't search. Start Ollama, or correct " \
                   "OLLAMA_BASE_URL in settings.toml."
     return RavenError(way_out, status=503, code="embedder_down")
 
@@ -112,7 +112,7 @@ def _explain(name: str, reply: httpx.Response) -> RavenError:
         return _missing(name)
     if reply.status_code in (401, 403):
         return RavenError(
-            f"{_server()} refused Raven's key. Put the right one in the environment as RAVEN_EMBED_KEY.",
+            f"{_server()} refused Proofcrow's key. Put the right one in the environment as RAVEN_EMBED_KEY.",
             status=502, code="embedder_key",
         )
     try:

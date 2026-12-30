@@ -9,7 +9,7 @@ const PLACES = { // servers that need no looking up. Each only fills in the addr
   here: [['TabbyAPI', 'http://localhost:5000/v1'], ['Ollama', 'http://localhost:11434/v1'], ['LM Studio', 'http://localhost:1234/v1'], ['llama.cpp', 'http://localhost:8080/v1'], ['vLLM', 'http://localhost:8000/v1']],
   away: [['Claude', 'https://api.anthropic.com'], ['OpenAI', 'https://api.openai.com/v1'], ['OpenRouter', 'https://openrouter.ai/api/v1'], ['Google', 'https://generativelanguage.googleapis.com/v1beta/openai']],
 };
-const WITHOUT = { EMBED: 'Ollama', RERANKER: 'Inside {name}', SCAN: 'Inside {name}', FACTS: 'The model that writes answers', RESEARCH: 'The model that writes answers' };
+const WITHOUT = { EMBED: 'Ollama', RERANKER: `Inside ${state.name}`, SCAN: `Inside ${state.name}`, FACTS: 'The model that writes answers', RESEARCH: 'The model that writes answers' };
 const LEAVES = {
   ANSWER: 'Your questions, and the passages that fit them,', EMBED: 'All your documents and questions', RERANKER: 'Your questions, and the passages found for them,', SCAN: 'Pictures of your scanned pages',
   FACTS: 'All your documents, when their facts are collected,', RESEARCH: 'What you want researched, and the pages found for it,',
@@ -18,7 +18,6 @@ const PARTS = { url: 'Address', key: 'Key', model: 'Model', home: 'Address of Ol
 
 const { get, reach } = api, post = (...what) => patient(() => api.post(...what)), send = (...what) => patient(() => api.send(...what)); // a change made during a new start is kept after it
 let told = null; // what the engine says about all settings
-const own = (words) => words.replaceAll('{name}', state.name);
 const one = (name) => told.settings.find((each) => each.name === name);
 const usualWords = (each) => (each.kind === 'switch' ? (each.usual ? 'on' : 'off') : each.kind === 'choice' ? each.choices.find((choice) => choice.value === each.usual)?.title ?? 'none' : String(each.usual).length > 60 || /\n/.test(each.usual) ? '' : each.usual === '' ? 'empty' : each.usual);
 
@@ -44,13 +43,13 @@ function tip(title, inside) {
   return box;
 }
 
-const explained = (each) => [h('p', {}, own(each.about)), each.more && h('p', {}, h('b', {}, 'Higher: '), own(each.more)), each.less && h('p', {}, h('b', {}, 'Lower: '), own(each.less)),
+const explained = (each) => [h('p', {}, each.about), each.more && h('p', {}, h('b', {}, 'Higher: '), each.more), each.less && h('p', {}, h('b', {}, 'Lower: '), each.less),
   each.read_again && h('p', {}, 'After a change, your documents are read again.'), h('p', { class: 'soft small' }, h('code', {}, each.name))];
 
 /** One setting with its field, and the way back to its usual value. */
 function line(name, { words = false, changed }) {
   let each = one(name), at = name.toLowerCase();
-  const wrong = h('p', { class: 'warned', role: 'alert', id: `${at}-wrong` }), back = h('div', {}), about = h('div', { class: words ? 'soft' : 'unseen', id: `${at}-about` }, words ? explained(each) : own(each.about));
+  const wrong = h('p', { class: 'warned', role: 'alert', id: `${at}-wrong` }), back = h('div', {}), about = h('div', { class: words ? 'soft' : 'unseen', id: `${at}-about` }, words ? explained(each) : each.about);
   const shared = { id: at, 'aria-describedby': `${at}-about ${at}-wrong`, disabled: Boolean(each.fixed) };
   const typed = () => (each.kind === 'switch' ? field.checked : field.value);
 
@@ -76,7 +75,7 @@ function line(name, { words = false, changed }) {
   const change = () => keep(typed());
   let field;
   if (each.kind === 'switch') field = h('input', { type: 'checkbox', role: 'switch', class: 'switch', ...shared, onchange: change });
-  else if (each.kind === 'choice') field = h('select', { ...shared, onchange: change }, each.choices.map((choice) => h('option', { value: choice.value }, own(choice.title))));
+  else if (each.kind === 'choice') field = h('select', { ...shared, onchange: change }, each.choices.map((choice) => h('option', { value: choice.value }, choice.title)));
   else if (['long', 'lines'].includes(each.kind)) field = h('textarea', { rows: each.kind === 'long' ? 6 : 2, spellcheck: each.kind === 'long' ? 'true' : 'false', ...shared, placeholder: each.kind === 'lines' ? 'One to a line' : '', onchange: change });
   else field = h('input', { type: each.kind === 'secret' ? 'password' : 'text', autocomplete: each.kind === 'secret' ? 'new-password' : 'off', spellcheck: 'false', inputMode: each.kind === 'number' ? 'decimal' : each.kind === 'address' ? 'url' : undefined, class: each.kind === 'number' ? 'number' : '', ...shared, onchange: () => { if (each.kind !== 'secret' || field.value) change(); }, onkeydown: (event) => { if (event.key === 'Enter') event.target.blur(); } });
 
@@ -84,13 +83,13 @@ function line(name, { words = false, changed }) {
     if (each.kind === 'switch') field.checked = each.value;
     else if (each.kind === 'secret') { field.placeholder = each.kept ? 'Kept, and never shown. Type a new one to replace it' : 'None'; if (fresh) field.value = ''; } else field.value = each.value;
     const usual = usualWords(each);
-    back.replaceChildren(...[each.kind === 'secret' ? each.kept && !each.from_run && button('Forget it', () => keep(null), 'btn bare') : each.changed && !each.fixed && button(usual && usual !== 'empty' ? `Reset to ${own(usual)}` : 'Reset', () => keep(null), 'btn bare')].filter(Boolean));
+    back.replaceChildren(...[each.kind === 'secret' ? each.kept && !each.from_run && button('Forget it', () => keep(null), 'btn bare') : each.changed && !each.fixed && button(usual && usual !== 'empty' ? `Reset to ${usual}` : 'Reset', () => keep(null), 'btn bare')].filter(Boolean));
     row.classList.toggle('changed', each.changed);
   }
   const wide = ['long', 'lines'].includes(each.kind);
   const row = h('div', { class: `setting row top${wide ? ' wide-setting' : ''}`, 'data-name': name },
-    h('div', { class: 'setting-words stack tight' }, h('div', { class: 'row keep tight' }, h('label', { for: at }, own(each.title)), !words && tip(own(each.title), explained(each))), about, words && each.kind !== 'secret' && usualWords(each) && h('p', { class: 'soft' }, `Usually ${own(usualWords(each))}.`)),
-    h('div', { class: 'setting-field stack tight' }, h('div', { class: 'row tight-row' }, field, each.unit && h('span', { class: 'soft grow unit' }, each.unit)), wrong, each.fixed && h('p', { class: 'soft' }, own(each.fixed)), back));
+    h('div', { class: 'setting-words stack tight' }, h('div', { class: 'row keep tight' }, h('label', { for: at }, each.title), !words && tip(each.title, explained(each))), about, words && each.kind !== 'secret' && usualWords(each) && h('p', { class: 'soft' }, `Usually ${usualWords(each)}.`)),
+    h('div', { class: 'setting-field stack tight' }, h('div', { class: 'row tight-row' }, field, each.unit && h('span', { class: 'soft grow unit' }, each.unit)), wrong, each.fixed && h('p', { class: 'soft' }, each.fixed), back));
   draw();
   return row;
 }
@@ -100,9 +99,9 @@ function preview(title, { changes, left_out: left }, word, done) {
   const shown = (value) => (value === true ? 'On' : value === false ? 'Off' : value === '' ? 'Empty' : String(value).length > 90 ? `${String(value).slice(0, 90)} …` : value);
   const made = dialog(title, [
     changes.length ? h('p', {}, `${count(changes.length, 'setting')} would change:`) : h('p', {}, 'Nothing would change.'),
-    changes.length ? h('ul', { class: 'bare-list rule' }, changes.map((each) => h('li', { class: 'line' }, h('b', {}, own(each.title)), h('br'), h('span', { class: 'soft' }, `${shown(each.now)} `, h('span', { 'aria-hidden': 'true' }, '→'), h('span', { class: 'unseen' }, 'becomes'), ` ${shown(each.then)}`)))) : '',
+    changes.length ? h('ul', { class: 'bare-list rule' }, changes.map((each) => h('li', { class: 'line' }, h('b', {}, each.title), h('br'), h('span', { class: 'soft' }, `${shown(each.now)} `, h('span', { 'aria-hidden': 'true' }, '→'), h('span', { class: 'unseen' }, 'becomes'), ` ${shown(each.then)}`)))) : '',
     changes.some((each) => each.read_again) ? h('p', {}, 'Your documents are read again for this.') : '',
-    left.length ? h('div', { class: 'warned' }, h('p', {}, 'These lines can’t be used and are left out:'), h('ul', {}, left.map((each) => h('li', {}, own(each))))) : '',
+    left.length ? h('div', { class: 'warned' }, h('p', {}, 'These lines can’t be used and are left out:'), h('ul', {}, left.map((each) => h('li', {}, each)))) : '',
     h('p', { class: 'soft' }, 'Keys stay as they are, and so does who can reach this computer.'),
     h('div', { class: 'row' }, changes.length ? button(word, async () => { const { forgotten, ...now } = await post('settings', { changes: Object.fromEntries(changes.map((each) => [each.name, each.value])) }); told = now; made.close(); done(); say(forgotten.length ? 'Saved. The key of the server before was forgotten.' : 'Saved.'); }, 'btn go') : '', h('button', { type: 'button', class: 'btn', onclick: () => made.close() }, changes.length ? 'Cancel' : 'Close'))].filter(Boolean), { broad: true });
 }
@@ -118,7 +117,7 @@ function jobs(first, changed) {
 
   function pick() {
     list.replaceChildren(...told.jobs.map((job) => h('li', {}, h('button', { type: 'button', 'aria-pressed': String(job.key === now), onclick: () => { now = job.key; pick(); show(); } }, h('b', {}, job.title),
-      h('span', { class: 'soft' }, [own(job.in_use.model), own(job.in_use.place)].filter(Boolean).join(', '))))));
+      h('span', { class: 'soft' }, [job.in_use.model, job.in_use.place].filter(Boolean).join(', '))))));
   }
 
   function show() {
@@ -126,7 +125,7 @@ function jobs(first, changed) {
     const names = h('datalist', { id: 'job-models' }), listed = h('span', { class: 'soft' });
     const fields = h('div', { class: 'job-fields' });
     const type = (name, typed) => { draft()[name] = typed; result.textContent = ''; wrong.textContent = ''; save.disabled = !Object.keys(dirty()).length; };
-    const wrap = (part, field, more = '') => h('div', { class: `stack tight${part === 'options' ? ' all' : ''}` }, h('div', { class: 'row keep tight' }, h('label', { for: field.id }, own(PARTS[part])), tip(own(one(parts[part]).title), explained(one(parts[part])))), field, more);
+    const wrap = (part, field, more = '') => h('div', { class: `stack tight${part === 'options' ? ' all' : ''}` }, h('div', { class: 'row keep tight' }, h('label', { for: field.id }, PARTS[part]), tip(one(parts[part]).title, explained(one(parts[part])))), field, more);
     const text = (part, about = {}) => {
       const name = parts[part], secret = one(name).kind === 'secret', field = h(part === 'options' ? 'textarea' : 'input', { ...(part === 'options' ? { rows: 2, placeholder: 'reasoning_effort = "low"' } : { type: secret ? 'password' : 'text' }), id: `job-${part}`, autocomplete: secret ? 'new-password' : 'off', spellcheck: 'false', disabled: Boolean(one(name).fixed), value: secret ? draft()[name] ?? '' : value(name),
         placeholder: secret ? (one(name).kept ? 'Kept, and never shown' : 'None') : undefined, ...about, oninput: (event) => { type(name, event.target.value); about.typed?.(); } });
@@ -153,7 +152,7 @@ function jobs(first, changed) {
     const soon = later(look, 700);
 
     if (parts.service) {
-      const field = h('select', { id: 'job-service', onchange: (event) => { type(parts.service, event.target.value); show(); } }, one(parts.service).choices.map((each) => h('option', { value: each.value }, own(each.title))));
+      const field = h('select', { id: 'job-service', onchange: (event) => { type(parts.service, event.target.value); show(); } }, one(parts.service).choices.map((each) => h('option', { value: each.value }, each.title)));
       field.value = value(parts.service);
       fields.append(wrap('service', field));
       if (field.value === 'searxng') fields.append(wrap('url', text('url', { placeholder: 'http://localhost:8888' })));
@@ -164,7 +163,7 @@ function jobs(first, changed) {
       if (parts.url) {
         const known = [...PLACES.here, ...PLACES.away].find(([, address]) => address === url), chosen = chosenPlace[now] ?? (url === '' && WITHOUT[now] ? '' : known ? known[1] : 'other');
         const choices = [...(WITHOUT[now] ? [['', WITHOUT[now]]] : []), ...PLACES.here.filter(([name]) => (now === 'EMBED' ? name !== 'Ollama' : ['RERANKER', 'SCAN'].includes(now) ? ['llama.cpp', 'vLLM'].includes(name) : true)).map(([name, address]) => [address, `${name}, on this computer`]), ...(now === 'ANSWER' || now === 'FACTS' || now === 'RESEARCH' ? PLACES.away.map(([name, address]) => [address, `${name}, with your key`]) : []), ['other', 'Another address']];
-        const field = h('select', { id: 'job-where', disabled: Boolean(one(parts.url).fixed), onchange: (event) => { chosenPlace[now] = event.target.value; if (event.target.value !== 'other') type(parts.url, event.target.value); show(); document.getElementById(event.target.value === 'other' ? 'job-url' : 'job-where')?.focus(); } }, choices.map(([address, words]) => h('option', { value: address }, own(words))));
+        const field = h('select', { id: 'job-where', disabled: Boolean(one(parts.url).fixed), onchange: (event) => { chosenPlace[now] = event.target.value; if (event.target.value !== 'other') type(parts.url, event.target.value); show(); document.getElementById(event.target.value === 'other' ? 'job-url' : 'job-where')?.focus(); } }, choices.map(([address, words]) => h('option', { value: address }, words)));
         field.value = chosen;
         fields.append(h('div', { class: 'stack tight' }, h('label', { for: 'job-where' }, 'Where it runs'), field));
         if (chosen === 'other') fields.append(wrap('url', text('url', { placeholder: 'http://192.168.1.20:8080/v1', typed: soon })));
@@ -186,7 +185,7 @@ function jobs(first, changed) {
     const test = button('Test it', async () => {
       wrong.textContent = '';
       result.textContent = 'Trying it. The first time, a model may have to be loaded or fetched …';
-      try { const told = await post(`settings/jobs/${now}/try`, { changes: dirty() }); if (mine !== turn) return; result.textContent = own(`${told.said} ${told.works ? `It took ${told.working} seconds.` : ''}`); result.className = told.works ? 'grow' : 'grow warned'; } catch (error) { if (mine === turn) { result.textContent = error.message; result.className = 'grow warned'; } }
+      try { const told = await post(`settings/jobs/${now}/try`, { changes: dirty() }); if (mine !== turn) return; result.textContent = `${told.said} ${told.works ? `It took ${told.working} seconds.` : ''}`; result.className = told.works ? 'grow' : 'grow warned'; } catch (error) { if (mine === turn) { result.textContent = error.message; result.className = 'grow warned'; } }
     });
     const save = button('Save', async () => {
       try {
@@ -201,7 +200,7 @@ function jobs(first, changed) {
       } catch (error) { wrong.textContent = error.message; }
     }, 'btn go');
     save.disabled = !Object.keys(dirty()).length;
-    panel.replaceChildren(h('div', { class: 'stack tight' }, h('h3', {}, job.title), h('p', {}, own(job.about))), fields, leaves, wrong, h('div', { class: 'row' }, save, test, result));
+    panel.replaceChildren(h('div', { class: 'stack tight' }, h('h3', {}, job.title), h('p', {}, job.about)), fields, leaves, wrong, h('div', { class: 'row' }, save, test, result));
     look();
   }
   pick();
@@ -236,7 +235,7 @@ export async function show(page, which = '', first = '') {
   function draw() {
     const words = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length) {
-      const fits = told.settings.filter((each) => { const all = [each.name, own(each.title), own(each.about), each.more, each.less, each.section, ...each.choices.map((choice) => choice.title)].join(' ').toLowerCase(); return words.every((word) => all.includes(word)); });
+      const fits = told.settings.filter((each) => { const all = [each.name, each.title, each.about, each.more, each.less, each.section, ...each.choices.map((choice) => choice.title)].join(' ').toLowerCase(); return words.every((word) => all.includes(word)); });
       fits.sort((a, b) => words.every((word) => b.title.toLowerCase().includes(word)) - words.every((word) => a.title.toLowerCase().includes(word)));
       status.textContent = fits.length ? `${fits.length} of ${told.settings.length} settings match` : 'No setting matches. Try another word.';
       inside.replaceChildren(fits.length ? group(fits.map((each) => each.name), { words: true }) : '');
@@ -245,12 +244,12 @@ export async function show(page, which = '', first = '') {
     status.textContent = 'Changes are checked and saved at once.';
     if (every) {
       const sections = Object.groupBy ? Object.entries(Object.groupBy(told.settings.filter((each) => !each.job), (each) => each.section)) : [...told.settings.filter((each) => !each.job).reduce((all, each) => all.set(each.section, [...all.get(each.section) ?? [], each]), new Map())];
-      inside.replaceChildren(setups(), jobs(first, changed), ...sections.map(([name, them]) => h('section', { class: 'stack' }, h('h2', {}, own(name)), group(them.map((each) => each.name), {}))), more());
+      inside.replaceChildren(setups(), jobs(first, changed), ...sections.map(([name, them]) => h('section', { class: 'stack' }, h('h2', {}, name), group(them.map((each) => each.name), {}))), more());
     } else inside.replaceChildren(h('div', { class: 'card rule settings' }, told.simple.map((name) => (one(name).job ? model(one(name).job) : line(name, { words: true, changed }))), ...looks(), signIn()));
   }
 
-  const model = (key) => { const job = told.jobs.find((each) => each.key === key); return h('div', { class: 'setting row top' }, h('div', { class: 'setting-words stack tight' }, h('b', {}, own(one({ SEARCH: 'SEARCH_SERVICE' }[key] ?? job.parts.model).title)), h('p', { class: 'soft' }, own(job.about))),
-    h('div', { class: 'setting-field stack tight' }, h('p', { class: 'setting-now' }, h('b', {}, own(job.in_use.model)), job.in_use.place && h('span', { class: 'soft' }, `, ${own(job.in_use.place)}`)), h('div', {}, h('a', { class: 'btn', href: `#/settings/all/${key}`, 'aria-label': `Change: ${job.title}` }, 'Change')))); };
+  const model = (key) => { const job = told.jobs.find((each) => each.key === key); return h('div', { class: 'setting row top' }, h('div', { class: 'setting-words stack tight' }, h('b', {}, one({ SEARCH: 'SEARCH_SERVICE' }[key] ?? job.parts.model).title), h('p', { class: 'soft' }, job.about)),
+    h('div', { class: 'setting-field stack tight' }, h('p', { class: 'setting-now' }, h('b', {}, job.in_use.model), job.in_use.place && h('span', { class: 'soft' }, `, ${job.in_use.place}`)), h('div', {}, h('a', { class: 'btn', href: `#/settings/all/${key}`, 'aria-label': `Change: ${job.title}` }, 'Change')))); };
 
   const looks = () => {
     const field = h('select', { id: 'look', 'aria-describedby': 'look-about', onchange: () => { if (field.value === 'dark') localStorage.removeItem('raven-look'); else localStorage.setItem('raven-look', field.value); dispatchEvent(new Event('raven-look')); } }, h('option', { value: 'dark' }, 'Dark'), h('option', { value: 'light' }, 'Light'), h('option', { value: 'system' }, 'Same as this device'));

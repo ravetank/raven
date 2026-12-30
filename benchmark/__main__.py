@@ -1,5 +1,5 @@
 """
-Raven's benchmark.
+Proofcrow's benchmark.
 
     uv run python -m benchmark prepare            fetch the documents and read them
     uv run python -m benchmark check              see whether the questions are in order
@@ -42,7 +42,7 @@ def _show_scores(made: dict) -> None:
     print(f"A search took {made['search_ms']['middle']} ms, and the slowest 5% took "
           f"{made['search_ms']['slowest_5_percent']} ms or more")
     for reason in made["rehearsal"]:
-        print(f"This is a rehearsal and not Raven's score: {reason}")
+        print(f"This is a rehearsal and not Proofcrow's score: {reason}")
 
 
 def _missed(made: dict, questions: list[Question]) -> None:
@@ -92,7 +92,7 @@ def ask(args) -> int:
     made = run.run(questions, args.set, args.rehearse, not args.no_rerank, args.answers, args.embedder, args.facts, args.guided)
     _show_scores(made)
     _missed(made, questions)
-    # A part of the questions, or other settings, isn't Raven's score
+    # A part of the questions, or other settings, isn't Proofcrow's score
     whole = not (args.only or args.kind or args.part) and not args.set and not args.embedder and args.facts is None
     path = Path(args.save) if args.save else LATEST if whole else materials.HOME / "runs" / "last.json"
     if questions_of_yours := [q.id for q in questions if q.use == "your own collections"]:
@@ -148,7 +148,7 @@ def understand(args) -> int:
 
 def follow(args) -> int:
     questions = [q for q in read_all(OWN_QUESTIONS) if q.answerable and q.use != "your own collections"]
-    run.set_up([])  # before Raven is loaded
+    run.set_up([])  # before Proofcrow is loaded
     from benchmark import links
 
     followed = list(links.follow(questions))
@@ -230,7 +230,7 @@ def main(arguments: list[str] | None = None) -> int:
     p.add_argument("--only", nargs="+", metavar="COLLECTION", help="only these collections")
     p.add_argument("--without-models", action="store_true", help="take only the plain text of PDFs, with no tables, headings or scans")
     command("check", check, "see whether the questions are in order")
-    p = command("run", ask, "ask every question and score what Raven finds")
+    p = command("run", ask, "ask every question and score what Proofcrow finds")
     p.add_argument("--answers", action="store_true", help="also score the answers, which needs the model server")
     p.add_argument("--only", nargs="+", metavar="COLLECTION", help="only the questions about these collections")
     p.add_argument("--kind", nargs="+", choices=KINDS, metavar="KIND", help="only questions of these kinds, such as several")

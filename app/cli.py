@@ -1,6 +1,6 @@
 """
 app/cli.py
-Everything Raven does, as one command: raven setup, raven add, raven ask.
+Everything Proofcrow does, as one command: raven setup, raven add, raven ask.
 From a clone of the repository it is: uv run python -m app.cli
 """
 
@@ -31,7 +31,7 @@ ALSO = {  # commands with options of their own
     "plugins": ("batch_scraper", "collect the pages and discussions of OBS plugins"),
     "ingest": ("app.ingest", "make what was collected searchable"),
     "facts": ("app.facts", "collect facts, to connect them between documents"),
-    "assistant": ("app.assistants", "pass an AI assistant's questions on to the Raven that is running (MCP)"),
+    "assistant": ("app.assistants", "pass an AI assistant's questions on to the Proofcrow that is running (MCP)"),
     "tune": ("app.tuning", "find the best search settings for a collection"),
 }
 
@@ -48,7 +48,7 @@ def _address() -> str:
 
 
 def _answers() -> bool:
-    """Whether any program listens where Raven would."""
+    """Whether any program listens where Proofcrow would."""
     from app import access
 
     host = settings.API_HOST if access.is_this_computer(settings.API_HOST) else "127.0.0.1"
@@ -60,7 +60,7 @@ def _answers() -> bool:
 
 
 def _health(deep: bool = False) -> dict | None:
-    """What a running Raven says about itself, or None when there is none."""
+    """What a running Proofcrow says about itself, or None when there is none."""
     import httpx
 
     try:
@@ -80,7 +80,7 @@ def setup(given: argparse.Namespace) -> int:
 
 
 def start(given: argparse.Namespace) -> int:
-    """Run Raven until it is stopped, for its own app, chat apps and assistants."""
+    """Run Proofcrow until it is stopped, for its own app, chat apps and assistants."""
     from app import restarting
 
     if os.environ.get(restarting.SERVING) == "1":
@@ -108,7 +108,7 @@ def _serve() -> int:
     if not access.is_this_computer(settings.API_HOST):
         access.get_key()  # make it now, so that it can be copied into the apps
         print("Other computers can reach it, and need its key. " + ("It is the one you set." if access.API_KEY else f"It is in {access.KEY_FILE}"))
-    # Raven has no websockets
+    # Proofcrow has no websockets
     return restarting.serve("app.api:app", host=settings.API_HOST, port=settings.API_PORT, ws="none", log_level="info", log_config=None)
 
 
@@ -212,9 +212,9 @@ def remove(given: argparse.Namespace) -> int:
         print(f"{adding.drop_missing(given.name)} documents are gone.")
         return 0
     copies = [] if given.keep_documents else [settings.RAW_DIR / folder for folder in ingest.only_in(given.name)]
-    print(f"This takes '{given.name}' with its {sizes[given.name]} passages out of Raven." + (
-        "\nRaven's own copy of the documents goes too:\n" + "\n".join(f"  {place}" for place in copies)
-        + "\nYour own files stay as they are. What Raven collected from the web would have to be collected again." if copies else ""))
+    print(f"This takes '{given.name}' with its {sizes[given.name]} passages out of Proofcrow." + (
+        "\nProofcrow's own copy of the documents goes too:\n" + "\n".join(f"  {place}" for place in copies)
+        + "\nYour own files stay as they are. What Proofcrow collected from the web would have to be collected again." if copies else ""))
     if not given.yes and not setting_up.ask("Remove it?", usual=False):
         print("Nothing was removed." + ("" if sys.stdin and sys.stdin.isatty() else " Add --yes when nobody is there to answer."))
         return 1
@@ -258,7 +258,7 @@ def change(given: argparse.Namespace) -> int:
         return 0
     value = None if given.default else _as_value(given.value, known.get(name))
     own.save(settings.OWN_FILE, {name: value}, known)
-    print(f"{name} is {'back at its default' if value is None else 'set'}." + (" Restart Raven for it: raven stop, and raven start" if _health() else ""))
+    print(f"{name} is {'back at its default' if value is None else 'set'}." + (" Restart Proofcrow for it: raven stop, and raven start" if _health() else ""))
     return 0
 
 
@@ -307,7 +307,7 @@ def autostart(given: argparse.Namespace) -> int:
 def main(arguments: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if arguments is None else arguments
     if arguments and arguments[0] in ALSO:
-        # In your folder, so that a path means what it says, and without taking a program there for a part of Raven
+        # In your folder, so that a path means what it says, and without taking a program there for a part of Proofcrow
         paths = os.pathsep.join(filter(None, [str(settings.BASE_DIR), os.environ.get("PYTHONPATH")]))
         return subprocess.run([sys.executable, "-P", "-m", ALSO[arguments[0]][0], *arguments[1:]],
                               env=os.environ | {"PYTHONPATH": paths, "RAVEN_COMMAND": f"raven {arguments[0]}"}).returncode
@@ -328,14 +328,14 @@ def main(arguments: list[str] | None = None) -> int:
     one = command("ask", ask, "ask a question")
     one.add_argument("question")
     one.add_argument("--in", dest="collection", default="", metavar="COLLECTION", help="only this collection")
-    command("start", start, "run Raven for chat apps and assistants")
+    command("start", start, "run Proofcrow for chat apps and assistants")
     command("open", open_app, "open the app").add_argument("--browser", action="store_true", help="in your browser, even when there is a window for it")
-    command("stop", stop, "stop a Raven that is running")
+    command("stop", stop, "stop a Proofcrow that is running")
     command("status", status, "say whether everything is there, and what leaves this computer")
     command("collections", collections, "list what can be searched")
     one = command("remove", remove, "remove a collection")
     one.add_argument("name", metavar="COLLECTION")
-    one.add_argument("--keep-documents", action="store_true", help="keep Raven's copy of the documents, so that 'raven ingest' can bring it back")
+    one.add_argument("--keep-documents", action="store_true", help="keep Proofcrow's copy of the documents, so that 'raven ingest' can bring it back")
     one.add_argument("--missing", action="store_true", help="remove only the documents whose files you deleted or moved")
     one.add_argument("--yes", action="store_true", help="don't ask")
     one = command("set", change, "show your settings, or change one")
@@ -346,7 +346,7 @@ def main(arguments: list[str] | None = None) -> int:
     one.add_argument("assistant", nargs="?", default="", help='such as "LM Studio"')
     one.add_argument("--only", nargs="+", default=[], metavar="COLLECTION", help="it sees only these")
     one.add_argument("--off", action="store_true", help="disconnect it")
-    command("autostart", autostart, "start Raven when you sign in").add_argument("state", choices=["on", "off"])
+    command("autostart", autostart, "start Proofcrow when you sign in").add_argument("state", choices=["on", "off"])
     for name, (_, what) in ALSO.items():
         commands.add_parser(name, help=what, add_help=False)
     if (settings.BASE_DIR / "app" / "installed.py").exists():

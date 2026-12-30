@@ -3,7 +3,7 @@ app/guard.py
 Keeps a document from doing more than being read.
 
 Someone else may have written what is in a collection, and a model can take a
-sentence in it for an instruction. Raven can't stop a model from believing
+sentence in it for an instruction. Proofcrow can't stop a model from believing
 things, but it can see to it that this leads nowhere:
 
 - What a document says is marked as quoted, with a mark that nobody can know
@@ -95,7 +95,7 @@ class _Link:
 
 
 def _pairs(text: str) -> dict[int, int]:
-    """Where each bracket is closed, on its own line. One look at every letter, so that no text can keep Raven busy."""
+    """Where each bracket is closed, on its own line. One look at every letter, so that no text can keep Proofcrow busy."""
     found: dict[int, int] = {}
     open_: dict[str, list[int]] = {"[": [], "(": []}
     for sign in re.finditer(r"[\[\]()\n]", text):

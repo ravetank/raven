@@ -1,4 +1,4 @@
-"""Raven's own app: what its pages ask for, from the first question to a removed collection that comes back."""
+"""Proofcrow's own app: what its pages ask for, from the first question to a removed collection that comes back."""
 
 import json
 import time
@@ -303,6 +303,19 @@ def test_the_name_stands_in_one_place():
     for path in [*root.glob("app/web/**/*.js"), root / "app/web/index.html", root / "app/web/look.css"]:
         assert product.NAME not in path.read_text("utf-8"), f"{path.name} names the product"
     assert json.loads((root / "window/tauri.conf.json").read_text("utf-8"))["productName"] == product.NAME
+
+
+def test_the_first_name_is_only_in_places_that_keep_it():
+    """People read Proofcrow everywhere. The folder on Windows and the entry that starts it there keep the first name."""
+    import re
+
+    root = Path(__file__).resolve().parent.parent
+    places = [*root.glob("app/**/*.py"), *root.glob("app/web/js/*.js"), root / "app/web/index.html", *root.glob("config/*.py"), *root.glob("docs/*.md"),
+              root / "README.md", *root.glob("installer/*"), root / "window/src/main.rs"]
+    kept = ('/ "Raven"', 'key, "Raven"', "Raven is called Proofcrow now")
+    for path in places:
+        for line in path.read_text("utf-8").splitlines() if path.is_file() else ():
+            assert not re.search(r"(?<![\\\w])Raven(?!\w)", line) or any(each in line for each in kept), f"{path.name}: {line.strip()}"
 
 
 def test_every_file_of_the_pages_is_there():

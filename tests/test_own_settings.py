@@ -56,7 +56,7 @@ def test_a_wrong_line_is_named_and_raven_does_not_start(file, line, said):
     ("TEMPRATURE = 0.5", "there is no setting TEMPRATURE"), ("ANSWER_MODLE = 'x'", "Did you mean ANSWER_"), ("DATA_DIR = '/tmp'", "there is no setting DATA_DIR"),
 ])
 def test_an_unknown_line_is_named_and_left_aside(file, line, said):
-    """After going back to an older Raven there can be settings that it doesn't have yet."""
+    """After going back to an older Proofcrow there can be settings that it doesn't have yet."""
     file.parent.mkdir()
     file.write_text(f"ANSWER_MODEL = 'fine'\n{line}\n", "utf-8")
     done = start(file.parent)

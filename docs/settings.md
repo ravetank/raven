@@ -3,15 +3,15 @@
 You can change every one of them in the app, under Settings, where each stands under the title it has here. There you can search them, try
 a server before you use it, and go back to the usual value.
 
-They are kept in `settings.toml` in Raven's data folder, one to a line:
+They are kept in `settings.toml` in Proofcrow's data folder, one to a line:
 
 ```toml
 ANSWER_MODEL = "qwen3.5:9b"
 TEMPERATURE = 0.5
 ```
 
-Change them there or with `raven set NAME VALUE`, and restart Raven. `raven set` shows the ones you changed, `raven set NAME`
-explains one, and `raven set NAME --default` takes yours back. A line that Raven can't use stops it with a message that says what
+Change them there or with `raven set NAME VALUE`, and restart Proofcrow. `raven set` shows the ones you changed, `raven set NAME`
+explains one, and `raven set NAME --default` takes yours back. A line that Proofcrow can't use stops it with a message that says what
 is wrong. Where a setting can also come from the environment, that wins, so you can try something for one run.
 
 This page is made from `config/settings.py` by `python -m tools.settings_page`.
@@ -26,7 +26,7 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **Key of that server**, `EMBED_API_KEY`, usually empty. The key of that server, if it wants one. In the environment: `RAVEN_EMBED_KEY`.
 
-**Words around a question**, `EMBED_QUESTION_FORMAT`, usually empty. What the embedder wants around a question, such as "query: {text}". Empty means that Raven goes by the model's name, and it knows the usual ones.
+**Words around a question**, `EMBED_QUESTION_FORMAT`, usually empty. What the embedder wants around a question, such as "query: {text}". Empty means that Proofcrow goes by the model's name, and it knows the usual ones.
 
 **Words around a passage**, `EMBED_TEXT_FORMAT`, usually empty. The same for a passage, such as "passage: {text}". After a change every folder has to be ingested again.
 
@@ -38,7 +38,7 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **Graphics card for sorting**, `RERANKER_DEVICE`, usually empty. The graphics card it runs on, such as "cuda:1", or "cpu" for the processor. Empty means the card with the most room.
 
-**A server for sorting**, `RERANKER_SERVER_URL`, usually empty. A server with a rerank address, such as "http://localhost:8080/v1" for llama.cpp. Empty means that Raven runs the reranker itself.
+**A server for sorting**, `RERANKER_SERVER_URL`, usually empty. A server with a rerank address, such as "http://localhost:8080/v1" for llama.cpp. Empty means that Proofcrow runs the reranker itself.
 
 **Key of that server**, `RERANKER_API_KEY`, usually empty. The key of that server, if it wants one. In the environment: `RAVEN_RERANKER_KEY`.
 
@@ -58,7 +58,7 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **Earlier conversation sent along**, `HISTORY_MAX_TOKENS`, usually `4000`. Tokens of the earlier conversation that are sent with a question, the newest first. Higher: follow-up questions can refer to more of what was said, and the model reads longer. Lower: it answers sooner and forgets sooner. 0 sends nothing of it.
 
-**Patience with the model**, `MODEL_TIMEOUT`, usually `300`. Seconds to wait for the model server to say something. Loading a large model takes a while. Higher: raven waits longer for a slow or large model. Lower: you hear sooner that a model isn’t answering, but a slow one may be given up.
+**Patience with the model**, `MODEL_TIMEOUT`, usually `300`. Seconds to wait for the model server to say something. Loading a large model takes a while. Higher: proofcrow waits longer for a slow or large model. Lower: you hear sooner that a model isn’t answering, but a slow one may be given up.
 
 **Instructions for the model**, `SYSTEM_PROMPT`, usually a text of its own, see config/settings.py. What the model is told before every question. A chat app's own system prompt is added after it.
 
@@ -66,7 +66,7 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **Sources under answers in chat apps**, `LIST_SOURCES`, usually `true`. Make the numbers in an answer links to the places they stand for, and list its sources under it.
 
-**Add the numbers that a model forgets**, `ADD_CITATIONS`, usually `true`. Small models often forget to say where something stands. Then Raven adds the number itself, behind each sentence that one place in your documents surely says too. Turn it off to see only what the model named.
+**Add the numbers that a model forgets**, `ADD_CITATIONS`, usually `true`. Small models often forget to say where something stands. Then Proofcrow adds the number itself, behind each sentence that one place in your documents surely says too. Turn it off to see only what the model named.
 
 **Links that aren’t in your documents**, `UNKNOWN_LINKS`, usually `false`. Let answers link to addresses that stand neither in your documents nor in the conversation. That is off, so that a document that talks the model into something can't send anything away. Turn it on only for documents in which you trust every word. Pictures never load, either way.
 
@@ -102,7 +102,7 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **Remember what had no answer**, `REMEMBER_UNANSWERED`, usually `true`. Keep the questions that a collection had no answer to, on this computer only. The gap finder uses them to show what is missing.
 
-**Remember my questions**, `REMEMBER_CONVERSATIONS`, usually `true`. Keep the questions that you ask in Raven's own app, with their answers, on this computer only, so that you can go back to them.
+**Remember my questions**, `REMEMBER_CONVERSATIONS`, usually `true`. Keep the questions that you ask in Proofcrow's own app, with their answers, on this computer only, so that you can go back to them.
 
 ## Reading documents
 
@@ -120,17 +120,17 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **Model that reads scans**, `SCAN_MODEL`, usually `"PaddlePaddle/PaddleOCR-VL-1.8"`. The model that reads scans.
 
-**Its exact version**, `SCAN_MODEL_REVISION`, usually `"7ce6ff8e4aac449e61f6086641912161b09216ae"`. The exact version of it, which was tested with Raven. For another model, name its version, or "main".
+**Its exact version**, `SCAN_MODEL_REVISION`, usually `"7ce6ff8e4aac449e61f6086641912161b09216ae"`. The exact version of it, which was tested with Proofcrow. For another model, name its version, or "main".
 
 **Sharpness of a page**, `SCAN_DPI`, usually `200`. How sharp a page is drawn before it is read, in dots per inch. Small print may need 300. Higher: small print is read better, slower and with more memory. Lower: it is faster, and small print suffers.
 
-**A server for scans**, `SCAN_SERVER_URL`, usually empty. A server that runs the model for scans, such as "http://localhost:8080/v1" for llama.cpp or vLLM. Empty means that Raven runs it itself.
+**A server for scans**, `SCAN_SERVER_URL`, usually empty. A server that runs the model for scans, such as "http://localhost:8080/v1" for llama.cpp or vLLM. Empty means that Proofcrow runs it itself.
 
 **Key of that server**, `SCAN_API_KEY`, usually empty. The key of that server, if it wants one. In the environment: `RAVEN_SCAN_KEY`.
 
 **Graphics card for reading**, `READING_DEVICE`, usually empty. The graphics card for reading pages, such as "cuda:1". Empty means the one with the most room. In the environment: `TORCH_DEVICE`.
 
-**More folders that links may lead to**, `ALLOWED_FOLDERS`, usually `[]`. Folders outside Raven's own data that links in it may lead to.
+**More folders that links may lead to**, `ALLOWED_FOLDERS`, usually `[]`. Folders outside Proofcrow's own data that links in it may lead to.
 
 ## Connecting facts
 
@@ -150,15 +150,15 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 ## Research on the web
 
-**Search service for research**, `SEARCH_SERVICE`, usually empty. Who searches the web for "raven research": "tavily", "exa", "brave", "searxng", or "" for nobody. Without one, Raven only follows links from the pages you give it.
+**Search service for research**, `SEARCH_SERVICE`, usually empty. Who searches the web for "raven research": "tavily", "exa", "brave", "searxng", or "" for nobody. Without one, Proofcrow only follows links from the pages you give it.
 
 **Your key for it**, `SEARCH_API_KEY`, usually empty. Your key for that service. In the environment: `RAVEN_SEARCH_KEY`.
 
 **Address of your SearXNG**, `SEARCH_SERVER_URL`, usually empty. Where your own SearXNG runs, such as "http://localhost:8888".
 
-**Price of a search**, `SEARCH_PRICE`, usually nothing. Dollars for one search, if yours differs from the usual price of the service. Higher: raven stops after fewer searches. Lower: raven allows more searches for the same money.
+**Price of a search**, `SEARCH_PRICE`, usually nothing. Dollars for one search, if yours differs from the usual price of the service. Higher: proofcrow stops after fewer searches. Lower: proofcrow allows more searches for the same money.
 
-**Most that one piece may cost**, `RESEARCH_LIMIT`, usually `0.25`. Dollars that one piece of research may cost. Raven stops before it. Higher: research goes on for longer and can cost more. Lower: it stops sooner. 0 allows only what costs nothing.
+**Most that one piece may cost**, `RESEARCH_LIMIT`, usually `0.25`. Dollars that one piece of research may cost. Proofcrow stops before it. Higher: research goes on for longer and can cost more. Lower: it stops sooner. 0 allows only what costs nothing.
 
 **Searches, at most**, `RESEARCH_SEARCHES`, usually `12`. Searches for one piece of research, at most. Higher: it finds more, and costs more. Lower: it costs less and may miss good pages.
 
@@ -174,7 +174,7 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **Sites to leave out**, `RESEARCH_WITHOUT`, usually `[]`. Sites that are never searched or read, such as ["example.com"].
 
-**Your contact for sites**, `RESEARCH_CONTACT`, usually empty. An address or web page where sites can reach you, if you want to give one. Every site that Raven reads sees it.
+**Your contact for sites**, `RESEARCH_CONTACT`, usually empty. An address or web page where sites can reach you, if you want to give one. Every site that Proofcrow reads sees it.
 
 **Server of the model that plans**, `RESEARCH_SERVER_URL`, usually empty. The server of the model that plans the research and reads the pages. Empty means the one that writes the answers.
 
@@ -186,17 +186,17 @@ This page is made from `config/settings.py` by `python -m tools.settings_page`.
 
 **Price of that model**, `RESEARCH_MODEL_PRICE`, usually `[0.0, 0.0]`. Dollars for a million tokens, read and written, so that a paid model counts towards RESEARCH_LIMIT too.
 
-## Who can reach Raven
+## Who can reach Proofcrow
 
-**Who can reach Raven**, `API_HOST`, usually `"127.0.0.1"`. Only this computer with "127.0.0.1", or your whole network with "0.0.0.0". Then Raven asks other devices for a key, which is in the file api_key in its data folder. In the environment: `RAVEN_HOST`.
+**Who can reach Proofcrow**, `API_HOST`, usually `"127.0.0.1"`. Only this computer with "127.0.0.1", or your whole network with "0.0.0.0". Then Proofcrow asks other devices for a key, which is in the file api_key in its data folder. In the environment: `RAVEN_HOST`.
 
 **Port**, `API_PORT`, usually `8765`. The port it answers on. Higher: any free number does. Lower: numbers under 1024 often need an administrator.
 
-**Your own key for other devices**, `API_KEY`, usually empty. A key of your own, which every program then has to send. Without one, Raven makes a key for the network and keeps it in the file api_key in its data folder. It is safer in the environment than in a file. In the environment: `RAVEN_API_KEY`.
+**Your own key for other devices**, `API_KEY`, usually empty. A key of your own, which every program then has to send. Without one, Proofcrow makes a key for the network and keeps it in the file api_key in its data folder. It is safer in the environment than in a file. In the environment: `RAVEN_API_KEY`.
 
-**Address from other devices**, `PUBLIC_ADDRESS`, usually empty. How other devices reach Raven, such as "http://192.168.1.20:8765". Links to your own documents begin with it. Empty means that they only open on this computer. In the environment: `RAVEN_PUBLIC_ADDRESS`.
+**Address from other devices**, `PUBLIC_ADDRESS`, usually empty. How other devices reach Proofcrow, such as "http://192.168.1.20:8765". Links to your own documents begin with it. Empty means that they only open on this computer. In the environment: `RAVEN_PUBLIC_ADDRESS`.
 
-**Websites that may use Raven**, `ALLOWED_ORIGINS`, usually `[]`. Websites that may use Raven from a browser, such as ["https://chat.example.com"]. Pages that this computer serves always may.
+**Websites that may use Proofcrow**, `ALLOWED_ORIGINS`, usually `[]`. Websites that may use Proofcrow from a browser, such as ["https://chat.example.com"]. Pages that this computer serves always may.
 
 **Stay offline**, `OFFLINE`, usually `false`. Open no connection to the internet at all. Your own network still works, and the models have to be on this computer already. In the environment: `RAVEN_OFFLINE`.
 

@@ -2,7 +2,7 @@
 app/jobs.py
 Does the work that takes a while, one piece after another, while you go on
 asking: reading files and collecting from the web. Every piece can wait, be
-paused and be stopped. What was waiting when Raven stopped is taken up again
+paused and be stopped. What was waiting when Proofcrow stopped is taken up again
 when it starts.
 """
 
@@ -94,7 +94,7 @@ def _place() -> Path:
 
 
 def _write_down() -> None:
-    """What still has to be done, for after a stop of Raven."""
+    """What still has to be done, for after a stop of Proofcrow."""
     left = [{name: getattr(job, name) for name in ("kind", "what", "collection", "title", "options", "id")}
             for job in _jobs if job.state not in FINISHED]
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -145,7 +145,7 @@ def wake() -> None:
 
 
 def take_up() -> None:
-    """Go on with what was waiting when Raven stopped."""
+    """Go on with what was waiting when Proofcrow stopped."""
     try:
         left = json.loads(_place().read_text("utf-8"))
     except (FileNotFoundError, ValueError):
@@ -207,7 +207,7 @@ def _work(beside: bool = False) -> None:
             job.state, job.problem = FAILED, error.message
         except Exception as error:
             log.exception("A piece of work failed")
-            job.state, job.problem = FAILED, f"Something went wrong inside Raven ({type(error).__name__}: {error})."
+            job.state, job.problem = FAILED, f"Something went wrong inside Proofcrow ({type(error).__name__}: {error})."
         job.doing, job.ended = "", time.time()
         with _changing:
             _write_down()
@@ -355,7 +355,7 @@ def _github(job: Job) -> None:
     _run(job, "github_scraper", "--repo", "/".join(job.what.rstrip("/").split("/")[-2:]), "--out", folder.name, hear=hear)
     job.done = sum(1 for _ in folder.rglob("*.md"))
     if not job.done:
-        raise RavenError("This project has no issues, discussions or releases that Raven could read.", 422, "nothing_collected")
+        raise RavenError("This project has no issues, discussions or releases that Proofcrow could read.", 422, "nothing_collected")
     job.result = {"new": job.done}
     _then_searchable(job, folder)
 

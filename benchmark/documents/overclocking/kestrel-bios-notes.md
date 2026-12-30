@@ -1,6 +1,6 @@
 # Varn Kestrel X90: BIOS release notes
 
-Varn, its boards and every other product in these notes are invented for Raven's benchmark.
+Varn, its boards and every other product in these notes are invented for Proofcrow's benchmark.
 
 ## 0.80, 12 March 2024
 

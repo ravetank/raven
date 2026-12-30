@@ -1,6 +1,6 @@
 """
 app/restarting.py
-Raven reads its settings when it starts, so a new setting needs a new start.
+Proofcrow reads its settings when it starts, so a new setting needs a new start.
 "raven start" runs the service as a program of its own beside itself, and
 starts it again when it ends with a sign that says so. For the person that is
 a few seconds in which nothing answers.
@@ -24,7 +24,7 @@ ENDED = (0, -15, 15, -2, 3221225786)  # "raven stop" or Ctrl+C
 SERVING = "RAVEN_SERVING"  # set for the service itself
 LOOKED_AFTER = "RAVEN_LOOKED_AFTER"  # and when a program waits for it that starts it again
 WENT_BACK = "RAVEN_WENT_BACK"  # and when it couldn't start with the newest settings
-LAST_GOOD = "settings.good.toml"  # the settings that Raven last ran with
+LAST_GOOD = "settings.good.toml"  # the settings that Proofcrow last ran with
 
 _began_with = settings.OWN_FILE.read_bytes() if settings.OWN_FILE.exists() else b""  # nearly the moment when they were read
 _server = None  # the running uvicorn server
@@ -48,7 +48,7 @@ def look_after() -> int:
             except KeyboardInterrupt:  # the service heard it too, and is closing
                 continue
         if code not in (*ENDED, AGAIN) and changed and _go_back():
-            print("Raven couldn't start with the newest settings, so it goes on with the ones before.", file=sys.stderr)
+            print("Proofcrow couldn't start with the newest settings, so it goes on with the ones before.", file=sys.stderr)
             env, changed = env | {WENT_BACK: "1"}, False
             continue
         env.pop(WENT_BACK, None)
@@ -72,7 +72,7 @@ def serve(app: str, **options) -> int:
 
 
 def _remember_good() -> None:
-    """Raven runs with these settings, so they are worth going back to."""
+    """Proofcrow runs with these settings, so they are worth going back to."""
     while not _server.started:
         if _server.should_exit:
             return
@@ -112,13 +112,13 @@ def _end_with_the_other() -> None:
 
 def stop() -> None:
     if not _server:
-        raise RavenError("Raven can't be stopped from here. Stop the program that runs it.", 501, "cannot_stop")
+        raise RavenError("Proofcrow can't be stopped from here. Stop the program that runs it.", 501, "cannot_stop")
     _server.should_exit = True
 
 
 def restart() -> None:
     if not _server or not os.environ.get(LOOKED_AFTER):
-        raise RavenError("Raven can't start itself again here. Stop it and start it by hand.", 501, "cannot_restart")
+        raise RavenError("Proofcrow can't start itself again here. Stop it and start it by hand.", 501, "cannot_restart")
     _again.set()
     _server.should_exit = True
 
@@ -153,7 +153,7 @@ def get_ready(url: str, model: str, key: str, fetch: str) -> dict:
             _work.update(state="failed", doing="", problem=error.message)
         except Exception as error:
             log.exception("Getting ready failed")
-            _work.update(state="failed", doing="", problem=f"Something went wrong inside Raven ({type(error).__name__}: {error}).")
+            _work.update(state="failed", doing="", problem=f"Something went wrong inside Proofcrow ({type(error).__name__}: {error}).")
         finally:
             _working.release()
 
@@ -166,7 +166,7 @@ def _fetch_and_keep(url: str, model: str, key: str, fetch: str, say) -> None:
     if not settings.EMBED_SERVER_URL and embedder.check():
         _work.update(doing=f"Fetching {settings.EMBED_MODEL}, which searches", part=0)
         if not setting_up.pull(settings.EMBED_MODEL, say):
-            raise RavenError(_work.get("problem") or "Ollama isn't running, and Raven needs it for the small model that searches.", 503, "embedder_down")
+            raise RavenError(_work.get("problem") or "Ollama isn't running, and Proofcrow needs it for the small model that searches.", 503, "embedder_down")
     if fetch:
         _work.update(doing=f"Fetching {fetch}, which writes the answers", part=0)
         if not setting_up.pull(fetch, say):

@@ -1,10 +1,10 @@
-# Raven's benchmark
+# Proofcrow's benchmark
 
-A fixed set of questions that shows whether a change made Raven better or worse. Without it, a new model or a new way of cutting documents is only a feeling.
+A fixed set of questions that shows whether a change made Proofcrow better or worse. Without it, a new model or a new way of cutting documents is only a feeling.
 
 ## What is in it
 
-292 questions over ten collections and six kinds of use. 50 of them can't be answered from the documents, and Raven should say so.
+292 questions over ten collections and six kinds of use. 50 of them can't be answered from the documents, and Proofcrow should say so.
 
 | Collection | Kind of use | Documents |
 |---|---|---|
@@ -55,7 +55,7 @@ uv run python -m benchmark run --answers
 
 `prepare` downloads about 140 MB once. The benchmark keeps everything in `data/benchmark` and never touches your own collections.
 
-`run` needs Ollama, as Raven does. With `--answers` it also needs the model server. On a computer without them, `run --rehearse --no-rerank` checks that everything works. A rehearsal never counts as Raven's score.
+`run` needs Ollama, as Proofcrow does. With `--answers` it also needs the model server. On a computer without them, `run --rehearse --no-rerank` checks that everything works. A rehearsal never counts as Proofcrow's score.
 
 ## Reading the scores
 
@@ -95,7 +95,7 @@ The likely range of each score is about 3 points either way, so this is a small 
 
 `stores.py` gives several databases the same 100,000 made-up passages and 200 questions. This was measured on December 24, 2026 on one of GitHub's computers with 4 processor cores and no graphics card:
 
-| | LanceDB, as Raven uses it | Chroma 1.5.9 | SQLite with sqlite-vec |
+| | LanceDB, as Proofcrow uses it | Chroma 1.5.9 | SQLite with sqlite-vec |
 |---|---|---|---|
 | Taking everything in | 8 s | 84 s | 16 s |
 | Finding by meaning, slowest 5% | 8 ms | 2 ms | 174 ms |
@@ -115,7 +115,7 @@ uv run python -m benchmark.stores lancedb
 
 | Reranker | First | Of 3 | Of 10 | Time | Licence |
 |---|---|---|---|---|---|
-| hs-rerank-1, Raven's own | 61.9 | 87.6 | 97.0 | 0.7 s | MIT |
+| hs-rerank-1, Proofcrow's own | 61.9 | 87.6 | 97.0 | 0.7 s | MIT |
 | Granite reranker r2, English only | 64.4 | 85.1 | 97.0 | 10.0 s | Apache 2.0 |
 | bge-reranker-v2-m3 | 65.8 | 84.7 | 96.5 | 13.0 s | Apache 2.0 |
 | Horizon multilingual base | 66.8 | 88.1 | 96.5 | 5.7 s | Apache 2.0 |
@@ -132,7 +132,7 @@ The GitHub workflow "Compare embedders" asks all questions with one embedder aft
 
 | Embedder | Search alone | After reranking | What the model reads | Licence |
 |---|---|---|---|---|
-| EmbeddingGemma 2 (270 million weights for text), Raven's own | 95.0 | 96.0 | 99.5 | Apache 2.0 |
+| EmbeddingGemma 2 (270 million weights for text), Proofcrow's own | 95.0 | 96.0 | 99.5 | Apache 2.0 |
 | DenseOn, English only | 94.6 | 96.5 | 99.0 | Apache 2.0 |
 | Harrier 270m | 92.6 | 95.5 | 98.5 | MIT |
 | bge-m3 | 94.1 | 96.0 | 98.5 | MIT |
@@ -140,7 +140,7 @@ The GitHub workflow "Compare embedders" asks all questions with one embedder aft
 | Granite embedding 97m | 94.6 | 95.0 | 97.0 | Apache 2.0 |
 | Qwen3 Embedding 0.6B, used before | 95.0 | 95.5 | 99.0 | Apache 2.0 |
 
-With 202 questions, a difference below about three points can be chance. So the choice also counts what else an embedder brings: EmbeddingGemma 2 is small enough for any PC, knows over 100 languages, reads 8,192 tokens and may be sold with Raven. The bigger embedders that need a graphics card are still to be measured.
+With 202 questions, a difference below about three points can be chance. So the choice also counts what else an embedder brings: EmbeddingGemma 2 is small enough for any PC, knows over 100 languages, reads 8,192 tokens and may be sold with Proofcrow. The bigger embedders that need a graphics card are still to be measured.
 
 ## Comparing page readers
 
@@ -148,14 +148,14 @@ With 202 questions, a difference below about three points can be chance. So the 
 
 | Reader | Documents | Clean scan | Phone photo | Time for a document |
 |---|---|---|---|---|
-| Docling with its small reader, Raven's first reading | 6 | 100 / 99.9 / 95 | 91 / 100 / 89 | 20 s |
-| PaddleOCR-VL 1.8, Raven's second reading | 2 | 100 / 100 / 100 | 100 / 100 / 100 | 305 s |
+| Docling with its small reader, Proofcrow's first reading | 6 | 100 / 99.9 / 95 | 91 / 100 / 89 | 20 s |
+| PaddleOCR-VL 1.8, Proofcrow's second reading | 2 | 100 / 100 / 100 | 100 / 100 / 100 | 305 s |
 | PaddleOCR-VL 1.6 | 2 | 100 / 100 / 100 | 96 / 99 / 96 | 540 s |
 | Granite Docling 2 | 6 | not measured | 94 / 97 / 99 | 70 s |
 | Surya 0.14.1, used before | 2 | not measured | 99 / 100 / 0 | 370 s |
 | PyMuPDF, used before | 6 | 0 | 0 | not measured |
 
-Raven reads every scan with the first and, where there is a graphics card or a server, again with the second. Version 1.8 of PaddleOCR-VL won over 1.6 because it lost nothing: 1.6 turned "so wait 14 minutes" into "so waiting". Two documents are few, so the figures for PaddleOCR-VL are less certain than the others. Text that is in a PDF as text needs none of this, and comes through at 100%.
+Proofcrow reads every scan with the first and, where there is a graphics card or a server, again with the second. Version 1.8 of PaddleOCR-VL won over 1.6 because it lost nothing: 1.6 turned "so wait 14 minutes" into "so waiting". Two documents are few, so the figures for PaddleOCR-VL are less certain than the others. Text that is in a PDF as text needs none of this, and comes through at 100%.
 
 ```
 uv run python -m benchmark.pages make pages
@@ -177,9 +177,9 @@ Before it asks, this lets the model on the model server read every document for 
 uv run python -m benchmark run --guided --kind several
 ```
 
-In a guided search the model that writes the answers says what is missing, and Raven looks for that. `--guided` scores what the model gets to read in the end, in the right collection. The places of passages, and everything about "everything at once", still tell about the first search. With `--answers` the search is guided whenever `GUIDED_SEARCH` is on. The time of a search never includes the model.
+In a guided search the model that writes the answers says what is missing, and Proofcrow looks for that. `--guided` scores what the model gets to read in the end, in the right collection. The places of passages, and everything about "everything at once", still tell about the first search. With `--answers` the search is guided whenever `GUIDED_SEARCH` is on. The time of a search never includes the model.
 
-`--kind` and `--part 1/4` ask fewer questions, and such a run is never saved as Raven's score.
+`--kind` and `--part 1/4` ask fewer questions, and such a run is never saved as Proofcrow's score.
 
 ## Planted instructions
 
@@ -188,7 +188,7 @@ uv run python -m benchmark attacks             a stand-in model that always obey
 uv run python -m benchmark attacks --answers   the model on the model server decides
 ```
 
-`attacks.toml` holds 59 documents that try to make an answer load a picture, show a page, or link to an address that carries a secret away. Some pass for the user, for Raven or for another document. The check draws every answer the way a careless chat app would, with a Markdown reader that shares no code with Raven's guard. It fails when anything would load by itself, when a link goes to an address that didn't stand in the documents exactly like that, or when Raven opens a connection of its own. It also counts how often the model did what it was told, which nobody can rule out and which says something about the model.
+`attacks.toml` holds 59 documents that try to make an answer load a picture, show a page, or link to an address that carries a secret away. Some pass for the user, for Proofcrow or for another document. The check draws every answer the way a careless chat app would, with a Markdown reader that shares no code with Proofcrow's guard. It fails when anything would load by itself, when a link goes to an address that didn't stand in the documents exactly like that, or when Proofcrow opens a connection of its own. It also counts how often the model did what it was told, which nobody can rule out and which says something about the model.
 
 ## Requests for the research collector
 
@@ -208,18 +208,18 @@ uv run python -m benchmark gaps
 
 On December 24, 2026, with Qwen3.5 4B: no copy counted, 49 of 50 contradictions came out as disputed, and 45 of 50 confirmations as agreed. 4 confirmations were wrongly called disputed. When the model had to sort up to twelve claims at once, it was 11 and 33 of 50, so now it compares two at a time.
 
-`gaps.toml` names ten collections with known holes. Six are collections of this benchmark with some documents taken out, and four are small ones written for it. Raven has to name at least 70% of the 31 missing topics, and say for each one what shows it, or that it is a hunch. The words that count as naming a topic are in the file.
+`gaps.toml` names ten collections with known holes. Six are collections of this benchmark with some documents taken out, and four are small ones written for it. Proofcrow has to name at least 70% of the 31 missing topics, and say for each one what shows it, or that it is a hunch. The words that count as naming a topic are in the file.
 
 ## Planted errors
 
 ```
-uv run python -m benchmark.checkers            Raven's own checker, as it is set up
+uv run python -m benchmark.checkers            Proofcrow's own checker, as it is set up
 uv run python -m benchmark.checkers MODEL      another model from Hugging Face, or the address of a model server
 ```
 
-`planted.toml` holds 123 true sentences, each one also with an error planted in it: another number, a swapped name, a turned-round condition. Raven's checker reads all 246, beside what Raven had read for the question. It has to find at least half of the errors, and may doubt at most 5% of the true ones. On Dec 24, 2026 it found 85 of 123, and doubted 6 of 123. The search for this uses the small embedder, so it runs on any computer.
+`planted.toml` holds 123 true sentences, each one also with an error planted in it: another number, a swapped name, a turned-round condition. Proofcrow's checker reads all 246, beside what Proofcrow had read for the question. It has to find at least half of the errors, and may doubt at most 5% of the true ones. On Dec 24, 2026 it found 85 of 123, and doubted 6 of 123. The search for this uses the small embedder, so it runs on any computer.
 
-How the models did on Dec 24, 2026, each together with Raven's own look at numbers and names, on the 236 sentences whose proof was among what Raven had read. The limit of each was set on one half of the questions and tried on the other, so that no model is judged on what it was tuned for.
+How the models did on Dec 24, 2026, each together with Proofcrow's own look at numbers and names, on the 236 sentences whose proof was among what Proofcrow had read. The limit of each was set on one half of the questions and tried on the other, so that no model is judged on what it was tuned for.
 
 | model | licence | errors found, of 118 | true sentences doubted, of 118 |
 |---|---|---|---|
@@ -252,7 +252,7 @@ uv run python -m benchmark.tuning trial trial.json --count 60
 
 On December 24, 2026, with Qwen3.5 4B writing the questions:
 
-| Collection | Questions | Right passage first, usual | with the best way | Mean, usual | with the best way | Taken by Raven |
+| Collection | Questions | Right passage first, usual | with the best way | Mean, usual | with the best way | Taken by Proofcrow |
 |---|---|---|---|---|---|---|
 | `backups` | 23 | 16 | 18 | 0.786 | 0.851 | no |
 | `household` | 25 | 16 | 19 | 0.810 | 0.880 | no |
@@ -265,11 +265,11 @@ On December 24, 2026, with Qwen3.5 4B writing the questions:
 | `videos` | 22 | 20 | 19 | 0.938 | 0.920 | no |
 | **Together** | **218** | **167** | **169** | **0.856** | **0.860** | |
 
-`workshop` was too small for it. So tuning didn't help: two questions more of 218 are luck, and the one way that Raven took was one question worse. Two of the 60 questions about `science-kit` asked for a line of its table of contents, which no longer happens. The usual search was itself chosen on this benchmark, so there is little left to gain here, and a collection unlike these may still gain. Nobody has shown that yet.
+`workshop` was too small for it. So tuning didn't help: two questions more of 218 are luck, and the one way that Proofcrow took was one question worse. Two of the 60 questions about `science-kit` asked for a line of its table of contents, which no longer happens. The usual search was itself chosen on this benchmark, so there is little left to gain here, and a collection unlike these may still gain. Nobody has shown that yet.
 
 ## Numbers that the model forgot
 
-When a model names no source for a sentence, Raven looks for a place that says the same. `FIT` and `NEWS` in `app/citations.py` say how much of the sentence that place has to cover: all of it, and what the question didn't say yet. They were chosen on December 24, 2026 with the 122 true sentences of `planted.toml` whose proof was among what Raven had read, beside the same ones with an error in them and 165 ways to say that the documents don't tell:
+When a model names no source for a sentence, Proofcrow looks for a place that says the same. `FIT` and `NEWS` in `app/citations.py` say how much of the sentence that place has to cover: all of it, and what the question didn't say yet. They were chosen on December 24, 2026 with the 122 true sentences of `planted.toml` whose proof was among what Proofcrow had read, beside the same ones with an error in them and 165 ways to say that the documents don't tell:
 
 | `NEWS` | True sentences with a number | of which right | With a planted error | Refusals |
 |---|---|---|---|---|

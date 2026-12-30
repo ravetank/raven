@@ -1,6 +1,6 @@
 """
 app/outside.py
-Knows which of the servers in the settings are on the internet, so that Raven
+Knows which of the servers in the settings are on the internet, so that Proofcrow
 can say what leaves the building.
 """
 
@@ -41,7 +41,7 @@ def search_address() -> str:
 
 
 def leaving() -> list[dict]:
-    """What Raven sends to servers on the internet: what, to whom, and the setting that has it so."""
+    """What Proofcrow sends to servers on the internet: what, to whom, and the setting that has it so."""
     return [{"what": what, "to": urlsplit(url).hostname, "setting": setting} for url, what, setting in (
         (settings.ANSWER_SERVER_URL, "Your questions and the passages that fit them", "ANSWER_SERVER_URL"),
         (settings.EMBED_SERVER_URL or settings.OLLAMA_BASE_URL, "All your documents and questions", "EMBED_SERVER_URL" if settings.EMBED_SERVER_URL else "OLLAMA_BASE_URL"),

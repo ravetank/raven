@@ -17,7 +17,7 @@ UNFINISHED = re.compile(r"(?:\[[^\[\]\n]{0,40}\]?|【[^】\n]{0,24})$")  # may s
 LINKED = re.compile(r"\[\\?\[(\d{1,3})\\?\]\]\((?:<[^>\s]*>|[^)\s]*)\)")
 OVER = re.compile(r"(?:[.!?…][\'\")\]*_]*(?=\s))?(\s+)(?=\S)")  # where a sentence may be over
 MAY_BE_OVER = re.compile(r"(?:[.!?…][\'\")\]*_]*)?\s*$")
-FIT, NEWS = 0.5, 0.6  # how much of a sentence a place has to cover, before Raven names it unasked. 67 of 68 were right
+FIT, NEWS = 0.5, 0.6  # how much of a sentence a place has to cover, before Proofcrow names it unasked. 67 of 68 were right
 ENDS = re.compile(r"[.!?…:]['\")\]*_]*\s+(?=\S)|\n+")
 
 
@@ -29,7 +29,7 @@ class Citation:
     url: str       # opens the document there
     place: str     # "page 12", "1:23" or a heading
     fit: float     # how much of the sentence the quote covers, by its words
-    added: bool = False  # by Raven, because the model named no place
+    added: bool = False  # by Proofcrow, because the model named no place
 
     def as_data(self) -> dict:
         return {"number": self.number, "sentence": self.sentence, "quote": self.quote, "url": self.url,

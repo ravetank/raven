@@ -123,7 +123,7 @@ def test_a_rebuild_does_not_use_what_a_stopped_update_left(raven):
 @pytest.mark.parametrize("step", ["replace_folder", "forget_unfinished", "add_to_collection", "tidy"])
 @pytest.mark.parametrize("after", [False, True])
 def test_stopping_between_the_last_steps_loses_nothing(raven, monkeypatch, step, after):
-    """Raven is stopped just before or just after each step that comes after the embedding."""
+    """Proofcrow is stopped just before or just after each step that comes after the embedding."""
     raven.add("notes", {"a.md": "# A\n\nold", "b.md": "# B\n\nsame"})
     real = getattr(raven.store, step)
 

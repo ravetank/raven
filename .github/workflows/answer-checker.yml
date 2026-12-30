@@ -1,7 +1,7 @@
 name: Answer checker
 
-# Raven's checker reads 246 sentences, half of them with a planted error, beside what
-# Raven had read for the question. Started by hand, other models read them too.
+# Proofcrow's checker reads 246 sentences, half of them with a planted error, beside what
+# Proofcrow had read for the question. Started by hand, other models read them too.
 on:
   workflow_dispatch:
   push:

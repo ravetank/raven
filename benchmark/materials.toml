@@ -1,6 +1,6 @@
 # The documents that the benchmark downloads. They are never stored in this
 # repository: `python -m benchmark prepare` fetches exactly these files, checks
-# them against the SHA-256 here, and reads them with Raven's own readers.
+# them against the SHA-256 here, and reads them with Proofcrow's own readers.
 #
 # take:  the files wanted from the package
 # under: the folder in the package that file names are counted from

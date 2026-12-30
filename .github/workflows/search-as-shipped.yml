@@ -1,7 +1,7 @@
 name: Search as shipped
 
-# The benchmark's search half with Raven's own settings: the embedder in Ollama,
-# and the reranker inside Raven. Answers need a stronger computer.
+# The benchmark's search half with Proofcrow's own settings: the embedder in Ollama,
+# and the reranker inside Proofcrow. Answers need a stronger computer.
 on:
   workflow_dispatch:
   push:

@@ -1,13 +1,13 @@
 """
 benchmark/checkers.py
 Compares models that say whether a text supports a sentence. Each one gets the
-same sentences, true ones and ones with a planted error, with what Raven had
+same sentences, true ones and ones with a planted error, with what Proofcrow had
 read for the question.
 
     uv run python -m benchmark prepare
     uv run python -m benchmark.checkers Horizon-Labs/hallucination-guard-base
 
-Without a name it is Raven's own checker, rules and all, with the settings as they are.
+Without a name it is Proofcrow's own checker, rules and all, with the settings as they are.
 """
 
 import argparse
@@ -31,7 +31,7 @@ def planted() -> list[tuple[str, str, str, str]]:
 
 def cases(judged: Callable | None = None) -> list[dict]:
     """
-    Both sentences of every pair, with the passages that Raven reads for the question, those that fit it best first.
+    Both sentences of every pair, with the passages that Proofcrow reads for the question, those that fit it best first.
     `judged` gets a sentence, what was read and the question, and its answer is kept as "flagged".
     """
     from benchmark import run
@@ -143,7 +143,7 @@ def show(name: str, found: list[dict], scores: dict[int, list[float]]) -> None:
 
 
 def shipped() -> bool:
-    """Test 37: Raven's own checker finds at least half of the planted errors, with at most 5% false alarms."""
+    """Test 37: Proofcrow's own checker finds at least half of the planted errors, with at most 5% false alarms."""
 
     def judged(sentence: str, read: list, question: str) -> str:
         from app.checker import check

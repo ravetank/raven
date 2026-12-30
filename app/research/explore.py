@@ -3,7 +3,7 @@ app/research/explore.py
 Suggests what you didn't know to ask for: side topics beside a piece of
 research, and what is missing in a collection.
 
-Raven first counts what the documents speak of and never explain. The model
+Proofcrow first counts what the documents speak of and never explain. The model
 then makes topics out of that and says why each one matters. A topic that rests
 on something in the documents shows it. One that only comes from what the model
 knows is marked as a hunch.

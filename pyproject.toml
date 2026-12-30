@@ -1,13 +1,13 @@
 [project]
 name = "rag"
 version = "0.1.0"
-description = "Raven: ask questions of your own documents, answered on your own computer"
+description = "Proofcrow: ask questions of your own documents, answered on your own computer"
 readme = "README.md"
 requires-python = ">=3.11.5"
 dependencies = [
     "anthropic>=2.25.0",
     "beautifulsoup4>=4.14.3",
-    # Docling without the parts Raven doesn't use, such as speech
+    # Docling without the parts Proofcrow doesn't use, such as speech
     "docling-slim[convert-core,feat-ocr-rapidocr-onnx,format-office,format-pdf,models-local]>=2.159.2",
     "fastapi>=0.136.3",
     "filelock>=4.3.0",
@@ -53,11 +53,11 @@ dev = [
 ]
 
 [tool.uv]
-# Raven runs from its folder; it is not built as an installable package yet.
+# Proofcrow runs from its folder; it is not built as an installable package yet.
 package = false
 
 conflicts = [[{ extra = "cpu" }, { extra = "cu126" }, { extra = "cu132" }]]
-# Raven runs on Windows and Linux PCs
+# Proofcrow runs on Windows and Linux PCs
 environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'", "sys_platform == 'linux' and platform_machine == 'x86_64'"]
 
 [[tool.uv.index]]

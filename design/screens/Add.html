@@ -13,7 +13,7 @@
 <ul class="rule" style="list-style: none; padding: 0">
 <li class="row between" style="padding: 12px 0"><b class="grow">tern-3-manual.pdf</b><span>26 passages</span></li>
 <li class="row between" style="padding: 12px 0"><b class="grow">tern-2-manual.pdf</b><span>26 passages</span></li>
-<li class="row between" style="padding: 12px 0"><div class="grow"><b>tern-1-manual.pdf</b><p class="soft">A scan. Raven is reading the pictures of its pages, now on page 14 of 31.</p></div><span>Reading</span></li>
+<li class="row between" style="padding: 12px 0"><div class="grow"><b>tern-1-manual.pdf</b><p class="soft">A scan. Proofcrow is reading the pictures of its pages, now on page 14 of 31.</p></div><span>Reading</span></li>
 <li class="row between" style="padding: 12px 0"><div class="grow"><b>patch-chart-photo.jpg</b><p style="color: var(--warn)">Two lines were too blurred to read. The rest was added.</p></div><button class="btn" type="button">See the two lines</button></li>
 <li class="row between" style="padding: 12px 0"><div class="grow"><b>old-notes.doc</b><p style="color: var(--warn)">This file needs a password, so nothing was added from it.</p></div><button class="btn" type="button">Try again</button></li>
 </ul>
@@ -25,7 +25,7 @@
     const paused = this.state.paused;
     return {
       word: paused ? 'Carry on' : 'Pause',
-      line: paused ? 'Paused. Close Raven if you like. It carries on from here.' : 'You can ask about the finished ones now. If the PC restarts, Raven carries on from here.',
+      line: paused ? 'Paused. Close Proofcrow if you like. It carries on from here.' : 'You can ask about the finished ones now. If the PC restarts, Proofcrow carries on from here.',
       fresh: this.state.fresh, into: (event) => this.setState({ fresh: event.target.value === 'A new collection' }),
       toggle: () => this.setState({ paused: !paused }),
     };
