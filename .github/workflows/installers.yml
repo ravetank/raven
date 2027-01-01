@@ -166,6 +166,7 @@ jobs:
           New-Item "$env:LOCALAPPDATA\Raven\data" -ItemType Directory | Out-Null
           "1.0.0" | Set-Content "$env:LOCALAPPDATA\Raven\current"
           "API_PORT = 8765" | Set-Content "$env:LOCALAPPDATA\Raven\data\settings.toml"
+          if (-not (Test-Path HKCU:\Software\Microsoft\Windows\CurrentVersion\Run)) { New-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Run | Out-Null }  # a new account has none
           New-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name Raven -Value "raven's own" | Out-Null
           Get-ChildItem "$env:LOCALAPPDATA\Raven" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" } | Set-Content raven.txt
       - name: Install
