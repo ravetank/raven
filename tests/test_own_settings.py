@@ -19,7 +19,7 @@ def file(tmp_path):
 
 def start(home, code="from config import settings as s; print(s.ANSWER_MODEL, s.TEMPERATURE, s.RAW_DIR, s.API_KEY)", **environment):
     return subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=60,
-                          env={**os.environ, "RAVEN_HOME": str(home), **environment})
+                          env={**os.environ, "PROOFCROW_HOME": str(home), **environment})
 
 
 def test_your_own_values_win(file):
@@ -28,9 +28,18 @@ def test_your_own_values_win(file):
     assert done.stdout.split() == ["qwen3", "“big”", "1.0", str(file.parent.resolve() / "raw"), "from", "the", "file"], done.stderr
 
 
+def test_a_variable_with_the_first_name_is_named_and_not_read(file):
+    """Proofcrow was called Raven before, and somebody may still have its variables."""
+    said = start(file.parent, RAVEN_API_KEY="old one")
+    assert said.returncode == 0 and "old one" not in said.stdout + said.stderr
+    assert "doesn't read RAVEN_API_KEY from the environment any more. Its name is PROOFCROW_API_KEY now." in said.stderr
+    both = start(file.parent, RAVEN_API_KEY="old one", PROOFCROW_API_KEY="new one")
+    assert "new one" in both.stdout and "RAVEN" not in both.stderr
+
+
 def test_the_environment_wins_for_one_run(file):
     own.save(file, {"API_KEY": "from the file"}, KNOWN)
-    assert start(file.parent, RAVEN_API_KEY="from outside").stdout.endswith("from outside\n")
+    assert start(file.parent, PROOFCROW_API_KEY="from outside").stdout.endswith("from outside\n")
 
 
 @pytest.mark.parametrize("line, said", [
@@ -45,7 +54,7 @@ def test_the_environment_wins_for_one_run(file):
     ("ANSWER_SERVER_URL = 'localhost:5000/v1'", "Did you mean http://localhost:5000/v1?"), ("OLLAMA_BASE_URL = 'http://['", "begins with http://"),
     ("ANSWER_SERVER_URL = 'http://pc:port/v1'", "begins with http://"), ("PUBLIC_ADDRESS = 'my own pc'", "begins with http://"),
 ])
-def test_a_wrong_line_is_named_and_raven_does_not_start(file, line, said):
+def test_a_wrong_line_is_named_and_proofcrow_does_not_start(file, line, said):
     file.parent.mkdir()
     file.write_text(f"EMBED_MODEL = 'fine'\n{line}\n", "utf-8")
     done = start(file.parent)
@@ -67,12 +76,12 @@ def test_a_wrong_line_can_be_put_right_with_the_command(file):
     file.parent.mkdir()
     file.write_text("TEMPERATURE = 'hot'\nAPI_PORT = 0\n", "utf-8")
 
-    def raven(*words):
-        return subprocess.run([sys.executable, "-m", "app.cli", *words], capture_output=True, text=True, cwd=ROOT, timeout=60, env=os.environ | {"RAVEN_HOME": str(file.parent)})
+    def proofcrow(*words):
+        return subprocess.run([sys.executable, "-m", "app.cli", *words], capture_output=True, text=True, cwd=ROOT, timeout=60, env=os.environ | {"PROOFCROW_HOME": str(file.parent)})
 
-    assert "raven set NAME --default" in raven("collections").stderr
-    assert raven("set", "TEMPERATURE", "0.4").returncode == 0 and raven("set", "API_PORT", "--default").returncode == 0
-    assert own.read(file) == {"TEMPERATURE": 0.4} and raven("collections").returncode == 0
+    assert "proofcrow set NAME --default" in proofcrow("collections").stderr
+    assert proofcrow("set", "TEMPERATURE", "0.4").returncode == 0 and proofcrow("set", "API_PORT", "--default").returncode == 0
+    assert own.read(file) == {"TEMPERATURE": 0.4} and proofcrow("collections").returncode == 0
 
 
 def test_a_change_keeps_everything_else_in_the_file(file):
@@ -125,7 +134,7 @@ def test_without_a_name_the_first_model_that_writes_is_used(filled, monkeypatch)
         "is_success": True, "json": lambda self: {"data": [{"id": "embeddinggemma-2:270m"}, {"id": "qwen3.5:4b"}]}})()})()
     assert server.first_model(server.ANSWERS, client) == "qwen3.5:4b"
     client.get = lambda url: type("Reply", (), {"is_success": True, "json": lambda self: {"data": [{"id": "bge-m3"}]}})()
-    with pytest.raises(server.RavenError, match="no model that writes"):
+    with pytest.raises(server.ProofcrowError, match="no model that writes"):
         server.first_model(server.ANSWERS, client)
     client.get = lambda url: type("Reply", (), {"is_success": False})()
     assert server.first_model(server.ANSWERS, client) == ""

@@ -31,8 +31,8 @@ venv.create(project / ".venv", symlinks=os.name != "nt")
 def pc(tmp_path, monkeypatch):
     """A home folder, a program called uv, and something to install."""
     monkeypatch.setenv("HOME", str(tmp_path / "me"))
-    monkeypatch.setenv("RAVEN_PLACE", str(tmp_path / "it's raven"))
-    monkeypatch.delenv("RAVEN_HOME")
+    monkeypatch.setenv("PROOFCROW_PLACE", str(tmp_path / "it's proofcrow"))
+    monkeypatch.delenv("PROOFCROW_HOME")
     monkeypatch.setattr(installed, "cards", lambda: [])
     monkeypatch.setattr(installed, "TRY", "import app.api")
     (tmp_path / "uv.py").write_text(UV, "utf-8")
@@ -49,7 +49,7 @@ def pc(tmp_path, monkeypatch):
             shutil.copytree(ROOT / part, folder / part, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy(ROOT / "preprocess.py", folder)
         (folder / "tests").mkdir()
-        (folder / "pyproject.toml").write_text(f'[project]\nname = "rag"\nversion = "{version}"\n')
+        (folder / "pyproject.toml").write_text(f'[project]\nname = "proofcrow"\nversion = "{version}"\n')
         if breaks:
             (folder / "app" / "api.py").write_text("raise RuntimeError('broken on purpose')")
         return folder
@@ -58,39 +58,39 @@ def pc(tmp_path, monkeypatch):
                            "install": lambda self, *a, **k: installed.install(package(*a), installed.place(), uv, **k)})()
 
 
-def raven(pc, *arguments, **environment):
-    kept = {name: value for name, value in os.environ.items() if name not in ("RAVEN_PLACE", "RAVEN_HOME")}
-    command = pc.home / "bin/raven.cmd" if WINDOWS else pc.path / "me/.local/bin/raven"
+def proofcrow(pc, *arguments, **environment):
+    kept = {name: value for name, value in os.environ.items() if name not in ("PROOFCROW_PLACE", "PROOFCROW_HOME")}
+    command = pc.home / "bin/proofcrow.cmd" if WINDOWS else pc.path / "me/.local/bin/proofcrow"
     return subprocess.run([str(command), *arguments], capture_output=True, text=True, encoding="utf-8", timeout=60, env=kept | environment)
 
 
 def test_install_upgrade_go_back_and_remove(pc):
     pc.install("1.0.0")
-    assert raven(pc, "--version").stdout == "Proofcrow 1.0.0\n"
+    assert proofcrow(pc, "--version").stdout == "Proofcrow 1.0.0\n"
     assert not (pc.home / "versions/1.0.0/tests").exists() and (pc.home / "bin" / pc.uv.name).exists()
-    assert raven(pc, "set", "ANSWER_MODEL", "my model").returncode == 0
+    assert proofcrow(pc, "set", "ANSWER_MODEL", "my model").returncode == 0
     (pc.home / "data/raw/mine").mkdir(parents=True)
     (pc.home / "data/raw/mine/a.md").write_text("mine")
 
     pc.install("1.1.0")
     pc.install("1.10.0")
-    assert raven(pc, "--version").stdout == "Proofcrow 1.10.0\n"
-    assert raven(pc, "versions").stdout.split() == ["1.1.0", "→", "1.10.0"], "two are kept"
-    assert raven(pc, "set", "ANSWER_MODEL").stdout.startswith('ANSWER_MODEL = "my model"\n')
+    assert proofcrow(pc, "--version").stdout == "Proofcrow 1.10.0\n"
+    assert proofcrow(pc, "versions").stdout.split() == ["1.1.0", "→", "1.10.0"], "two are kept"
+    assert proofcrow(pc, "set", "ANSWER_MODEL").stdout.startswith('ANSWER_MODEL = "my model"\n')
 
-    assert "1.1.0 is in use" in raven(pc, "rollback").stdout
-    assert raven(pc, "--version").stdout == "Proofcrow 1.1.0\n"
-    assert "1.10.0 is in use" in raven(pc, "rollback").stdout, "and forward again"
+    assert "1.1.0 is in use" in proofcrow(pc, "rollback").stdout
+    assert proofcrow(pc, "--version").stdout == "Proofcrow 1.1.0\n"
+    assert "1.10.0 is in use" in proofcrow(pc, "rollback").stdout, "and forward again"
 
     if WINDOWS:  # there it is under Settings, Apps, which calls this
         installed.remove(pc.home)
     else:
-        done = raven(pc, "uninstall", PATH="/usr/bin:/bin")
+        done = proofcrow(pc, "uninstall", PATH="/usr/bin:/bin")
         assert "still in" in done.stdout, done.stderr
-    assert sorted(each.name for each in pc.home.iterdir()) == ["data"] and not (pc.path / "me/.local/bin/raven").is_symlink()
+    assert sorted(each.name for each in pc.home.iterdir()) == ["data"] and not (pc.path / "me/.local/bin/proofcrow").is_symlink()
     assert (pc.home / "data/raw/mine/a.md").read_text() == "mine"
     pc.install("1.10.0")
-    assert raven(pc, "set", "ANSWER_MODEL").stdout.startswith('ANSWER_MODEL = "my model"\n'), "and it is all back"
+    assert proofcrow(pc, "set", "ANSWER_MODEL").stdout.startswith('ANSWER_MODEL = "my model"\n'), "and it is all back"
 
 
 @pytest.mark.parametrize("how", ["packages", "program"])
@@ -100,29 +100,59 @@ def test_an_upgrade_that_fails_leaves_the_old_one_in_use(pc, monkeypatch, how):
         monkeypatch.setenv("UV_FAILS", "yes")
     with pytest.raises(installed.Problem, match="1.0.0 is still the one in use"):
         pc.install("1.1.0", how == "program")
-    assert raven(pc, "--version").stdout == "Proofcrow 1.0.0\n" and installed.versions(pc.home) == ["1.0.0"]
-    assert "only version" in raven(pc, "rollback").stderr
+    assert proofcrow(pc, "--version").stdout == "Proofcrow 1.0.0\n" and installed.versions(pc.home) == ["1.0.0"]
+    assert "only version" in proofcrow(pc, "rollback").stderr
     monkeypatch.delenv("UV_FAILS", raising=False)
     shutil.rmtree(pc.path / "package-1.1.0")
     pc.install("1.1.0")
-    assert raven(pc, "--version").stdout == "Proofcrow 1.1.0\n"
+    assert proofcrow(pc, "--version").stdout == "Proofcrow 1.1.0\n"
 
 
 def test_data_can_be_on_another_disk(pc):
     pc.install("1.0.0", data=pc.path / "big disk")
-    assert raven(pc, "set", "TEMPERATURE", "0.5").returncode == 0
+    assert proofcrow(pc, "set", "TEMPERATURE", "0.5").returncode == 0
     assert (pc.path / "big disk/settings.toml").exists() and not (pc.home / "data").exists()
     installed.remove(pc.home)
     assert (pc.path / "big disk/settings.toml").exists()
 
 
 @pytest.mark.skipif(WINDOWS, reason="nothing goes into a folder of commands there")
-def test_another_program_called_raven_is_left_alone(pc, capsys):
-    other = pc.path / "me/.local/bin/raven"
+def test_another_program_called_proofcrow_is_left_alone(pc, capsys):
+    other = pc.path / "me/.local/bin/proofcrow"
     other.parent.mkdir(parents=True)
     other.write_text("not ours")
     pc.install("1.0.0")
-    assert other.read_text() == "not ours" and "There is another 'raven'" in capsys.readouterr().out
+    assert other.read_text() == "not ours" and "There is another 'proofcrow'" in capsys.readouterr().out
+
+
+def test_a_raven_on_the_same_computer_stays_as_it_is(pc, monkeypatch):
+    """Proofcrow was called Raven before. Installing it, using it and removing it touches nothing of one that is there."""
+    monkeypatch.delenv("PROOFCROW_PLACE")
+    for name in ("XDG_DATA_HOME", "XDG_CONFIG_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(pc.path / "me/local"))
+    share = pc.path / ("me/local" if WINDOWS else "me/.local/share")
+    old = share / ("Raven" if WINDOWS else "raven")
+    for name in (old / "current", old / "data/settings.toml", old / "data/raw/mine/a.md", old / "versions/1.0.0/.installed",
+                 pc.path / "me/.local/bin/raven", pc.path / "me/.local/share/applications/raven.desktop", pc.path / "me/.config/systemd/user/raven.service"):
+        name.parent.mkdir(parents=True, exist_ok=True)
+        name.write_text(f"Raven's own {name.name}")
+
+    def all_of_it():
+        return {path: path.read_bytes() for path in (pc.path / "me").rglob("*") if path.is_file() and "raven" in str(path.relative_to(pc.path)).lower()}
+
+    before = all_of_it()
+    home = pc.home = installed.place()
+    assert home.parent == share and home != old and len(before) == 7
+    pc.install("1.0.0")
+    assert proofcrow(pc, "set", "TEMPERATURE", "0.5").returncode == 0
+    assert str(home) in proofcrow(pc, "set").stdout, "its settings are its own, and not the old ones"
+    assert all_of_it() == before
+    if WINDOWS:
+        installed.remove(home)
+    else:
+        assert "still in" in proofcrow(pc, "uninstall", PATH="/usr/bin:/bin").stdout
+    assert all_of_it() == before
 
 
 @pytest.mark.parametrize("found, build, says", [

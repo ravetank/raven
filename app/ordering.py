@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from config.settings import DATA_DIR, EMBED_MODEL, MEANING_WEIGHT, RERANKER_MODEL, WORDS_WEIGHT
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 TUNED = DATA_DIR / "tuned.json"  # what app/tuning.py found out for each collection, see Choice
 WRITTEN = DATA_DIR / "tuning"    # the questions that it was found out with
 

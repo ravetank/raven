@@ -36,15 +36,15 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev
       - name: Test and build
-        run: cd window && cargo test --locked && cargo build --release --locked && ls -l target/release/raven-window*
+        run: cd window && cargo test --locked && cargo build --release --locked && ls -l target/release/proofcrow-window*
       - name: Collect the licences of its parts
         run: python -m tools.window_notices window/target/release/licences.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: window-${{ runner.os }}
           path: |
-            window/target/release/raven-window
-            window/target/release/raven-window.exe
+            window/target/release/proofcrow-window
+            window/target/release/proofcrow-window.exe
             window/target/release/licences.txt
 
   linux:
@@ -64,19 +64,23 @@ jobs:
         run: |
           pipx install "uv==$UV_VERSION"
           uv="$(readlink -f "$(command -v uv)")"
-          python3 installer/package.py linux --uv "$uv" --window built/raven-window
+          python3 installer/package.py linux --uv "$uv" --window built/proofcrow-window
           sed -i '0,/^version = .*/s//version = "99.0.0"/' pyproject.toml
-          sed -i '/^name = "rag"$/{n;s/.*/version = "99.0.0"/}' uv.lock
-          python3 installer/package.py linux --uv "$uv" --window built/raven-window
+          sed -i '/^name = "proofcrow"$/{n;s/.*/version = "99.0.0"/}' uv.lock
+          python3 installer/package.py linux --uv "$uv" --window built/proofcrow-window
           git checkout -q pyproject.toml uv.lock
           ls -lh dist
       - name: Take away what a new computer doesn't have
         run: pipx uninstall uv; rm -rf ~/.cache/uv ~/.local/share/uv; echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Have a Raven there, as Proofcrow was called before
+        run: |
+          for name in .local/share/raven/current .local/share/raven/data/settings.toml .local/bin/raven .local/share/applications/raven.desktop .config/systemd/user/raven.service; do
+            mkdir -p "$(dirname ~/$name)"; echo "Raven's own $name" > ~/$name; sha256sum ~/$name >> raven.txt; done
       - name: Install
         run: |
           date +%s > began
           sh dist/proofcrow-0*.run
-          raven --version
+          proofcrow --version
       - name: Install Ollama
         run: |
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
@@ -86,42 +90,43 @@ jobs:
       - name: Set up, add documents, and ask
         shell: bash
         run: |
-          raven setup --yes
-          raven set MAX_NEW_TOKENS 600
-          raven add benchmark/documents --to handbook 2>&1 | tail -20
-          raven status
-          raven ask "What does the Tern 3 need to do a factory reset?" | tee answer.txt
+          proofcrow setup --yes
+          proofcrow set MAX_NEW_TOKENS 600
+          proofcrow add benchmark/documents --to handbook 2>&1 | tail -20
+          proofcrow status
+          proofcrow ask "What does the Tern 3 need to do a factory reset?" | tee answer.txt
           echo "From the installer to the answer: $(( ($(date +%s) - $(cat began)) / 60 )) minutes, downloads and a slow processor included"
           grep -E '\[[0-9]+\]' answer.txt | grep -v '^[0-9]' > /dev/null  # a sentence with its source
           grep -q 'tern-3-manual.md' answer.txt && ! grep -q 'Sources read for' answer.txt
       - name: Run it for chat apps, and stop it
         run: |
-          raven start > raven.log 2>&1 &
+          proofcrow start > proofcrow.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:8765/v1/models | tee /dev/stderr | grep -q handbook
-          raven stop
+          proofcrow stop
           sleep 3
           ! curl -s http://127.0.0.1:8765/health
       - name: Open the app
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-0 xvfb xdotool openbox imagemagick
-          grep Exec ~/.local/share/applications/raven.desktop
-          xvfb-run -s '-screen 0 1440x960x24' dbus-run-session -- sh -c 'openbox & sleep 1; python3 tools/try_window.py pictures raven open'
+          grep Exec ~/.local/share/applications/proofcrow.desktop
+          xvfb-run -s '-screen 0 1440x960x24' dbus-run-session -- sh -c 'openbox & sleep 1; python3 tools/try_window.py pictures proofcrow open'
           python3 -m pip install --quiet --break-system-packages pillow && python3 tools/show_pictures.py show pictures
       - name: Upgrade, go back, and remove
         run: |
           sh dist/proofcrow-99*.run
-          raven --version | grep 99.0.0
-          raven versions
-          raven collections | grep handbook
-          raven rollback
-          raven --version | grep "Proofcrow 0"
-          raven collections | grep handbook
-          raven uninstall
-          ! command -v raven
-          ! test -e ~/.local/share/applications/raven.desktop
-          ls -A ~/.local/share/raven
-          test "$(ls -A ~/.local/share/raven)" = data
-          test -f ~/.local/share/raven/data/settings.toml
+          proofcrow --version | grep 99.0.0
+          proofcrow versions
+          proofcrow collections | grep handbook
+          proofcrow rollback
+          proofcrow --version | grep "Proofcrow 0"
+          proofcrow collections | grep handbook
+          proofcrow uninstall
+          ! command -v proofcrow
+          ! test -e ~/.local/share/applications/proofcrow.desktop
+          ls -A ~/.local/share/proofcrow
+          test "$(ls -A ~/.local/share/proofcrow)" = data
+          test -f ~/.local/share/proofcrow/data/settings.toml
+          sha256sum --check raven.txt && test "$(find ~/.local/share/raven -type f | wc -l)" = 2  # the Raven is as it was
 
   windows:
     name: Windows
@@ -148,25 +153,32 @@ jobs:
           $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $iscc) { choco install innosetup --no-progress -y | Select-Object -Last 5; $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" | Select-Object -First 1 }
           $version = (Select-String -Path pyproject.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
-          python installer/package.py windows --uv $uv --window built\raven-window.exe
-          & $iscc.FullName /Q "/DVersion=$version" installer\raven.iss; if ($LASTEXITCODE) { exit 1 }
+          python installer/package.py windows --uv $uv --window built\proofcrow-window.exe
+          & $iscc.FullName /Q "/DVersion=$version" installer\proofcrow.iss; if ($LASTEXITCODE) { exit 1 }
           (Get-Content pyproject.toml -Raw) -replace '(?m)^version = ".*"', 'version = "99.0.0"' | Set-Content pyproject.toml -NoNewline
-          (Get-Content uv.lock -Raw) -replace '(?m)^(name = "rag"\r?\nversion = )".*"', '$1"99.0.0"' | Set-Content uv.lock -NoNewline
-          python installer/package.py windows --uv $uv --window built\raven-window.exe
-          & $iscc.FullName /Q "/DVersion=99.0.0" installer\raven.iss; if ($LASTEXITCODE) { exit 1 }
+          (Get-Content uv.lock -Raw) -replace '(?m)^(name = "proofcrow"\r?\nversion = )".*"', '$1"99.0.0"' | Set-Content uv.lock -NoNewline
+          python installer/package.py windows --uv $uv --window built\proofcrow-window.exe
+          & $iscc.FullName /Q "/DVersion=99.0.0" installer\proofcrow.iss; if ($LASTEXITCODE) { exit 1 }
           git checkout -q pyproject.toml uv.lock
           Get-ChildItem dist\*.exe | Format-Table Name, Length
+      - name: Have a Raven there, as Proofcrow was called before
+        run: |
+          New-Item "$env:LOCALAPPDATA\Raven\data" -ItemType Directory | Out-Null
+          "1.0.0" | Set-Content "$env:LOCALAPPDATA\Raven\current"
+          "API_PORT = 8765" | Set-Content "$env:LOCALAPPDATA\Raven\data\settings.toml"
+          New-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name Raven -Value "raven's own" | Out-Null
+          Get-ChildItem "$env:LOCALAPPDATA\Raven" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" } | Set-Content raven.txt
       - name: Install
         run: |
           pipx uninstall uv
           (Get-Date).ToString("o") | Set-Content began
-          $env:RAVEN_SILENT = "1"
+          $env:PROOFCROW_SILENT = "1"
           $done = Start-Process (Get-Item dist\proofcrow-0*.exe) "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=install.log" -Wait -PassThru
           if ($done.ExitCode) { Get-Content install.log -Tail 40; exit 1 }
-          Add-Content $env:GITHUB_PATH "$env:LOCALAPPDATA\Raven\bin"
-          & "$env:LOCALAPPDATA\Raven\bin\raven.cmd" --version
+          Add-Content $env:GITHUB_PATH "$env:LOCALAPPDATA\Proofcrow\bin"
+          & "$env:LOCALAPPDATA\Proofcrow\bin\proofcrow.cmd" --version
           [Environment]::GetEnvironmentVariable("Path", "User")
-          Get-ChildItem "$env:LOCALAPPDATA\Raven", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Proofcrow" | Format-Table Name
+          Get-ChildItem "$env:LOCALAPPDATA\Proofcrow", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Proofcrow" | Format-Table Name
       - name: Install Ollama
         run: |
           Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile OllamaSetup.exe
@@ -178,24 +190,24 @@ jobs:
             Start-Process "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe" serve -WindowStyle Hidden; Start-Sleep 10 }
       - name: Set up, add documents, and ask
         run: |
-          raven setup --yes; if ($LASTEXITCODE) { exit 1 }
-          raven set MAX_NEW_TOKENS 600
-          raven add benchmark\documents --to handbook 2>&1 | Select-Object -Last 20
-          raven status
-          raven ask "What does the Tern 3 need to do a factory reset?" | Tee-Object answer.txt
+          proofcrow setup --yes; if ($LASTEXITCODE) { exit 1 }
+          proofcrow set MAX_NEW_TOKENS 600
+          proofcrow add benchmark\documents --to handbook 2>&1 | Select-Object -Last 20
+          proofcrow status
+          proofcrow ask "What does the Tern 3 need to do a factory reset?" | Tee-Object answer.txt
           "From the installer to the answer: $([int]((Get-Date) - [datetime](Get-Content began)).TotalMinutes) minutes, downloads and a slow processor included"
           if (-not (Select-String -Path answer.txt -Pattern 'tern-3-manual.md' -Quiet)) { exit 1 }
           if (Select-String -Path answer.txt -Pattern 'Sources read for' -Quiet) { exit 1 }  # no sentence had its source
       - name: Run it for chat apps, and stop it
         run: |
-          Start-Process cmd "/c raven start > raven.log 2>&1" -WindowStyle Hidden
+          Start-Process cmd "/c proofcrow start > proofcrow.log 2>&1" -WindowStyle Hidden
           foreach ($n in 1..60) { try { $models = Invoke-RestMethod http://127.0.0.1:8765/v1/models; break } catch { Start-Sleep 2 } }
-          if ("handbook" -notin $models.data.id) { Get-Content raven.log; exit 1 }
-          raven stop
+          if ("handbook" -notin $models.data.id) { Get-Content proofcrow.log; exit 1 }
+          proofcrow stop
           Start-Sleep 3
           if ((Test-NetConnection 127.0.0.1 -Port 8765 -WarningAction SilentlyContinue).TcpTestSucceeded) { exit 1 }
-          raven autostart on
-          (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Raven
+          proofcrow autostart on
+          (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Proofcrow
       - name: Open the app from the start menu
         run: |
           $env:PYTHONUTF8 = "1"
@@ -206,17 +218,22 @@ jobs:
           python tools/show_pictures.py show pictures
       - name: Upgrade, go back, and remove
         run: |
-          $env:RAVEN_SILENT = "1"
+          $env:PROOFCROW_SILENT = "1"
           $done = Start-Process (Get-Item dist\proofcrow-99*.exe) "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=upgrade.log" -Wait -PassThru
           if ($done.ExitCode) { Get-Content upgrade.log -Tail 40; exit 1 }
-          if ((raven --version) -ne "Proofcrow 99.0.0") { exit 1 }
-          raven versions
-          raven rollback
-          if ((raven --version) -notlike "Proofcrow 0*") { exit 1 }
-          if (-not (raven collections | Select-String handbook -Quiet)) { exit 1 }
-          Start-Process "$env:LOCALAPPDATA\Raven\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait; Start-Sleep 5
-          $left = (Get-ChildItem "$env:LOCALAPPDATA\Raven").Name; "Left: $left"
+          if ((proofcrow --version) -ne "Proofcrow 99.0.0") { exit 1 }
+          proofcrow versions
+          proofcrow rollback
+          if ((proofcrow --version) -notlike "Proofcrow 0*") { exit 1 }
+          if (-not (proofcrow collections | Select-String handbook -Quiet)) { exit 1 }
+          Start-Process "$env:LOCALAPPDATA\Proofcrow\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait; Start-Sleep 5
+          $left = (Get-ChildItem "$env:LOCALAPPDATA\Proofcrow").Name; "Left: $left"
           if ($left -ne "data") { exit 1 }
-          if (-not (Test-Path "$env:LOCALAPPDATA\Raven\data\settings.toml")) { exit 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Proofcrow\data\settings.toml")) { exit 1 }
           if ([Environment]::GetEnvironmentVariable("Path", "User") -like "*Proofcrow*") { exit 1 }
-          if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Raven) { exit 1 }
+          if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Proofcrow) { exit 1 }
+          # the Raven is as it was
+          $now = Get-ChildItem "$env:LOCALAPPDATA\Raven" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
+          $now
+          if (Compare-Object (Get-Content raven.txt) $now) { exit 1 }
+          if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).Raven -ne "raven's own") { exit 1 }

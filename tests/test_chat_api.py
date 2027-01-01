@@ -110,8 +110,8 @@ CONVERSATION = [
 ]
 
 
-def converse(raven, **extra):
-    with raven.client() as client:
+def converse(proofcrow, **extra):
+    with proofcrow.client() as client:
         response = client.post("/v1/chat/completions", json={
             "model": "risuai_docs", "messages": CONVERSATION, **extra,
         })
@@ -141,7 +141,7 @@ def test_the_apps_temperature_and_length_are_used(filled):
     assert filled.model.last["max_tokens"] == 50
 
 
-def test_ravens_own_settings_apply_when_the_app_sends_none(filled):
+def test_proofcrows_own_settings_apply_when_the_app_sends_none(filled):
     converse(filled)
     assert filled.model.last["temperature"] == filled.settings.TEMPERATURE
     assert filled.model.last["max_tokens"] == filled.settings.MAX_NEW_TOKENS
@@ -255,15 +255,15 @@ def test_a_picture_alone_does_not_repeat_the_last_question(filled):
 
 # ── when something fails ─────────────────────────────────────────────────────
 
-def test_raven_starts_with_no_collections(raven):
-    with raven.client() as client:
+def test_proofcrow_starts_with_no_collections(proofcrow):
+    with proofcrow.client() as client:
         assert client.get("/health").status_code == 200
         assert client.get("/v1/models").status_code == 200
 
 
-def test_a_question_to_an_empty_raven_says_what_to_do(raven):
-    response = raven.ask("hello")
-    assert "raven add FOLDER" in response.text
+def test_a_question_to_an_empty_proofcrow_says_what_to_do(proofcrow):
+    response = proofcrow.ask("hello")
+    assert "proofcrow add FOLDER" in response.text
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -299,7 +299,7 @@ def test_a_stopped_embedder_is_named(filled):
     assert "ollama" in response.text.lower()
 
 
-def test_a_slow_answer_does_not_freeze_raven(filled):
+def test_a_slow_answer_does_not_freeze_proofcrow(filled):
     filled.model.delay = 2.0
     with filled.client() as client:
         slow = threading.Thread(target=filled.ask, args=("lorebook",), kwargs={"client": client})
@@ -337,11 +337,11 @@ def test_any_chat_app_shows_the_sources(filled, stream):
 
 # ── who may call Proofcrow ───────────────────────────────────────────────────────
 
-def test_raven_listens_only_on_this_computer(raven):
-    assert raven.settings.API_HOST in ("127.0.0.1", "localhost")
+def test_proofcrow_listens_only_on_this_computer(proofcrow):
+    assert proofcrow.settings.API_HOST in ("127.0.0.1", "localhost")
 
 
-def test_another_website_cannot_read_from_raven(filled):
+def test_another_website_cannot_read_from_proofcrow(filled):
     with filled.client() as client:
         response = client.get("/v1/collections", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in response.headers

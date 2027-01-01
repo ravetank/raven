@@ -11,31 +11,31 @@ def body(filled, question="what activates a lorebook entry", stream=False, **ext
 
 
 @pytest.fixture
-def odd(raven):
+def odd(proofcrow):
     """Documents with awkward titles and links."""
-    raven.add("notes", {f"{n}.md": f"# Note {n}\n\nthe answer is {n}" for n in range(4)})
+    proofcrow.add("notes", {f"{n}.md": f"# Note {n}\n\nthe answer is {n}" for n in range(4)})
     for n, meta in enumerate([
         {"title": "A [B](https://evil.example) \\ `c`\n<img>", "url": "https://site.test/a_(b)"},
         {"title": "Script", "url": "javascript:alert(1)"},
         {"title": "", "url": ""},
         {"title": "Broken", "url": "https://site.test/x> [y](https://evil.example)"},
     ]):
-        raven.write("notes", f"{n}.md", f"# Note {n}\n\nthe answer is {n}", meta)
-    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    return raven
+        proofcrow.write("notes", f"{n}.md", f"# Note {n}\n\nthe answer is {n}", meta)
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
+    return proofcrow
 
 
-def test_passages_that_follow_each_other_are_one_source_with_one_number(raven):
-    raven.add("notes", {
+def test_passages_that_follow_each_other_are_one_source_with_one_number(proofcrow):
+    proofcrow.add("notes", {
         "long.md": "\n\n".join(f"# Part {n}\n\nthe dial goes to {n}" for n in range(5)),
         "other.md": "# Other\n\nthe dial is red",
     })
-    reply = raven.ask("where does the dial go", model="notes").json()
+    reply = proofcrow.ask("where does the dial go", model="notes").json()
     assert sorted((s["title"], s["passages"]) for s in reply["sources"]) == [("long title", 5), ("other title", 1)]
     assert [s["number"] for s in reply["sources"]] == [1, 2]
     for source in reply["sources"]:  # the model sees the same numbers
-        assert raven.model.last_text.count(f"[{source['number']}] {source['title']}") == 1
-    assert "the dial goes to 0\\n\\n# Part 1" in raven.model.last_text  # passages that follow each other are one text
+        assert proofcrow.model.last_text.count(f"[{source['number']}] {source['title']}") == 1
+    assert "the dial goes to 0\\n\\n# Part 1" in proofcrow.model.last_text  # passages that follow each other are one text
 
 
 def test_awkward_titles_and_links_are_harmless(odd):
@@ -77,7 +77,7 @@ def test_earlier_lists_are_not_sent_back_to_the_model(filled, change):
     assert first.startswith(earlier)
 
 
-def test_words_after_the_list_are_kept(raven):
+def test_words_after_the_list_are_kept(proofcrow):
     from app.sources import READ, as_text, without_list
 
     listed = as_text([{"number": 1, "title": "A", "url": "https://a.test/", "place": "", "cited": False}])

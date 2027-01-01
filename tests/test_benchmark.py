@@ -401,7 +401,7 @@ def test_verdicts_are_taken_in():
 # ── the whole thing, with Proofcrow's own search ───────────────────────────────────
 
 @pytest.fixture
-def bench(raven, prepared, tmp_path, monkeypatch):
+def bench(proofcrow, prepared, tmp_path, monkeypatch):
     """The benchmark over three small collections, with the usual stand-ins for the models."""
     read = tmp_path / "read"
     for name in ("household", "synths", "videos"):
@@ -410,14 +410,14 @@ def bench(raven, prepared, tmp_path, monkeypatch):
             (read / name / file).write_text(text, encoding="utf-8")
     monkeypatch.setattr(materials, "READ", read)
     monkeypatch.setattr(materials, "HOME", tmp_path)
-    monkeypatch.setattr(raven.ingest, "RAW_DIR", read)
+    monkeypatch.setattr(proofcrow.ingest, "RAW_DIR", read)
     monkeypatch.setattr(run, "set_up", lambda changes, also=(): {})
     monkeypatch.setattr(command, "LATEST", tmp_path / "latest.json")
     monkeypatch.setattr(command, "OWN_QUESTIONS", tmp_path / "own")
-    return raven
+    return proofcrow
 
 
-def test_a_run_scores_ravens_own_search(bench, tmp_path, capsys):
+def test_a_run_scores_proofcrows_own_search(bench, tmp_path, capsys):
     saved = tmp_path / "score.json"
     assert command.main(["run", "--only", "household", "synths", "videos", "--save", str(saved)]) == 0
     made = json.loads(saved.read_text("utf-8"))
@@ -469,7 +469,7 @@ def test_a_guided_run_scores_what_is_read_in_the_end(bench, tmp_path, capsys):
     assert sorted(halves) == sorted(several)
 
 
-def test_agreeing_that_there_is_no_answer_is_declining(monkeypatch, raven):
+def test_agreeing_that_there_is_no_answer_is_declining(monkeypatch, proofcrow):
     import sys
     from types import SimpleNamespace
     monkeypatch.setattr(sys.modules["app.model_server"], "complete", lambda *a: SimpleNamespace(text="Right"))
@@ -534,11 +534,11 @@ def test_a_run_has_its_own_data_folder(monkeypatch, tmp_path):
         run.set_up([])
 
 
-def test_the_storage_comparison_measures_ravens_own(raven, monkeypatch):
+def test_the_storage_comparison_measures_proofcrows_own(proofcrow, monkeypatch):
     from benchmark import stores
 
     monkeypatch.setattr(stores, "QUESTIONS", 20)
-    result = stores.measure("lancedb", stores.Passages(400), raven.data)
+    result = stores.measure("lancedb", stores.Passages(400), proofcrow.data)
     assert result["meaning, right ones found, %"] == result["meaning in one folder, right ones found, %"] == 100
     assert result["words, ms"] > 0 and result["disk, MB"] > 0
 
@@ -581,7 +581,7 @@ def test_a_comparison_stops_when_the_time_is_up(monkeypatch):
     assert len(rerankers.measure("stand-in", FOUND * 5, 512, 1)["scores"]) == 1
 
 
-def test_another_embedder_takes_every_place(raven):
+def test_another_embedder_takes_every_place(proofcrow):
     import importlib
 
     from benchmark import run

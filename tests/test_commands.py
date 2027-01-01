@@ -5,6 +5,7 @@ import os
 import runpy
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from tests.test_collectors import client_for
 
 
 @pytest.fixture
-def run(raven, monkeypatch):
+def run(proofcrow, monkeypatch):
     """Run a file or a module as `python file` or `python -m module` would."""
 
     def runner(what: str, *arguments: str):
@@ -33,20 +34,20 @@ def run(raven, monkeypatch):
 
 # ── ingesting ────────────────────────────────────────────────────────────────
 
-def test_ingest_takes_every_folder(raven, run, capsys):
-    raven.write("risuai_docs", "a.md", "# A\n\nalpha")
-    raven.write("notes", "b.md", "# B\n\nbravo")
+def test_ingest_takes_every_folder(proofcrow, run, capsys):
+    proofcrow.write("risuai_docs", "a.md", "# A\n\nalpha")
+    proofcrow.write("notes", "b.md", "# B\n\nbravo")
     run("app.ingest")
     assert "Passages in these collections: 2" in capsys.readouterr().out
-    raven.load()
-    assert len(raven.retriever.HybridRetriever("notes").retrieve("bravo")) == 1
+    proofcrow.load()
+    assert len(proofcrow.retriever.HybridRetriever("notes").retrieve("bravo")) == 1
 
 
-def test_ingest_into_a_named_collection(raven, run):
-    raven.write("notes", "b.md", "# B\n\nbravo")
+def test_ingest_into_a_named_collection(proofcrow, run):
+    proofcrow.write("notes", "b.md", "# B\n\nbravo")
     run("app.ingest", "--corpus", "notes", "--collection", "elsewhere")
-    raven.load()
-    assert len(raven.retriever.HybridRetriever("elsewhere").retrieve("bravo")) == 1
+    proofcrow.load()
+    assert len(proofcrow.retriever.HybridRetriever("elsewhere").retrieve("bravo")) == 1
 
 
 def test_ingest_with_nothing_to_read_says_so(run, capsys):
@@ -95,7 +96,7 @@ def test_the_service_starts_and_answers(filled):
         "runpy.run_path('main.py', run_name='__main__')\n"
     )
     service = subprocess.Popen(
-        [sys.executable, "-X", "utf8", "-c", code], cwd=ROOT, env=os.environ | {"RAVEN_SERVING": "1"},
+        [sys.executable, "-X", "utf8", "-c", code], cwd=ROOT, env=os.environ | {"PROOFCROW_SERVING": "1"},
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     try:
@@ -117,28 +118,60 @@ def test_the_service_starts_and_answers(filled):
         service.wait()
 
 
+@pytest.fixture
+def raven_of_july(proofcrow, monkeypatch):
+    """What the version of July 2026, called Raven, says at the port that Proofcrow usually has."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Raven(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b'{"status":"ok","service":"local-rag"}'
+            self.send_response(200 if self.path.startswith("/health") else 404)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Raven) as there:
+        threading.Thread(target=there.serve_forever, daemon=True).start()
+        monkeypatch.setattr(proofcrow.settings, "API_PORT", there.server_port)
+        yield there
+        there.shutdown()
+
+
+def test_an_old_raven_at_the_same_port_is_neither_taken_for_proofcrow_nor_stopped(raven_of_july, proofcrow, capsys):
+    cli = importlib.reload(importlib.import_module("app.cli"))
+    port = raven_of_july.server_port
+    assert cli.main(["start"]) == 1
+    assert f"Another program already uses port {port}" in (said := capsys.readouterr().err) and f"set API_PORT {port + 1}" in said
+    assert cli.main(["stop"]) == 0 and "isn't running" in capsys.readouterr().out
+    assert cli._answers(), "it goes on"
+
+
 # ── collecting ───────────────────────────────────────────────────────────────
 
-def test_collecting_a_website(raven, run, monkeypatch, capsys):
+def test_collecting_a_website(proofcrow, run, monkeypatch, capsys):
     site = "https://deepwiki.com/kwaroran/RisuAI"
     pages = {site: "<main><h1>Overview</h1><p>alpha</p></main>"}
     client = client_for(pages, follow_redirects=True)
     monkeypatch.setattr(scraper.httpx, "Client", lambda **kwargs: client)
     run("scraper.py", "--url", site)
-    assert [p.name for p in raven.raw.glob("*/*.md")] == ["kwaroran_RisuAI.md"]
-    assert "raven ingest --corpus kwaroran_RisuAI" in capsys.readouterr().out
+    assert [p.name for p in proofcrow.raw.glob("*/*.md")] == ["kwaroran_RisuAI.md"]
+    assert "proofcrow ingest --corpus kwaroran_RisuAI" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("given, folder", [
     ("manuals", "raw/manuals"), ("data/raw/manuals", "raw/manuals"), (None, "raw/usual"), ("./manuals", "manuals"), ("some/where", "some/where"),
 ])
-def test_where_a_collector_puts_things(raven, given, folder):
+def test_where_a_collector_puts_things(proofcrow, given, folder):
     place = importlib.import_module("app.collecting").folder_for(given, "usual")
-    assert place == (raven.data / folder if folder.startswith("raw/") else Path(folder))
+    assert place == (proofcrow.data / folder if folder.startswith("raw/") else Path(folder))
 
 
 @pytest.mark.parametrize("options", [[], ["--dry-run"]])
-def test_collecting_github_without_a_token(raven, run, monkeypatch, capsys, options):
+def test_collecting_github_without_a_token(proofcrow, run, monkeypatch, capsys, options):
     api = "https://api.github.com"
     issue = {"number": 1, "title": "It broke", "body": "alpha", "html_url": "https://github.com/a/b/issues/1",
              "state": "open", "user": {"login": "someone"}, "labels": [], "comments": 0,
@@ -155,7 +188,7 @@ def test_collecting_github_without_a_token(raven, run, monkeypatch, capsys, opti
     run("github_scraper.py", "--repo", "a/b", *options)
     printed = capsys.readouterr().out
     assert "Discussions were skipped" in printed
-    assert len(list(raven.raw.rglob("*.md"))) == (0 if options else 1)
+    assert len(list(proofcrow.raw.rglob("*.md"))) == (0 if options else 1)
 
 
 def test_a_repository_without_an_owner_is_refused(run, capsys):
@@ -169,15 +202,15 @@ def test_a_repository_without_an_owner_is_refused(run, capsys):
 @pytest.mark.parametrize("words, said", [
     (["website", "--url", "notaurl"], "has to be the address of a page"),
     (["website", "--url", "http://127.0.0.1:1/", "--out", "x"], "the site can't be reached"),
-    (["github", "--repo", "nonsense"], "raven github: error"),
-    (["facts"], "raven add FOLDER"),
-    (["research", "a synthesizer"], "raven set SEARCH_SERVICE"),
+    (["github", "--repo", "nonsense"], "proofcrow github: error"),
+    (["facts"], "proofcrow add FOLDER"),
+    (["research", "a synthesizer"], "proofcrow set SEARCH_SERVICE"),
     (["research", "--list"], "Nothing is researched yet"),
     (["tune", "nothing", "--yes"], "There is no collection 'nothing'"),
     (["assistant", "--help"], "isn't for typing"),
 ])
 def test_whoever_begins_in_the_wrong_place_hears_what_to_do(tmp_path, words, said):
     done = subprocess.run([sys.executable, "-X", "utf8", "-m", "app.cli", *words], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-                          timeout=100, stdin=subprocess.DEVNULL, env=os.environ | {"RAVEN_HOME": str(tmp_path)})
+                          timeout=100, stdin=subprocess.DEVNULL, env=os.environ | {"PROOFCROW_HOME": str(tmp_path)})
     everything = done.stdout + done.stderr
     assert said in everything and "Traceback" not in everything and "make it searchable" not in everything

@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 
 from app import store, unanswered
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.guard import one_line
 from app.research import model, review
 from app.research.evidence import Doc, Lead, leads
@@ -104,7 +104,7 @@ def side_topics(run: Research, purse: Purse | None = None) -> list[Topic]:
     """What lies beside a piece of research, from the pages that were read."""
     pages = [source for source, _ in sum(review.piles(run, "wide").values(), []) if not source.labels or source.labels.fits != "other"]
     if not pages:
-        raise RavenError("There are no pages yet to learn from. Let the research read some first.", 409, "no_pages")
+        raise ProofcrowError("There are no pages yet to learn from. Let the research read some first.", 409, "no_pages")
     docs = []
     for source in pages:
         text = run.text_of(source)
@@ -220,7 +220,7 @@ def _documents(collection: str, embedder: str) -> list[Doc]:
         docs.append(Doc(name, str(details.get("title") or name), "\n".join(each.text for each in passages), str(details.get("url") or ""),
                         str(details.get("date") or ""), headings))
     if not docs:
-        raise RavenError(f"The collection '{collection}' is empty.", 404, "collection_empty")
+        raise ProofcrowError(f"The collection '{collection}' is empty.", 404, "collection_empty")
     return docs
 
 

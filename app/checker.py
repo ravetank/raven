@@ -18,12 +18,12 @@ from dataclasses import dataclass, field
 from app import cards, places
 from app.citations import MARK, without_links
 from app.context import Excerpt
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.places import _telling
 from app.store import Passage
 from config import settings
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 TOGETHER = 3    # passages that a sentence is compared with, those that share most with it
 LONGEST = 2048  # tokens of the text and the sentence
@@ -98,7 +98,7 @@ def check(answer: str, read: list[Excerpt], question: str = "") -> Check:
     if settings.CHECKER_MODEL:
         try:
             model = get_checker()
-        except RavenError as error:
+        except ProofcrowError as error:
             log.warning("Answers are only checked for numbers and names. %s", error.message)
             done.problem = error.message
     for start, end, sentence in said:
@@ -219,10 +219,10 @@ class Checker:
             kind = AutoModelForTokenClassification if self.marks_words else AutoModelForSequenceClassification
             self.model = kind.from_pretrained(name, dtype=torch.float32).to(self.device).eval()
             self.tokenizer = AutoTokenizer.from_pretrained(name)
-        except RavenError:
+        except ProofcrowError:
             raise
         except Exception as error:  # which kind depends on what went wrong with the download
-            raise RavenError(
+            raise ProofcrowError(
                 f"The model '{name}' that checks answers couldn't be loaded. It is downloaded the first time, "
                 f"which needs an internet connection. The error was: {str(error)[:200]}",
                 status=503, code="checker_unavailable",

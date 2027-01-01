@@ -24,7 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app import reading
 from app.collecting import folder_for, next_step, save_document, write_whole
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
 
@@ -146,7 +146,7 @@ def main():
     print("Loading the models that read pages. The first time, they are downloaded ...")
     try:
         reading.get_ready()
-    except RavenError as error:
+    except ProofcrowError as error:
         print(f"ERROR: {error}")
         sys.exit(1)
     reader = reading.scan_reader()

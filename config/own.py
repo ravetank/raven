@@ -17,12 +17,13 @@ import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
-NOT_YOURS = {"BASE_DIR", "DATA_DIR", "RAW_DIR", "OWN_FILE"}  # where Proofcrow is, which RAVEN_HOME decides
-TRYING = "RAVEN_TRY"  # values for one program, as JSON
+NOT_YOURS = {"BASE_DIR", "DATA_DIR", "RAW_DIR", "OWN_FILE"}  # where Proofcrow is, which PROOFCROW_HOME decides
+TRYING = "PROOFCROW_TRY"  # values for one program, as JSON
+FIRST_NAME = "RAVEN_"  # what the variables began with before Proofcrow had its name
 IN_ENVIRONMENT = re.compile(r'^([A-Z][A-Z_]*)\s*=\s*os\.environ\.get\("(\w+)"', re.M)
 
 BEGINNING = """\
-# Your own settings for Proofcrow. What each one does is told by: raven set NAME
+# Your own settings for Proofcrow. What each one does is told by: proofcrow set NAME
 # Proofcrow reads this file when it starts. A line that you take out goes back to its default.
 """
 
@@ -171,6 +172,10 @@ def apply(known: dict, path: Path) -> None:
     """Put your own values in the place of the usual ones. The environment still wins, because it holds for one run."""
     source = Path(known["__file__"]).read_text("utf-8")
     from_outside = {name for name, variable in IN_ENVIRONMENT.findall(source) if os.environ.get(variable)}
+    for variable in ("PROOFCROW_HOME", *(variable for _, variable in IN_ENVIRONMENT.findall(source))):
+        old = variable.replace("PROOFCROW_", FIRST_NAME, 1)
+        if os.environ.get(old) and not os.environ.get(variable):  # somebody counts on it, so it isn't passed over in silence
+            print(f"Proofcrow doesn't read {old} from the environment any more. Its name is {variable} now.", file=sys.stderr)
     wrong, unknown, fine = [], [], {}
     for name, value in read(path).items():
         try:
@@ -179,9 +184,9 @@ def apply(known: dict, path: Path) -> None:
             (wrong if name in names(known) else unknown).append(str(error))
     if unknown:  # a slip, or a setting that only another version of Proofcrow has. Neither is a reason to stand still
         print(f"Proofcrow leaves these lines in {path} aside:\n" + "\n".join(f"  - {each}" for each in unknown), file=sys.stderr)
-    if wrong and sys.argv[1:2] != ["set"]:  # "raven set" has to run, because it can put them right
+    if wrong and sys.argv[1:2] != ["set"]:  # "proofcrow set" has to run, because it can put them right
         raise WrongSetting(f"Proofcrow can't use these lines in {path}:\n" + "\n".join(f"  - {each}" for each in wrong)
-                           + "\nCorrect them there, or with: raven set NAME VALUE. Back to the usual value: raven set NAME --default")
+                           + "\nCorrect them there, or with: proofcrow set NAME VALUE. Back to the usual value: proofcrow set NAME --default")
     known.update({name: value for name, value in fine.items() if name not in from_outside})
     if tried := os.environ.get(TRYING):  # the app tries values before it keeps them, in a program of its own
         known.update({name: fitting(name, value, known) for name, value in json.loads(tried).items()})

@@ -12,20 +12,20 @@ TERN = ("# Tern 2 manual\n\nThe Tern 2 can sound 16 notes at the same time. It n
 
 
 @pytest.fixture
-def tern(raven):
-    raven.add("synths", {"tern.md": TERN, "garden.md": "# Garden\n\nWater the beans in the morning."})
-    raven.monkeypatch = raven._monkeypatch
-    raven.checker = importlib.import_module("app.checker")
-    return raven
+def tern(proofcrow):
+    proofcrow.add("synths", {"tern.md": TERN, "garden.md": "# Garden\n\nWater the beans in the morning."})
+    proofcrow.monkeypatch = proofcrow._monkeypatch
+    proofcrow.checker = importlib.import_module("app.checker")
+    return proofcrow
 
 
-def ask(raven, answer, question="How many notes can it play?", **extra):
-    raven.model.answer = answer
-    return raven.ask(question, "synths", **extra)
+def ask(proofcrow, answer, question="How many notes can it play?", **extra):
+    proofcrow.model.answer = answer
+    return proofcrow.ask(question, "synths", **extra)
 
 
-def weak(raven, answer, **extra):
-    return [(each["sentence"], each["why"]) for each in ask(raven, answer, **extra).json()["check"]["weak"]]
+def weak(proofcrow, answer, **extra):
+    return [(each["sentence"], each["why"]) for each in ask(proofcrow, answer, **extra).json()["check"]["weak"]]
 
 
 # ── the plain rules ────────────────────────────────────────────────────────────
@@ -119,7 +119,7 @@ def test_the_model_judges_what_the_rules_let_through(tern):
 
 def test_without_its_model_the_answer_still_comes(tern):
     def fails():
-        raise tern.checker.RavenError("The model isn't there.", 503, "checker_unavailable")
+        raise tern.checker.ProofcrowError("The model isn't there.", 503, "checker_unavailable")
     tern.monkeypatch.setattr(tern.settings, "CHECKER_MODEL", "some/model")
     tern.monkeypatch.setattr(tern.checker, "get_checker", fails)
     check = ask(tern, "It can sound 32 notes at once [1].").json()["check"]

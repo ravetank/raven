@@ -27,7 +27,7 @@ from app import checker, unanswered
 from app import guided as guide
 from app.citations import Citation, Citer
 from app.context import REACH, Excerpt, excerpts
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.guard import Guard, addresses, mark_for, one_line, quoted
 from app.model_server import ANSWERS, Answer, AnswerStream, complete
 from app.retriever import HybridRetriever
@@ -36,7 +36,7 @@ from app.sources import as_data, as_text, with_citations
 from app.store import EVERYTHING, Passage
 
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 MOST_HALVED = 3
 _halved: dict[str, int] = {}  # how often the documents were cut to half for a model, because it can't read more
 
@@ -99,7 +99,7 @@ def _fitting(work: Callable[[], tuple]) -> tuple:
     while True:
         try:
             return work()
-        except RavenError as error:
+        except ProofcrowError as error:
             if error.code != "context_too_small" or _halved.get(ANSWERS.model, 0) >= MOST_HALVED:
                 raise
             _halved[ANSWERS.model] = _halved.get(ANSWERS.model, 0) + 1
@@ -333,7 +333,7 @@ class QueryEngine:
         """
         Find what fits the question and let the model answer from it. Returns
         the answer as text, or with stream=True a CitedStream. Failures raise
-        a RavenError.
+        a ProofcrowError.
 
         history: earlier turns, as {"role": "user" or "assistant", "content": text}
         system:  the chat app's own system prompt, added after Proofcrow's
@@ -421,6 +421,6 @@ if __name__ == "__main__":
         for chunk in answer:
             print(chunk, end="", flush=True)
         print(as_text(answer.sources))
-    except RavenError as error:
+    except ProofcrowError as error:
         sys.exit(f"\n✗ {error.message}")
     print("\n")

@@ -58,7 +58,7 @@ def test_the_whole_comparison_runs(folder, capsys):
 
 
 def test_too_little_coming_through_is_named():
-    table = {"raven, scan": {"numbers": 97.0, "made-up numbers": 2}, "raven, file": {"numbers": 100}}
+    table = {"proofcrow, scan": {"numbers": 97.0, "made-up numbers": 2}, "proofcrow, file": {"numbers": 100}}
     floors = {"scan": {"numbers": 99, "made-up numbers": 0.5}, "file": {"numbers": 100}}
     failures = pages.below(table, floors)
     assert len(failures) == 2 and "numbers 97.0" in failures[0] and "made-up numbers 2" in failures[1]

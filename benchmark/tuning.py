@@ -90,7 +90,7 @@ def trial(part: str, count: int) -> list[dict]:
     names = sorted({q.collection for q in read_all()})[number - 1::parts]
     run.build(names)
     from app import ordering, tuning
-    from app.errors import RavenError
+    from app.errors import ProofcrowError
     from app.reranker import let_go
     from app.retriever import HybridRetriever
     from config import settings
@@ -102,7 +102,7 @@ def trial(part: str, count: int) -> list[dict]:
         try:
             verdict, found = tuning.tune(collection, count, [each for each in tuning.TRY if each != settings.RERANKER_MODEL], within=1e9,
                                          say=lambda text: print(text, flush=True))
-        except RavenError as few:
+        except ProofcrowError as few:
             print(f"Not tuned: {few}", flush=True)
             continue
         print((tuning.WRITTEN / f"{collection}.json").read_text("utf-8"), flush=True)
@@ -160,7 +160,7 @@ def main() -> None:
     run.set_up(args.set, run.WHERE_IT_RUNS)
     if args.show:
         logging.basicConfig(level=logging.INFO)
-        logging.getLogger("raven").setLevel(logging.DEBUG)
+        logging.getLogger("proofcrow").setLevel(logging.DEBUG)
     made = {"gather": lambda: gather(args.part), "questions": lambda: questions(args.part, args.count), "trial": lambda: trial(args.part, args.count), "rerank": lambda: reranked(args.part, args.room)}[args.what]()
     args.save.write_text(json.dumps(made), encoding="utf-8")
 

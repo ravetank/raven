@@ -252,8 +252,8 @@ export async function show(page, which = '', first = '') {
     h('div', { class: 'setting-field stack tight' }, h('p', { class: 'setting-now' }, h('b', {}, job.in_use.model), job.in_use.place && h('span', { class: 'soft' }, `, ${job.in_use.place}`)), h('div', {}, h('a', { class: 'btn', href: `#/settings/all/${key}`, 'aria-label': `Change: ${job.title}` }, 'Change')))); };
 
   const looks = () => {
-    const field = h('select', { id: 'look', 'aria-describedby': 'look-about', onchange: () => { if (field.value === 'dark') localStorage.removeItem('raven-look'); else localStorage.setItem('raven-look', field.value); dispatchEvent(new Event('raven-look')); } }, h('option', { value: 'dark' }, 'Dark'), h('option', { value: 'light' }, 'Light'), h('option', { value: 'system' }, 'Same as this device'));
-    field.value = localStorage.getItem('raven-look') || 'dark';
+    const field = h('select', { id: 'look', 'aria-describedby': 'look-about', onchange: () => { if (field.value === 'dark') localStorage.removeItem('proofcrow-look'); else localStorage.setItem('proofcrow-look', field.value); dispatchEvent(new Event('proofcrow-look')); } }, h('option', { value: 'dark' }, 'Dark'), h('option', { value: 'light' }, 'Light'), h('option', { value: 'system' }, 'Same as this device'));
+    field.value = localStorage.getItem('proofcrow-look') || 'dark';
     return [h('div', { class: 'setting row top' }, h('div', { class: 'setting-words stack tight' }, h('label', { for: 'look' }, 'Colours'), h('p', { class: 'soft', id: 'look-about' }, 'Usually dark. It counts for this device, and at once.')), h('div', { class: 'setting-field' }, field))];
   };
 

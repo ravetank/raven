@@ -99,8 +99,8 @@ TOP = textwrap.dedent("""\
     TEMPERATURE = 0.5
     ```
 
-    Change them there or with `raven set NAME VALUE`, and restart Proofcrow. `raven set` shows the ones you changed, `raven set NAME`
-    explains one, and `raven set NAME --default` takes yours back. A line that Proofcrow can't use stops it with a message that says what
+    Change them there or with `proofcrow set NAME VALUE`, and restart Proofcrow. `proofcrow set` shows the ones you changed, `proofcrow set NAME`
+    explains one, and `proofcrow set NAME --default` takes yours back. A line that Proofcrow can't use stops it with a message that says what
     is wrong. Where a setting can also come from the environment, that wins, so you can try something for one run.
 
     This page is made from `config/settings.py` by `python -m tools.settings_page`.""")

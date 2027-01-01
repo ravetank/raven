@@ -7,7 +7,7 @@
 //! A Proofcrow that this window started ends with it. One that ran before, because it starts when
 //! you sign in or for a chat app, goes on.
 //!
-//!     raven-window [--address http://127.0.0.1:8765] [-- COMMAND THAT STARTS RAVEN]
+//!     proofcrow-window [--address http://127.0.0.1:8765] [-- COMMAND THAT STARTS PROOFCROW]
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -43,7 +43,7 @@ struct Asked {
 /// What was asked for, and otherwise the Proofcrow that this window was installed with.
 fn asked() -> Asked {
     let mut given = std::env::args().skip(1);
-    let mut address = std::env::var("RAVEN_ADDRESS").ok();
+    let mut address = std::env::var("PROOFCROW_ADDRESS").ok();
     while let Some(word) = given.next() {
         match word.as_str() {
             "--address" => address = given.next().or(address),
@@ -53,7 +53,7 @@ fn asked() -> Asked {
     }
     let mut start: Vec<String> = given.collect();
     let bin = std::env::current_exe().ok().and_then(|own| own.parent().map(Path::to_path_buf)).unwrap_or_default();
-    let command = bin.join(if cfg!(windows) { "raven.cmd" } else { "raven" });
+    let command = bin.join(if cfg!(windows) { "proofcrow.cmd" } else { "proofcrow" });
     if start.is_empty() && command.exists() {
         start = vec![command.to_string_lossy().into_owned(), "start".into()];
     }
@@ -65,7 +65,7 @@ fn asked() -> Asked {
 /// The port in the person's settings, which lie in the data folder that the installer noted.
 fn port_beside(bin: &Path) -> u16 {
     let place = bin.parent().unwrap_or(bin);
-    let data = std::env::var("RAVEN_HOME").map(PathBuf::from).ok()
+    let data = std::env::var("PROOFCROW_HOME").map(PathBuf::from).ok()
         .or_else(|| fs::read_to_string(place.join("data_folder")).ok().map(|said| PathBuf::from(said.trim())))
         .unwrap_or_else(|| place.join("data"));
     port_in(&fs::read_to_string(data.join("settings.toml")).unwrap_or_default())
@@ -91,9 +91,19 @@ fn say(address: &Url, words: &str) -> Option<String> {
     Some(said)
 }
 
+/// Whether an answer is Proofcrow's. The version of July 2026, called Raven, only says "local-rag".
+fn is_ours(said: &str) -> bool {
+    said.contains(r#""product":"proofcrow""#)
+}
+
 /// Whether Proofcrow answers there, and not some other program that took the port.
 fn is_up(address: &Url) -> bool {
-    say(address, "GET /health").is_some_and(|said| said.contains("local-rag"))
+    say(address, "GET /health").is_some_and(|said| is_ours(&said))
+}
+
+/// Whether another program answers there. One that says nothing may be Proofcrow, still waking up.
+fn is_taken(address: &Url) -> bool {
+    say(address, "GET /health").is_some_and(|said| !said.is_empty() && !is_ours(&said))
 }
 
 fn start(words: &[String]) -> std::io::Result<()> {
@@ -109,7 +119,7 @@ fn start(words: &[String]) -> std::io::Result<()> {
 }
 
 /// Whether an address is a page of the Proofcrow that this window shows, also at another port of the same computer.
-fn same_raven(home: &Url, url: &Url) -> bool {
+fn same_proofcrow(home: &Url, url: &Url) -> bool {
     url.origin() == home.origin() || (url.scheme() == home.scheme() && url.host_str() == home.host_str() && url.path() == "/app/")
 }
 
@@ -130,7 +140,7 @@ fn main() {
     let current = Arc::new(Mutex::new(asked.address.clone()));
     let moved = current.clone();
     let ours = move |url: &Url| {
-        if !same_raven(&home, url) {
+        if !same_proofcrow(&home, url) {
             return false;
         }
         if let Ok(mut now) = moved.lock() {
@@ -192,13 +202,18 @@ fn main() {
                     if asked.start.is_empty() {
                         return tell(&format!("{name} isn't running at {}. Start it, and open this window again.", asked.address));
                     }
+                    if is_taken(&asked.address) {
+                        let other = asked.address.port_or_known_default().unwrap_or(8765).checked_add(1).unwrap_or(8766);
+                        return tell(&format!("Another program already uses {}. Close that one, or give {name} another port with: \
+                                              proofcrow set API_PORT {other}. Then open this window again.", asked.address));
+                    }
                     started.store(true, Ordering::Relaxed);
                     if let Err(error) = start(&asked.start) {
                         return tell(&format!("{name} couldn't be started: {error}"));
                     }
                     while !is_up(&asked.address) {
                         if began.elapsed() > PATIENCE {
-                            return tell(&format!("{name} doesn't answer. Close this window and open it again. If that doesn't help, run: raven status"));
+                            return tell(&format!("{name} doesn't answer. Close this window and open it again. If that doesn't help, run: proofcrow status"));
                         }
                         thread::sleep(Duration::from_millis(250));
                     }
@@ -258,14 +273,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn follows_raven_to_another_port_and_nobody_else() {
+    fn follows_proofcrow_to_another_port_and_nobody_else() {
         let home = Url::parse("http://127.0.0.1:8765").unwrap();
-        let same = |text: &str| same_raven(&home, &Url::parse(text).unwrap());
+        let same = |text: &str| same_proofcrow(&home, &Url::parse(text).unwrap());
         assert!(same("http://127.0.0.1:8765/documents/a.pdf"));
         assert!(same("http://127.0.0.1:8901/app/#/settings"));
         assert!(!same("http://127.0.0.1:8901/admin"));
         assert!(!same("https://127.0.0.1:8901/app/"));
         assert!(!same("http://example.com/app/"));
+    }
+
+    #[test]
+    fn knows_proofcrow_from_the_raven_of_july() {
+        assert!(is_ours("HTTP/1.1 200 OK\r\n\r\n{\"status\":\"ok\",\"service\":\"local-rag\",\"product\":\"proofcrow\",\"process\":7}"));
+        assert!(!is_ours("HTTP/1.1 200 OK\r\n\r\n{\"status\":\"ok\",\"service\":\"local-rag\"}"));
     }
 
     #[test]
@@ -277,7 +298,7 @@ mod tests {
 
     #[test]
     fn never_writes_over_a_file() {
-        let folder = std::env::temp_dir().join("raven-window-test");
+        let folder = std::env::temp_dir().join("proofcrow-window-test");
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("a.md"), "").unwrap();
         assert_eq!(free_place(&folder.join("a.md")), folder.join("a (1).md"));

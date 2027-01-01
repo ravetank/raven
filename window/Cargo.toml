@@ -1,5 +1,5 @@
 [package]
-name = "raven-window"
+name = "proofcrow-window"
 version = "0.1.0"
 edition = "2024"
 description = "The window that Proofcrow's own pages are shown in"

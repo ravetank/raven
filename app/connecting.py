@@ -23,10 +23,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app import access, autostart
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
-NAME = "raven"   # what the entry is called in an assistant's file
+NAME = "proofcrow"   # what the entry is called in an assistant's file
 SELDOM = timedelta(minutes=1)
 WHO: contextvars.ContextVar[str] = contextvars.ContextVar("who", default="")  # the assistant that is asking
 _writing = threading.Lock()
@@ -93,20 +93,20 @@ def _read(file: Path, title: str) -> dict:
     except FileNotFoundError:
         return {}
     except (OSError, UnicodeError) as error:
-        raise RavenError(f"The settings of {title} can't be read, so nothing was changed: {file}", 409, "cant_read") from error
+        raise ProofcrowError(f"The settings of {title} can't be read, so nothing was changed: {file}", 409, "cant_read") from error
     try:
         said = json.loads(text) if text.strip() else {}
     except ValueError as error:
-        raise RavenError(f"The settings of {title} aren't valid JSON, so nothing was changed: {file}", 409, "cant_read") from error
+        raise ProofcrowError(f"The settings of {title} aren't valid JSON, so nothing was changed: {file}", 409, "cant_read") from error
     if not isinstance(said, dict) or not isinstance(said.get("mcpServers", {}), dict):
-        raise RavenError(f"The settings of {title} look different from what its makers describe, so nothing was changed: {file}", 409, "cant_read")
+        raise ProofcrowError(f"The settings of {title} look different from what its makers describe, so nothing was changed: {file}", 409, "cant_read")
     return said
 
 
 def _write(file: Path, said: dict) -> None:
     """Write the file anew, in one go, with the one before kept beside it."""
     if file.exists():
-        file.with_name(f"{file.name}.before-raven").write_bytes(file.read_bytes())
+        file.with_name(f"{file.name}.before-proofcrow").write_bytes(file.read_bytes())
     fresh = file.with_name(f"{file.name}.new")
     fresh.write_text(json.dumps(said, indent=2, ensure_ascii=False) + "\n", "utf-8")
     fresh.replace(file)
@@ -122,7 +122,7 @@ def _known(key: str) -> tuple[Assistant, Path]:
     one = ASSISTANTS.get(key)
     file = one and one.file()
     if not file or not file.parent.is_dir():
-        raise RavenError(f"{one.title if one else key} wasn't found on this computer.", 404, "assistant_not_found")
+        raise ProofcrowError(f"{one.title if one else key} wasn't found on this computer.", 404, "assistant_not_found")
     return one, file
 
 
@@ -132,7 +132,7 @@ def connect(key: str) -> str:
     said = _read(file, one.title)
     there = said.setdefault("mcpServers", {})
     if NAME in there and not _is_ours(there[NAME]):
-        raise RavenError(f"{one.title} has another server named {NAME}. Rename that one first: {file}", 409, "name_taken")
+        raise ProofcrowError(f"{one.title} has another server named {NAME}. Rename that one first: {file}", 409, "name_taken")
     there[NAME] = _entry(one)
     _write(file, said)
     return one.after
@@ -158,7 +158,7 @@ def found() -> list[dict]:
             continue
         try:
             entry, trouble = _read(file, one.title).get("mcpServers", {}).get(NAME), ""
-        except RavenError as error:
+        except ProofcrowError as error:
             entry, trouble = None, error.message
         about = notes.get(one.key, {})
         shown.append({"key": one.key, "title": one.title, "connected": _is_ours(entry), "moved": _is_ours(entry) and entry != _entry(one),
@@ -195,13 +195,13 @@ def show_only(key: str, collections: list[str] | None) -> None:
     from app import store
 
     if key not in ASSISTANTS:
-        raise RavenError(f"{key} wasn't found on this computer.", 404, "assistant_not_found")
+        raise ProofcrowError(f"{key} wasn't found on this computer.", 404, "assistant_not_found")
     if collections is not None:
         there = store.sizes()
         if unknown := [name for name in collections if name not in there]:
-            raise RavenError(f"There is no collection named '{unknown[0]}'.", 404, "collection_not_found")
+            raise ProofcrowError(f"There is no collection named '{unknown[0]}'.", 404, "collection_not_found")
         if not collections:
-            raise RavenError("Choose at least one collection, or disconnect the assistant.", 400, "nothing_chosen")
+            raise ProofcrowError("Choose at least one collection, or disconnect the assistant.", 400, "nothing_chosen")
     _change(key, only=collections)
 
 

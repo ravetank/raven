@@ -25,7 +25,7 @@ def found(*docs):
 
 # ── what the documents speak of and don't explain ──────────────────────────────
 
-def test_a_page_that_others_link_to_is_missing(raven):
+def test_a_page_that_others_link_to_is_missing(proofcrow):
     link = "Read [Updating the firmware](https://radio.example.com/docs/updating) first."
     leads = found(doc("start", link, url="https://radio.example.com/docs/start"),
                   doc("antenna", f"Then this. {link}", url="https://radio.example.com/docs/antenna"),
@@ -35,30 +35,30 @@ def test_a_page_that_others_link_to_is_missing(raven):
     assert "Antennas" not in leads and "Elsewhere" not in leads
 
 
-def test_links_that_lead_nowhere_do_no_harm(raven):
+def test_links_that_lead_nowhere_do_no_harm(proofcrow):
     text = "Read [this](http://[::1) and [Updating the firmware](/docs/updating)."
     leads = found(doc("start", text, url="https://radio.example.com/docs/start"), doc("antenna", text, url="https://radio.example.com/docs/antenna"),
                   doc("odd", text, url="http://[::1"))
     assert "Updating the firmware" in leads
 
 
-def test_a_document_that_the_text_points_to_is_missing(raven):
+def test_a_document_that_the_text_points_to_is_missing(proofcrow):
     leads = found(doc("start", "How to fire a pot is told in “Kilns and firing”. See also “Clay”."), doc("clay", "Dig it.", title="Clay"))
     assert leads["Kilns and firing"].kind == "pointer" and "Clay" not in leads
 
 
-def test_a_missing_number_in_a_row_is_missing(raven):
+def test_a_missing_number_in_a_row_is_missing(proofcrow):
     leads = found(*[doc(f"course-{n}", "Turn it.", title=f"Sailing course, part {n}") for n in (1, 3, 4)])
     assert [(topic, lead.kind) for topic, lead in leads.items()] == [("part 2 of Sailing course", "series")]
 
 
-def test_a_sibling_that_is_only_named_is_missing(raven):
+def test_a_sibling_that_is_only_named_is_missing(proofcrow):
     text = "The Tern 2 has no effects. A Tern 2 sounds thinner."
     leads = found(doc("tern-3", text, title="Tern 3 manual"), doc("shop", "We sell the Tern 2 second hand.", title="The shop"))
     assert leads["Tern 2"].kind in ("sibling", "series") and "Tern 3" not in leads
 
 
-def test_a_word_that_many_use_and_no_heading_is_about_is_a_weak_sign(raven):
+def test_a_word_that_many_use_and_no_heading_is_about_is_a_weak_sign(proofcrow):
     docs = [doc(f"page-{n}", f"{text} {KILN}", title=title) for n, (title, text) in enumerate(
         (("Bowls", "Centre the clay."), ("Plates", "Roll it flat."), ("Mugs", "Pull a handle."), ("Selling", "Bring forty.")))]
     assert found(*docs)["kiln"].kind == "word"
@@ -69,26 +69,26 @@ def test_a_word_that_many_use_and_no_heading_is_about_is_a_weak_sign(raven):
 # ── the gap finder ─────────────────────────────────────────────────────────────
 
 @pytest.fixture
-def pottery(raven):
-    raven.add("pottery", {
+def pottery(proofcrow):
+    proofcrow.add("pottery", {
         "bowls.md": f"# Bowls\n\nCentre the clay with wet hands and open it with your thumbs. {KILN}",
         "plates.md": f"# Plates\n\nRoll the clay flat and press it over a mould until it is even. {KILN}",
         "mugs.md": f"# Mugs\n\nPull a handle from a carrot of clay and score both sides of it. {KILN}",
         "selling.md": f"# Selling\n\nBring forty pieces of three prices, because mugs sell best. {KILN}",
     })
-    return raven
+    return proofcrow
 
 
-def answers(raven, *topics):
+def answers(proofcrow, *topics):
     """Let the model name these topics, resting on the leads with these words."""
     def reply(body):
         text = body["messages"][-1]["content"]
-        raven.model.asked = text
+        proofcrow.model.asked = text
         lines = [line for line in text.splitlines() if line[:1].isdigit() and ". " in line]
         return json.dumps({"topics": [
             {"topic": topic, "why": "It is named and not explained.", "search": f"{topic} guide",
              "leads": [int(line.split(".")[0]) for line in lines if word and f". {word}:" in line]} for topic, word in topics]})
-    raven.model.answer = reply
+    proofcrow.model.answer = reply
 
 
 def test_the_gap_finder_shows_what_a_gap_rests_on(pottery):
@@ -118,24 +118,24 @@ def test_without_a_useful_model_the_counts_still_tell(pottery, reply):
     assert all(gap["evidence"] and gap["why"] for gap in gaps)
 
 
-def test_a_link_to_a_missing_page_counts_whatever_the_model_says(raven):
+def test_a_link_to_a_missing_page_counts_whatever_the_model_says(proofcrow):
     link = "Read [Updating the firmware](https://radio.example.com/docs/updating) first."
     for name in ("start", "antenna"):
-        raven.write("radio", f"{name}.md", f"# {name}\n\n{link}", {"url": f"https://radio.example.com/docs/{name}", "title": name})
-    raven.ingest.ingest_corpus(raven.raw / "radio", "radio")
-    answers(raven, ("Aerials", ""))
-    gaps = raven.client().post("/v1/collections/radio/gaps").json()["gaps"]
+        proofcrow.write("radio", f"{name}.md", f"# {name}\n\n{link}", {"url": f"https://radio.example.com/docs/{name}", "title": name})
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "radio", "radio")
+    answers(proofcrow, ("Aerials", ""))
+    gaps = proofcrow.client().post("/v1/collections/radio/gaps").json()["gaps"]
     assert [(gap["topic"], gap["hunch"]) for gap in gaps] == [("Aerials", True), ("Updating the firmware", False)]
 
 
-def test_thin_and_old_documents_are_named(raven):
+def test_thin_and_old_documents_are_named(proofcrow):
     long = "Oil the box in spring and look at every frame. " * 60
     for n in range(4):
-        raven.write("bees", f"long-{n}.md", f"# Long {n}\n\n{long}", {"title": f"Long {n}", "date": "2019-05-01" if n == 1 else ""})
-    raven.write("bees", "short.md", "# Queens\n\nLook for eggs.", {"title": "Queens"})
-    raven.ingest.ingest_corpus(raven.raw / "bees", "bees")
-    answers(raven)
-    overview = raven.client().post("/v1/collections/bees/gaps").json()
+        proofcrow.write("bees", f"long-{n}.md", f"# Long {n}\n\n{long}", {"title": f"Long {n}", "date": "2019-05-01" if n == 1 else ""})
+    proofcrow.write("bees", "short.md", "# Queens\n\nLook for eggs.", {"title": "Queens"})
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "bees", "bees")
+    answers(proofcrow)
+    overview = proofcrow.client().post("/v1/collections/bees/gaps").json()
     assert [each["document"] for each in overview["thin"]] == ["Queens"]
     assert [(each["document"], each["date"]) for each in overview["old"]] == [("Long 1", "2019-05-01")]
 
@@ -149,8 +149,8 @@ def test_a_collection_that_isnt_there_is_said_so(pottery):
 
 # ── questions without an answer ────────────────────────────────────────────────
 
-def unanswered(raven):
-    return raven.client().get("/v1/collections/pottery/unanswered").json()["questions"]
+def unanswered(proofcrow):
+    return proofcrow.client().get("/v1/collections/pottery/unanswered").json()["questions"]
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -189,7 +189,7 @@ def test_unanswered_questions_can_be_forgotten_or_never_kept(pottery, monkeypatc
     assert unanswered(pottery) == []
 
 
-def test_only_the_newest_questions_are_kept(raven, monkeypatch):
+def test_only_the_newest_questions_are_kept(proofcrow, monkeypatch):
     notes = importlib.import_module("app.unanswered")
     monkeypatch.setattr(notes, "MOST", 3)
     for n in range(5):
@@ -209,7 +209,7 @@ def suggest(desk, *topics):  # noqa: F811
             return before(body)
         desk.asked = body["messages"][-1]["content"]
         return json.dumps({"topics": list(topics)})
-    desk.raven.model.answer = reply
+    desk.proofcrow.model.answer = reply
 
 
 def test_side_topics_show_their_reasons_or_are_hunches(desk, sorted_run):  # noqa: F811
@@ -223,13 +223,13 @@ def test_side_topics_show_their_reasons_or_are_hunches(desk, sorted_run):  # noq
 
 def test_side_topics_need_pages(desk):  # noqa: F811
     explore = importlib.import_module("app.research.explore")
-    with pytest.raises(desk.find.RavenError, match="no pages yet"):
+    with pytest.raises(desk.find.ProofcrowError, match="no pages yet"):
         explore.side_topics(desk.find.Research.begin("Roland Fantom F8 on stage"))
 
 
 def test_side_topics_are_kept_with_the_research(desk, sorted_run):  # noqa: F811
     suggest(desk, {"topic": "Pedals", "why": "They free your hands.", "leads": [], "search": "sustain pedal"})
-    client = desk.raven.client()
+    client = desk.proofcrow.client()
     name = sorted_run.folder.name
     assert client.post(f"/v1/research/{name}/topics").status_code == 200
     for _ in range(200):
@@ -268,11 +268,11 @@ def test_ten_collections_have_known_holes():
     assert all("without" in each or len(each["docs"]) >= 5 for each in collections)
 
 
-def test_the_holes_are_counted(raven, monkeypatch, capsys):
+def test_the_holes_are_counted(proofcrow, monkeypatch, capsys):
     from benchmark import research
 
     monkeypatch.setattr(research, "read", lambda name: [{"name": "pottery", "holes": ["kiln", "raku"], "docs": [
         {"title": title, "text": KILN} for title in ("Bowls", "Plates", "Mugs", "Selling")]}])
-    raven.model.answer = '{"topics": []}'
+    proofcrow.model.answer = '{"topics": []}'
     assert research.try_gaps() is False
     assert "1 of them found" in capsys.readouterr().out

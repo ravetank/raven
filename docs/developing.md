@@ -16,7 +16,7 @@ GitHub runs these for every push, on Linux and Windows. There the tests run in t
 
 | | |
 |---|---|
-| `app/cli.py` | the command `raven` |
+| `app/cli.py` | the command `proofcrow` |
 | `app/api.py` | the service, in the OpenAI form |
 | `app/assistants.py` | the connection for assistants, by MCP |
 | `app/adding.py`, `app/ingest.py` | from documents to passages |
@@ -74,4 +74,4 @@ Faults that were found are fixed with a test that failed before. This is what is
 uv run python installer/package.py linux --uv /path/to/uv
 ```
 
-This makes `dist/proofcrow-VERSION-linux-x64.run`. For Windows it prepares the files, and [Inno Setup](https://jrsoftware.org/isinfo.php) makes the program from `installer/raven.iss`. The workflow "Installers" makes both, and does with them what people do: install, set up, ask, upgrade, go back and remove.
+This makes `dist/proofcrow-VERSION-linux-x64.run`. For Windows it prepares the files, and [Inno Setup](https://jrsoftware.org/isinfo.php) makes the program from `installer/proofcrow.iss`. The workflow "Installers" makes both, and does with them what people do: install, set up, ask, upgrade, go back and remove.

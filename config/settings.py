@@ -13,10 +13,10 @@ from config import own
 # ── Paths ──────────────────────────────────────────────────────────────────────
 BASE_DIR        = Path(__file__).resolve().parent.parent
 # Your documents, collections and settings. An installed Proofcrow keeps them outside its own folder
-DATA_DIR        = Path(os.environ.get("RAVEN_HOME") or BASE_DIR / "data").resolve()
+DATA_DIR        = Path(os.environ.get("PROOFCROW_HOME") or BASE_DIR / "data").resolve()
 RAW_DIR         = DATA_DIR / "raw"
 
-# The lines above each setting are its explanation in the handbook, in "raven set NAME" and in the app.
+# The lines above each setting are its explanation in the handbook, in "proofcrow set NAME" and in the app.
 
 # ── The model that searches ────────────────────────────────────────────────────
 
@@ -29,7 +29,7 @@ OLLAMA_BASE_URL       = "http://localhost:11434"
 # for llama.cpp, vLLM, LM Studio or TabbyAPI.
 EMBED_SERVER_URL      = ""
 # The key of that server, if it wants one.
-EMBED_API_KEY         = os.environ.get("RAVEN_EMBED_KEY", "")
+EMBED_API_KEY         = os.environ.get("PROOFCROW_EMBED_KEY", "")
 # What the embedder wants around a question, such as "query: {text}". Empty means that Proofcrow goes by the model's name,
 # and it knows the usual ones.
 EMBED_QUESTION_FORMAT = ""
@@ -48,7 +48,7 @@ RERANKER_DEVICE     = ""
 # reranker itself.
 RERANKER_SERVER_URL = ""
 # The key of that server, if it wants one.
-RERANKER_API_KEY    = os.environ.get("RAVEN_RERANKER_KEY", "")
+RERANKER_API_KEY    = os.environ.get("PROOFCROW_RERANKER_KEY", "")
 
 # ── The model that writes the answers ──────────────────────────────────────────
 
@@ -59,7 +59,7 @@ RERANKER_API_KEY    = os.environ.get("RAVEN_RERANKER_KEY", "")
 # your questions and the passages that fit them.
 ANSWER_SERVER_URL   = "http://localhost:11434/v1"
 # The key of that server, if it wants one. It is safer in the environment than in a file.
-ANSWER_API_KEY      = os.environ.get("RAVEN_ANSWER_KEY", "")
+ANSWER_API_KEY      = os.environ.get("PROOFCROW_ANSWER_KEY", "")
 # The model's name on that server. Empty means the first one it lists, which is right for TabbyAPI, llama.cpp and vLLM,
 # because they serve the one that is loaded.
 ANSWER_MODEL        = ""
@@ -115,7 +115,7 @@ DENSE_TOP_K         = 30
 SPARSE_TOP_K        = 30
 # The best passages that go on to the model.
 RERANK_TOP_N        = 10
-# How much closeness in meaning counts beside the reranker. 0 leaves the order to the reranker. "raven tune COLLECTION"
+# How much closeness in meaning counts beside the reranker. 0 leaves the order to the reranker. "proofcrow tune COLLECTION"
 # finds out what suits a collection of yours.
 MEANING_WEIGHT      = 3.2
 # How much matching words count beside the reranker.
@@ -164,7 +164,7 @@ SCAN_DPI            = 200
 # Proofcrow runs it itself.
 SCAN_SERVER_URL     = ""
 # The key of that server, if it wants one.
-SCAN_API_KEY        = os.environ.get("RAVEN_SCAN_KEY", "")
+SCAN_API_KEY        = os.environ.get("PROOFCROW_SCAN_KEY", "")
 # The graphics card for reading pages, such as "cuda:1". Empty means the one with the most room.
 READING_DEVICE      = os.environ.get("TORCH_DEVICE", "")
 # Folders outside Proofcrow's own data that links in it may lead to.
@@ -173,7 +173,7 @@ ALLOWED_FOLDERS     = []
 # ── Connecting facts ───────────────────────────────────────────────────────────
 
 # Use facts from several documents, each with its date and version, for questions that no single passage answers. They
-# are there once they were collected with "raven facts".
+# are there once they were collected with "proofcrow facts".
 CONNECT_FACTS       = True
 # How many of CONTEXT_MAX_TOKENS go to facts from documents that the model doesn't read anyway.
 FACTS_MAX_TOKENS    = 1500
@@ -182,7 +182,7 @@ FACTS_AT_ONCE       = 4
 # The server of the model that collects them. Empty means the one that writes the answers.
 FACTS_SERVER_URL    = ""
 # The key of that server, if it wants one.
-FACTS_API_KEY       = os.environ.get("RAVEN_FACTS_KEY", "")
+FACTS_API_KEY       = os.environ.get("PROOFCROW_FACTS_KEY", "")
 # The model's name on that server.
 FACTS_MODEL         = ""
 # Anything else that server takes.
@@ -190,11 +190,11 @@ FACTS_OPTIONS       = {}
 
 # ── Research on the web ────────────────────────────────────────────────────────
 
-# Who searches the web for "raven research": "tavily", "exa", "brave", "searxng", or "" for nobody. Without one, Proofcrow only
+# Who searches the web for "proofcrow research": "tavily", "exa", "brave", "searxng", or "" for nobody. Without one, Proofcrow only
 # follows links from the pages you give it.
 SEARCH_SERVICE      = ""
 # Your key for that service.
-SEARCH_API_KEY      = os.environ.get("RAVEN_SEARCH_KEY", "")
+SEARCH_API_KEY      = os.environ.get("PROOFCROW_SEARCH_KEY", "")
 # Where your own SearXNG runs, such as "http://localhost:8888".
 SEARCH_SERVER_URL   = ""
 # Dollars for one search, if yours differs from the usual price of the service.
@@ -220,7 +220,7 @@ RESEARCH_CONTACT    = ""
 # The server of the model that plans the research and reads the pages. Empty means the one that writes the answers.
 RESEARCH_SERVER_URL = ""
 # The key of that server, if it wants one.
-RESEARCH_API_KEY    = os.environ.get("RAVEN_RESEARCH_KEY", "")
+RESEARCH_API_KEY    = os.environ.get("PROOFCROW_RESEARCH_KEY", "")
 # The model's name on that server.
 RESEARCH_MODEL      = ""
 # Anything else that server takes.
@@ -232,21 +232,21 @@ RESEARCH_MODEL_PRICE = (0.0, 0.0)
 
 # Only this computer with "127.0.0.1", or your whole network with "0.0.0.0". Then Proofcrow asks other devices for a key, which
 # is in the file api_key in its data folder.
-API_HOST            = os.environ.get("RAVEN_HOST", "127.0.0.1")
+API_HOST            = os.environ.get("PROOFCROW_HOST", "127.0.0.1")
 # The port it answers on.
 API_PORT            = 8765
 # A key of your own, which every program then has to send. Without one, Proofcrow makes a key for the network and keeps it in
 # the file api_key in its data folder. It is safer in the environment than in a file.
-API_KEY             = os.environ.get("RAVEN_API_KEY", "")
+API_KEY             = os.environ.get("PROOFCROW_API_KEY", "")
 # How other devices reach Proofcrow, such as "http://192.168.1.20:8765". Links to your own documents begin with it. Empty means
 # that they only open on this computer.
-PUBLIC_ADDRESS      = os.environ.get("RAVEN_PUBLIC_ADDRESS", "")
+PUBLIC_ADDRESS      = os.environ.get("PROOFCROW_PUBLIC_ADDRESS", "")
 # Websites that may use Proofcrow from a browser, such as ["https://chat.example.com"]. Pages that this computer serves always
 # may.
 ALLOWED_ORIGINS     = []
 # Open no connection to the internet at all. Your own network still works, and the models have to be on this computer
 # already.
-OFFLINE             = os.environ.get("RAVEN_OFFLINE", "").lower() in ("1", "true", "yes", "on")
+OFFLINE             = os.environ.get("PROOFCROW_OFFLINE", "").lower() in ("1", "true", "yes", "on")
 # Go on when its own window closes, so that chat apps, assistants and your other devices still reach it. Off, it stops with
 # the window if the window started it.
 KEEP_RUNNING        = False

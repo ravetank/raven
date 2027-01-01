@@ -10,7 +10,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from app import store
-from app.errors import RavenError
+from app.errors import ProofcrowError
 
 UNDO = timedelta(days=1)  # a removed conversation can come back for this long
 TITLE = 200               # letters
@@ -35,8 +35,8 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
-def _unknown() -> RavenError:
-    return RavenError("This conversation isn't there any more.", 404, "conversation_not_found")
+def _unknown() -> ProofcrowError:
+    return ProofcrowError("This conversation isn't there any more.", 404, "conversation_not_found")
 
 
 def begin(question: str, collection: str, conversation: str = "") -> tuple[str, int]:
@@ -116,7 +116,7 @@ def one(conversation: str) -> dict:
 def rename(conversation: str, title: str) -> None:
     title = " ".join(title.split())[:TITLE]
     if not title:
-        raise RavenError("A conversation needs a name.", 400, "no_name")
+        raise ProofcrowError("A conversation needs a name.", 400, "no_name")
     with _notes() as notes:
         if not notes.execute("UPDATE conversations SET title = ? WHERE id = ? AND removed = ''", (title, conversation)).rowcount:
             raise _unknown()

@@ -41,7 +41,7 @@ from config.settings import (
 from app import notes, ordering, places, splitting, store, unanswered
 from app.embedder import Embedder, get_embedder
 from app.asking import whole
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.store import Passage
 
 # Raise this when the way documents are split or stored changes, so that the
@@ -75,7 +75,7 @@ def source_folder(name: str) -> Path:
     folders = {folder.name: folder for folder in RAW_DIR.iterdir() if folder.is_dir()} if RAW_DIR.exists() else {}
     if name not in folders:
         known = f" Folders: {', '.join(sorted(folders))}." if folders else ""
-        raise RavenError(f"There is no folder named '{name}' under data/raw.{known}", 404, "corpus_not_found")
+        raise ProofcrowError(f"There is no folder named '{name}' under data/raw.{known}", 404, "corpus_not_found")
     return folders[name]
 
 
@@ -85,7 +85,7 @@ def find_document(folder: str, file: str) -> Path:
     path = inside / file
     known = path.suffix.lower() in READABLE and not any(part.startswith(".") for part in Path(file).parts)
     if not known or not path.is_file() or not is_allowed(path) or not is_allowed(original_of(path) or path):
-        raise RavenError(f"There is no document '{file}' in '{folder}'.", 404, "document_not_found")
+        raise ProofcrowError(f"There is no document '{file}' in '{folder}'.", 404, "document_not_found")
     return path
 
 
@@ -241,12 +241,12 @@ def ingest_corpus(corpus_dir: Path, collection_name: str, reset: bool = False, t
     it is, and may stop it by raising something: then nothing has changed.
     """
     if not is_allowed(corpus_dir):
-        raise RavenError(
+        raise ProofcrowError(
             f"The folder '{corpus_dir.name}' is outside data/raw. To use it, "
             "add the place it leads to to ALLOWED_FOLDERS in settings.toml.", 403, "folder_not_allowed",
         )
     if collection_name == store.EVERYTHING:
-        raise RavenError(
+        raise ProofcrowError(
             f"'{store.EVERYTHING}' is the name that searches every collection. Choose another one with --collection, "
             "or rename the folder.", 400, "name_taken",
         )
@@ -261,7 +261,7 @@ def _alone() -> Iterator[None]:
     try:
         lock.acquire(timeout=0)
     except Timeout as error:
-        raise RavenError("Another ingest is still running. Try again when it is done.", 409, "ingest_running") from error
+        raise ProofcrowError("Another ingest is still running. Try again when it is done.", 409, "ingest_running") from error
     try:
         yield
     finally:
@@ -280,7 +280,7 @@ def remove_collection(collection: str, documents: bool = True) -> list[str]:
     Returns the folders that are gone.
     """
     if collection not in store.sizes():
-        raise RavenError(f"There is no collection named '{collection}'.", 404, "collection_not_found")
+        raise ProofcrowError(f"There is no collection named '{collection}'.", 404, "collection_not_found")
     with _alone():
         gone = store.forget_collection(collection)
         unanswered.forget(collection)
@@ -355,7 +355,7 @@ def _with_vectors(passages: list[Passage], keys: dict[str, str]) -> Iterator[tup
 # ── entry point ────────────────────────────────────────────────────────────────
 
 def main():
-    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Make what was collected searchable")
+    parser = argparse.ArgumentParser(prog=os.environ.get("PROOFCROW_COMMAND"), description="Make what was collected searchable")
     parser.add_argument(
         "--corpus",
         default=None,
@@ -399,5 +399,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except RavenError as error:
+    except ProofcrowError as error:
         sys.exit(f"\n✗ {error.message}")

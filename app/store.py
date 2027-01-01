@@ -33,7 +33,7 @@ import pyarrow as pa  # noqa: E402
 from lancedb.index import FTS, IvfRq  # noqa: E402
 from lancedb.query import MatchQuery  # noqa: E402
 
-from app.errors import RavenError  # noqa: E402
+from app.errors import ProofcrowError  # noqa: E402
 from config.settings import DATA_DIR  # noqa: E402
 
 EVERYTHING = "all"  # the name that searches every collection
@@ -218,18 +218,18 @@ class Collection:
         folders = _folders_of(name)
         while True:
             if not folders:
-                raise RavenError(f"There is no collection named '{name}'.", 404, "collection_not_found")
+                raise ProofcrowError(f"There is no collection named '{name}'.", 404, "collection_not_found")
             if others := sorted({other for _, other, _ in folders} - {embedder}):
                 stale = ", ".join(folder for folder, other, _ in folders if other != embedder)
-                raise RavenError(
+                raise ProofcrowError(
                     f"These folders were read with the embedder '{', '.join(others)}', and Proofcrow now uses "
                     f"'{embedder}': {stale}. The two can't be compared. Ingest them again with "
-                    "raven ingest, or set EMBED_MODEL back.", 409, "embedder_changed",
+                    "proofcrow ingest, or set EMBED_MODEL back.", 409, "embedder_changed",
                 )
             if len({place for _, _, place in folders}) > 1:
-                raise RavenError(
+                raise ProofcrowError(
                     f"The embedder '{embedder}' has changed the size of its vectors, and only some folders were read "
-                    "again since. Do the rest with: raven ingest --reset", 409, "embedder_changed",
+                    "again since. Do the rest with: proofcrow ingest --reset", 409, "embedder_changed",
                 )
             self._table = _database().open_table(folders[0][2])
             self._table.checkout(self._table.version)
@@ -342,9 +342,9 @@ def replace_folder(folder: str, embedder: str, staying: list[str], new: Iterator
     else:
         table = _database().open_table(_place_of(folder, embedder))
     if staying and table.name != _place_of(folder, embedder):
-        raise RavenError(
+        raise ProofcrowError(
             f"The embedder '{embedder}' now makes vectors of another size than before. Read the whole folder "
-            f"again with: raven ingest --corpus {folder} --reset", 409, "embedder_changed",
+            f"again with: proofcrow ingest --corpus {folder} --reset", 409, "embedder_changed",
         )
     size = table.schema.field("vector").type.list_size
     count = 0

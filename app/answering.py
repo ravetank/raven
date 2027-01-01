@@ -15,11 +15,11 @@ from dataclasses import asdict
 
 from app import conversations, library
 from app.citations import MARK
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.query import NOTHING_FOUND, QueryEngine
 from config import settings
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 QUIET = 10  # seconds without news, after which the app hears that Proofcrow is still there
 _END = object()
 
@@ -89,7 +89,7 @@ class Answering:
             state = conversations.STOPPED
             if answer:
                 self._finish(answer, {})
-        except RavenError as error:
+        except ProofcrowError as error:
             log.warning("A question got no answer: %s", error.message)
             self._details["problem"] = {"message": error.message, "code": error.code}
         except Exception as error:

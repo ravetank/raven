@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import httpx
 
 from app import offline
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.outside import search_address
 from app.research.page import as_date, site_of, tidy_address
 from config import settings
@@ -87,7 +87,7 @@ def _searxng(client: httpx.Client, words: str, count: int) -> tuple[list[Found],
     reply = _sent(client.get(f"{search_address()}/search", params={"q": words, "format": "json", "language": language}))
     if not reply["results"] and (silent := reply.get("unresponsive_engines")):
         names = ", ".join(str(each[0]) if isinstance(each, list) else str(each) for each in silent)
-        raise RavenError(f"Your SearXNG found nothing, because these engines turned it away: {names}. Try again later, or "
+        raise ProofcrowError(f"Your SearXNG found nothing, because these engines turned it away: {names}. Try again later, or "
                          "switch on others in its settings.", 502, "search_engines_refuse")
     return [Found(each["url"], each.get("title") or "", each.get("content") or "", _day(each.get("publishedDate")))
             for each in reply["results"][:count]], None
@@ -123,20 +123,20 @@ def _sent(reply: httpx.Response) -> dict:
     return data
 
 
-def _refused(reply: httpx.Response) -> RavenError:
+def _refused(reply: httpx.Response) -> ProofcrowError:
     title, status = service().title, reply.status_code
     if status in (401, 403) and settings.SEARCH_SERVICE == "searxng":
-        return RavenError("Your SearXNG doesn't give its results to programs. Add json to the formats under search in its "
+        return ProofcrowError("Your SearXNG doesn't give its results to programs. Add json to the formats under search in its "
                           "settings.yml, and start it again.", 502, "search_no_json")
     if status in (401, 403):
-        return RavenError(f"{title} refused the key. Put the right one in the environment as RAVEN_SEARCH_KEY.", 502,
+        return ProofcrowError(f"{title} refused the key. Put the right one in the environment as PROOFCROW_SEARCH_KEY.", 502,
                           "search_key")
     if status in (402, 432, 433):
-        return RavenError(f"Your account at {title} has nothing left. Top it up there, or wait for the next month.", 502,
+        return ProofcrowError(f"Your account at {title} has nothing left. Top it up there, or wait for the next month.", 502,
                           "search_used_up")
     if status == 429:
-        return RavenError(f"{title} is getting too many searches from you. Try again in a while.", 502, "search_too_many")
-    return RavenError(f"{title} couldn't search (HTTP {status}): {' '.join(reply.text.split())[:200]}", 502, "search_failed")
+        return ProofcrowError(f"{title} is getting too many searches from you. Try again in a while.", 502, "search_too_many")
+    return ProofcrowError(f"{title} couldn't search (HTTP {status}): {' '.join(reply.text.split())[:200]}", 502, "search_failed")
 
 
 # ── searching ──────────────────────────────────────────────────────────────────
@@ -146,13 +146,13 @@ def service() -> Service | None:
     if not settings.SEARCH_SERVICE:
         return None
     if settings.SEARCH_SERVICE not in SERVICES:
-        raise RavenError(f"Proofcrow knows no search service called '{settings.SEARCH_SERVICE}'. Set SEARCH_SERVICE in "
+        raise ProofcrowError(f"Proofcrow knows no search service called '{settings.SEARCH_SERVICE}'. Set SEARCH_SERVICE in "
                          f"settings.toml to one of these: {', '.join(SERVICES)}, or \"\" for none.", 500, "search_unknown")
     chosen = SERVICES[settings.SEARCH_SERVICE]
     if chosen.needs_key and not settings.SEARCH_API_KEY:
-        raise RavenError(f"{chosen.title} needs your key. Put it in the environment as RAVEN_SEARCH_KEY.", 500, "search_key")
+        raise ProofcrowError(f"{chosen.title} needs your key. Put it in the environment as PROOFCROW_SEARCH_KEY.", 500, "search_key")
     if chosen.name == "searxng" and not settings.SEARCH_SERVER_URL:
-        raise RavenError("Say where your SearXNG runs: SEARCH_SERVER_URL in settings.toml.", 500, "search_unknown")
+        raise ProofcrowError("Say where your SearXNG runs: SEARCH_SERVER_URL in settings.toml.", 500, "search_unknown")
     return chosen
 
 
@@ -205,11 +205,11 @@ def search(words: str, purse: Purse) -> list[Found]:
         paid = most if paid_there is None else paid_there
     except (httpx.HTTPError, httpx.InvalidURL) as error:
         paid = 0.0 if isinstance(error, httpx.ConnectError) else most  # it may have counted
-        raise offline.why(error) or RavenError(
+        raise offline.why(error) or ProofcrowError(
             f"{chosen.title} isn't answering, so Proofcrow can't search. Try again in a while.", 503, "search_down") from error
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         paid = most
-        raise RavenError(f"{chosen.title} sent a reply that Proofcrow can't read.", 502, "search_failed") from error
+        raise ProofcrowError(f"{chosen.title} sent a reply that Proofcrow can't read.", 502, "search_failed") from error
     finally:
         purse.settle(most, paid)
     return [each for each in found if tidy_address(each.url) and not left_out(each.url)]

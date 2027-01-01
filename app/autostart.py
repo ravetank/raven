@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -31,13 +31,13 @@ WantedBy=default.target
 
 def _command() -> list[str]:
     """What starts this Proofcrow. An installed one has a command that stays the same in every version."""
-    if place := os.environ.get("RAVEN_PLACE"):
-        return [str(Path(place) / "bin" / ("raven.cmd" if sys.platform == "win32" else "raven"))]
+    if place := os.environ.get("PROOFCROW_PLACE"):
+        return [str(Path(place) / "bin" / ("proofcrow.cmd" if sys.platform == "win32" else "proofcrow"))]
     return [sys.executable, str(settings.BASE_DIR / "app" / "cli.py")]
 
 
 def _unit() -> Path:
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd" / "user" / "raven.service"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd" / "user" / "proofcrow.service"
 
 
 def is_on() -> bool:
@@ -48,7 +48,7 @@ def is_on() -> bool:
 
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-            return bool(winreg.QueryValueEx(key, "Raven")[0])
+            return bool(winreg.QueryValueEx(key, "Proofcrow")[0])
     except FileNotFoundError:
         return False
 
@@ -60,20 +60,20 @@ def switch(on: bool, now: bool = True) -> str:
 
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
             if on:  # conhost --headless runs it without a window
-                winreg.SetValueEx(key, "Raven", 0, winreg.REG_SZ, "conhost.exe --headless " + subprocess.list2cmdline([*_command(), "start"]))
+                winreg.SetValueEx(key, "Proofcrow", 0, winreg.REG_SZ, "conhost.exe --headless " + subprocess.list2cmdline([*_command(), "start"]))
             else:
                 try:
-                    winreg.DeleteValue(key, "Raven")
+                    winreg.DeleteValue(key, "Proofcrow")
                 except FileNotFoundError:
                     pass
         return "Proofcrow starts when you sign in to Windows." if on else "Proofcrow no longer starts by itself."
 
     unit, control = _unit(), shutil.which("systemctl")
     if not control:
-        raise RavenError("This system has no systemd, so start 'raven start' with whatever starts your other programs.", 501, "no_systemd")
+        raise ProofcrowError("This system has no systemd, so start 'proofcrow start' with whatever starts your other programs.", 501, "no_systemd")
     if on:
         unit.parent.mkdir(parents=True, exist_ok=True)
-        kept = {name: os.environ[name] for name in ("RAVEN_HOME",) if os.environ.get(name) and not os.environ.get("RAVEN_PLACE")}
+        kept = {name: os.environ[name] for name in ("PROOFCROW_HOME",) if os.environ.get(name) and not os.environ.get("PROOFCROW_PLACE")}
         unit.write_text(SERVICE.format(command=" ".join(_quoted(part) for part in _command()),
                                        environment="".join(f'Environment={_quoted(f"{name}={value}")}\n' for name, value in kept.items())), "utf-8")
     elif not unit.exists():
@@ -82,11 +82,11 @@ def switch(on: bool, now: bool = True) -> str:
     for step in steps:
         done = subprocess.run([control, "--user", *step], capture_output=True, text=True, timeout=60)
         if done.returncode and on:
-            raise RavenError(f"systemd didn't take it: {done.stderr.strip()}", 500, "autostart_failed")
+            raise ProofcrowError(f"systemd didn't take it: {done.stderr.strip()}", 500, "autostart_failed")
     if not on:
         unit.unlink(missing_ok=True)
         subprocess.run([control, "--user", "daemon-reload"], capture_output=True, timeout=60)
-    return "Proofcrow runs now, and starts when you sign in. Its log: journalctl --user -u raven" if on else "Proofcrow no longer starts by itself."
+    return "Proofcrow runs now, and starts when you sign in. Its log: journalctl --user -u proofcrow" if on else "Proofcrow no longer starts by itself."
 
 
 def _quoted(text: str) -> str:

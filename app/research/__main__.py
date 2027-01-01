@@ -23,7 +23,7 @@ import os
 import sys
 
 from app import offline
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.research import claims, explore, review
 from app.research.find import Research, Source, estimate, every, folder_of
 from app.research.request import KINDS
@@ -32,7 +32,7 @@ from app.research.sort import STOPS, stops
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(prog=os.environ.get("PROOFCROW_COMMAND"), description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("request", nargs="?", help="what you want to know about, in your own words")
     parser.add_argument("--start", action="append", default=[], metavar="ADDRESS", help="a page or site to begin with")
     parser.add_argument("--without", action="append", default=[], metavar="SITE", help="a site you don't want")
@@ -57,7 +57,7 @@ def main() -> int:
             run = Research.load(folder)
             print(f"{folder.name}: {run.subject.about}, {len(run.sources)} pages, {run.state}")
         if not every():
-            print('Nothing is researched yet. Begin with: raven research "what you want to know"')
+            print('Nothing is researched yet. Begin with: proofcrow research "what you want to know"')
         return 0
     if given.collect:
         if not given.into or not given.pages:
@@ -102,7 +102,7 @@ def main() -> int:
         if service():
             print(f"{cost.searches} searches at most with {service().title}. {cost}")
         elif not given.start:
-            raise RavenError("Proofcrow has no search service yet. Choose one with: raven set SEARCH_SERVICE tavily (or exa, brave, searxng). "
+            raise ProofcrowError("Proofcrow has no search service yet. Choose one with: proofcrow set SEARCH_SERVICE tavily (or exa, brave, searxng). "
                              "Without one, give it pages to begin with: --start https://example.com", 400, "no_search_service")
         else:
             print("No search service is set, so Proofcrow only follows links from the pages you gave.")
@@ -121,7 +121,7 @@ def main() -> int:
     try:
         run.run(lambda said: print(f"  {said}", flush=True))
     except KeyboardInterrupt:
-        print(f"\nStopped. Go on with: raven research --go-on {run.folder.name}")
+        print(f"\nStopped. Go on with: proofcrow research --go-on {run.folder.name}")
         return 130
     judge(run, given)
     show(run)
@@ -155,7 +155,7 @@ def _numbered(run: Research, wanted: list[str]) -> list[Source]:
     for each in wanted:
         first, _, last = each.partition("-")
         if not first.isdigit() or last and not last.isdigit() or not 0 < int(first) <= int(last or first) <= len(run.sources):
-            raise RavenError(f"There is no page '{each}'. The numbers go from 1 to {len(run.sources)}.", 400, "no_such_page")
+            raise ProofcrowError(f"There is no page '{each}'. The numbers go from 1 to {len(run.sources)}.", 400, "no_such_page")
         chosen += run.sources[int(first) - 1:int(last or first)]
     return chosen
 
@@ -206,5 +206,5 @@ def _agreed(question: str) -> bool:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except RavenError as error:
+    except ProofcrowError as error:
         sys.exit(f"✗ {error.message}")

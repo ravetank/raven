@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import api, controls, restarting, store
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import explained, in_words, own, settings
 
 
@@ -98,7 +98,7 @@ def test_a_value_that_cannot_work_is_not_kept(app, name, said, told):
 def test_a_port_that_is_taken_is_not_kept(app):
     taken = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
     try:
-        with pytest.raises(RavenError, match="already"):
+        with pytest.raises(ProofcrowError, match="already"):
             controls.save({"API_PORT": str(taken.server_address[1])})
     finally:
         taken.server_close()
@@ -168,10 +168,10 @@ def test_another_device_cannot_open_the_door_wider(app, monkeypatch):
 
 
 def test_what_the_environment_sets_is_said(app, monkeypatch):
-    monkeypatch.setenv("RAVEN_HOST", "0.0.0.0")
+    monkeypatch.setenv("PROOFCROW_HOST", "0.0.0.0")
     monkeypatch.setattr(settings, "API_HOST", "0.0.0.0")
     one = next(each for each in controls.everything()["settings"] if each["name"] == "API_HOST")
-    assert "RAVEN_HOST" in one["fixed"] and one["value"] == "0.0.0.0"
+    assert "PROOFCROW_HOST" in one["fixed"] and one["value"] == "0.0.0.0"
 
 
 # ── setups ─────────────────────────────────────────────────────────────────────
@@ -187,7 +187,7 @@ def test_a_setup_says_what_it_would_change_before_it_does(app):
     assert mine() == {"RERANK_TOP_N": 20, "API_KEY": "door"}
     assert controls.compare("Mine")["changes"] == []
     controls.drop_setup("Mine")
-    with pytest.raises(RavenError):
+    with pytest.raises(ProofcrowError):
         controls.compare("Mine")
 
 
@@ -207,7 +207,7 @@ def test_a_file_goes_out_and_comes_back(app):
     controls.save({"RERANK_TOP_N": None, "ANSWER_OPTIONS": None})
     told = controls.compare(text=text + 'API_KEY = "x"\nNOT_THERE = 1\nTEMPERATURE = 9\n')
     assert {each["name"] for each in told["changes"]} == {"RERANK_TOP_N", "ANSWER_OPTIONS"} and len(told["left_out"]) == 3
-    with pytest.raises(RavenError, match="doesn’t hold"):
+    with pytest.raises(ProofcrowError, match="doesn’t hold"):
         controls.compare(text="hello there")
 
 
@@ -272,7 +272,7 @@ def test_a_choice_is_tried_before_it_is_kept(app, server):
 
 # ── a setting that keeps Proofcrow from starting ───────────────────────────────────
 
-def test_raven_goes_back_to_settings_that_worked(app, monkeypatch, capsys):
+def test_proofcrow_goes_back_to_settings_that_worked(app, monkeypatch, capsys):
     ends, began = [restarting.AGAIN, 1, 0], []
 
     class Service:

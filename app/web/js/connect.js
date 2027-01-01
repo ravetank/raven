@@ -77,7 +77,7 @@ export async function show(page) {
     if (now.open) {
       get('connections/phones').then((told) => { if (!ended) device(inside, told); }).catch((error) => { inside.replaceChildren(h('p', { class: 'warned' }, error.message)); });
     }
-    return h('section', { class: 'card stack' }, h('h2', {}, 'Phones and other computers'), toggle('network', 'Reach it from your home network', now.host_set_outside ? 'The variable RAVEN_HOST sets this, so it can’t be changed here.' : about, now.open_next, (on) => set('API_HOST', on ? '0.0.0.0' : '127.0.0.1'), now.host_set_outside), inside);
+    return h('section', { class: 'card stack' }, h('h2', {}, 'Phones and other computers'), toggle('network', 'Reach it from your home network', now.host_set_outside ? 'The variable PROOFCROW_HOST sets this, so it can’t be changed here.' : about, now.open_next, (on) => set('API_HOST', on ? '0.0.0.0' : '127.0.0.1'), now.host_set_outside), inside);
   }
 
   function device(inside, told) {
@@ -86,7 +86,7 @@ export async function show(page) {
       h('p', {}, 'Point a phone’s camera at the code. It opens there, and keeps the key. The code holds the key too, so show it only to people who may see your documents.'),
       h('div', { class: 'stack tight' }, h('h3', {}, 'Or type the address'), paste(told.address, 'the address for other devices')),
       h('div', { class: 'stack tight' }, h('h3', {}, 'The key'), h('div', { class: 'row' }, key, shown, button('Copy', async () => { await copy(told.key); say('Copied.'); }, 'btn bare', { 'aria-label': 'Copy the key' }))),
-      told.own_key ? h('p', { class: 'soft' }, 'You chose this key yourself, in the settings or as RAVEN_API_KEY.') : h('div', {}, button('Make a new key', () => {
+      told.own_key ? h('p', { class: 'soft' }, 'You chose this key yourself, in the settings or as PROOFCROW_API_KEY.') : h('div', {}, button('Make a new key', () => {
         const made = dialog('Make a new key?', [h('p', {}, 'Every device and app outside this computer then has to be given the new one. Links to your documents that you passed on stop working.'), h('div', { class: 'row' }, button('Make it', async () => { device(inside, await post('connections/phones/key')); made.close(); say('There is a new key.'); }, 'btn go'), h('button', { type: 'button', class: 'btn', onclick: () => made.close() }, 'Keep the one there is'))]);
       }, 'btn bare')))) : h('p', { class: 'warned' }, 'This computer isn’t in a network at the moment.'),
     h('p', { class: 'soft' }, 'What goes through your network isn’t encrypted, so do this only at home or in another network that you trust. Windows may ask once whether to let it through: allow it for private networks.'));

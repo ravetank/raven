@@ -16,24 +16,24 @@ LOCAL = "http://localhost:8765"
 
 
 @pytest.fixture
-def raven_with(raven, monkeypatch):
+def proofcrow_with(proofcrow, monkeypatch):
     """Proofcrow, restarted with other settings."""
     def restart(**settings):
         for name, value in settings.items():
-            monkeypatch.setattr(raven.settings, name, value)
-        raven.load()
-        return raven
+            monkeypatch.setattr(proofcrow.settings, name, value)
+        proofcrow.load()
+        return proofcrow
     return restart
 
 
-def client_for(raven, address=LOCAL):
+def client_for(proofcrow, address=LOCAL):
     from fastapi.testclient import TestClient
 
-    return TestClient(raven.api.app, base_url=address)
+    return TestClient(proofcrow.api.app, base_url=address)
 
 
-def key_of(raven) -> str:
-    return (raven.data / "api_key").read_text()
+def key_of(proofcrow) -> str:
+    return (proofcrow.data / "api_key").read_text()
 
 
 # ── the key ──────────────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ def test_other_computers_need_the_key(filled, method, path):
             assert key_of(filled) not in response.text
 
 
-def test_the_key_opens_raven_to_other_computers(filled):
+def test_the_key_opens_proofcrow_to_other_computers(filled):
     with client_for(filled, "http://192.168.1.20:8765") as client:
         client.get("/v1/models")
         response = client.get("/v1/models", headers={"Authorization": f"Bearer {key_of(filled)}"})
@@ -68,24 +68,24 @@ def test_the_key_opens_raven_to_other_computers(filled):
 
 def test_a_simple_health_check_needs_no_key(filled):
     with client_for(filled, "http://192.168.1.20:8765") as client:
-        assert client.get("/health").json() == {"status": "ok", "service": "local-rag"}
+        assert client.get("/health").json() == {"status": "ok", "service": "local-rag", "product": "proofcrow"}
 
 
-def test_raven_keeps_the_key_it_made(raven):
-    first = raven.api.access.get_key()
-    raven.load()
-    assert raven.api.access.get_key() == first
+def test_proofcrow_keeps_the_key_it_made(proofcrow):
+    first = proofcrow.api.access.get_key()
+    proofcrow.load()
+    assert proofcrow.api.access.get_key() == first
     assert len(first) >= 43
     if sys.platform != "win32":
-        assert stat.S_IMODE((raven.data / "api_key").stat().st_mode) == 0o600
+        assert stat.S_IMODE((proofcrow.data / "api_key").stat().st_mode) == 0o600
 
 
-def test_a_key_of_your_own_is_always_asked_for(raven_with):
-    raven = raven_with(API_KEY="my own key")
-    with client_for(raven) as client:
+def test_a_key_of_your_own_is_always_asked_for(proofcrow_with):
+    proofcrow = proofcrow_with(API_KEY="my own key")
+    with client_for(proofcrow) as client:
         assert client.get("/v1/models").status_code == 401
         assert client.get("/v1/models", headers={"Authorization": "Bearer my own key"}).status_code == 200
-    assert not (raven.data / "api_key").exists()
+    assert not (proofcrow.data / "api_key").exists()
 
 
 def test_an_empty_key_file_lets_nobody_in(filled):
@@ -97,7 +97,7 @@ def test_an_empty_key_file_lets_nobody_in(filled):
 
 
 @pytest.mark.parametrize("headers", [
-    {"X-Forwarded-For": "203.0.113.9"}, {"Forwarded": "for=203.0.113.9"}, {"Host": "raven.example.com"}, {"Host": ""},
+    {"X-Forwarded-For": "203.0.113.9"}, {"Forwarded": "for=203.0.113.9"}, {"Host": "proofcrow.example.com"}, {"Host": ""},
 ])
 def test_a_forwarded_request_does_not_pass_for_a_local_one(filled, headers):
     with client_for(filled) as client:
@@ -182,9 +182,9 @@ def test_apps_on_this_computer_work_in_a_browser(filled, origin):
     assert response.headers["access-control-allow-origin"] == origin
 
 
-def test_a_listed_website_is_let_in(raven_with):
-    raven = raven_with(ALLOWED_ORIGINS=["https://chat.example.com"])
-    with client_for(raven) as client:
+def test_a_listed_website_is_let_in(proofcrow_with):
+    proofcrow = proofcrow_with(ALLOWED_ORIGINS=["https://chat.example.com"])
+    with client_for(proofcrow) as client:
         response = client.get("/v1/models", headers={"Origin": "https://chat.example.com"})
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "https://chat.example.com"
@@ -206,32 +206,32 @@ def test_a_folder_name_is_never_used_as_a_path(filled, name):
     assert response.status_code in (400, 404)
 
 
-def test_links_to_private_files_are_skipped(raven, capsys):
+def test_links_to_private_files_are_skipped(proofcrow, capsys):
     """A repository can hold a link to a file that only exists on the reader's computer."""
-    private = raven.data.parent / "private.txt"
+    private = proofcrow.data.parent / "private.txt"
     private.write_text("the hidden diary")
-    (raven.data.parent / "private.json").write_text(json.dumps({"title": "the hidden title"}))
-    raven.write("notes", "good.md", "# Good\n\npublic words")
-    raven.write("notes", "other.md", "# Other\n\nmore public words")
-    link(raven.raw / "notes" / "bad.md", private)
-    link(raven.raw / "notes" / "other.meta.json", raven.data.parent / "private.json")
-    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
+    (proofcrow.data.parent / "private.json").write_text(json.dumps({"title": "the hidden title"}))
+    proofcrow.write("notes", "good.md", "# Good\n\npublic words")
+    proofcrow.write("notes", "other.md", "# Other\n\nmore public words")
+    link(proofcrow.raw / "notes" / "bad.md", private)
+    link(proofcrow.raw / "notes" / "other.meta.json", proofcrow.data.parent / "private.json")
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
 
-    assert "hidden" not in str(raven.passages("notes"))
+    assert "hidden" not in str(proofcrow.passages("notes"))
     assert "bad.md was skipped" in capsys.readouterr().out
 
 
-def test_a_linked_folder_has_to_be_allowed(raven_with, raven):
-    elsewhere = raven.data.parent / "elsewhere"
+def test_a_linked_folder_has_to_be_allowed(proofcrow_with, proofcrow):
+    elsewhere = proofcrow.data.parent / "elsewhere"
     elsewhere.mkdir()
     (elsewhere / "a.md").write_text("# A\n\nkept on another drive")
-    raven.raw.mkdir(parents=True, exist_ok=True)
-    link(raven.raw / "linked", elsewhere, folder=True)
-    with client_for(raven) as client:
+    proofcrow.raw.mkdir(parents=True, exist_ok=True)
+    link(proofcrow.raw / "linked", elsewhere, folder=True)
+    with client_for(proofcrow) as client:
         response = client.post("/v1/ingest", json={"corpus": "linked"})
     assert response.status_code == 403
     assert "ALLOWED_FOLDERS" in response.json()["error"]["message"]
 
-    raven = raven_with(ALLOWED_FOLDERS=[str(elsewhere)])
-    with client_for(raven) as client:
+    proofcrow = proofcrow_with(ALLOWED_FOLDERS=[str(elsewhere)])
+    with client_for(proofcrow) as client:
         assert client.post("/v1/ingest", json={"corpus": "linked"}).json()["vectors"] == 1

@@ -691,7 +691,7 @@ def test_connections(settings_page, changing):
 
     page.get_by_role("button", name="Connect LM Studio").click()
     expect(page.get_by_text("Can search everything. Hasn’t asked anything yet.")).to_be_visible()
-    assert "raven" in json.loads((home / "person" / ".lmstudio" / "mcp.json").read_text("utf-8"))["mcpServers"]
+    assert "proofcrow" in json.loads((home / "person" / ".lmstudio" / "mcp.json").read_text("utf-8"))["mcpServers"]
     page.get_by_role("button", name="Change what LM Studio may search").click()
     looks_right(page, "connections-choose")
     page.get_by_label("Everything, also what you add later").uncheck()
@@ -720,7 +720,7 @@ def test_a_phone_brings_the_key_in_its_address(browser, changing):
     opened = _opened(browser, f"{changing[0]}#/key/{'k' * 43}")
     page = next(opened)
     expect(page.locator("#question")).to_be_visible()
-    assert page.evaluate("[localStorage.getItem('raven-key'), location.hash]") == ["k" * 43, "#/"]
+    assert page.evaluate("[localStorage.getItem('proofcrow-key'), location.hash]") == ["k" * 43, "#/"]
     next(opened, None)
 
 
@@ -740,7 +740,7 @@ def test_light_is_a_choice_and_dark_comes_back(settings_page):
 
 
 def test_an_answer_in_light(page):
-    page.evaluate("localStorage.setItem('raven-look', 'light'); dispatchEvent(new Event('raven-look'))")
+    page.evaluate("localStorage.setItem('proofcrow-look', 'light'); dispatchEvent(new Event('proofcrow-look'))")
     looks_right(page, "light-home")
     ask(page, "How do I change the filter?", "Papers")
     answered(page)

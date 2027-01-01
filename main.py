@@ -1,7 +1,7 @@
 """
 main.py
 Starts Proofcrow for chat apps and assistants: uv run python main.py
-It is the same as "raven start".
+It is the same as "proofcrow start".
 """
 
 import sys

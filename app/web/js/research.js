@@ -23,8 +23,8 @@ export async function show(page, id = '', part = '', ...rest) {
 // ── a new one, and the earlier ones ──
 
 async function begin(page, words = '', parent = '') {
-  const given = sessionStorage.getItem('raven-research');
-  if (given) { sessionStorage.removeItem('raven-research'); ({ words = '', parent = '' } = JSON.parse(given)); }
+  const given = sessionStorage.getItem('proofcrow-research');
+  if (given) { sessionStorage.removeItem('proofcrow-research'); ({ words = '', parent = '' } = JSON.parse(given)); }
   const { research: earlier } = await get(R);
   const field = h('textarea', { id: 'wanted', rows: 2, value: words, placeholder: 'Everything about getting the most out of my Tern 3 on version 3.4, not the older Terns', onkeydown: (event) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); } } });
   const starts = h('textarea', { id: 'starts', rows: 2, placeholder: 'https://example.com/a-good-page', spellcheck: 'false' }), without = h('textarea', { id: 'without', rows: 1, placeholder: 'example.com', spellcheck: 'false' });
@@ -53,7 +53,7 @@ async function begin(page, words = '', parent = '') {
 
 /** Go to a new research with these words in the field. */
 export function lookInto(words, parent = '') {
-  sessionStorage.setItem('raven-research', JSON.stringify({ words, parent }));
+  sessionStorage.setItem('proofcrow-research', JSON.stringify({ words, parent }));
   if (location.hash === '#/research') dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/research';
 }
 

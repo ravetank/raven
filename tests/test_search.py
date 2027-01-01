@@ -6,8 +6,8 @@ from app import ordering
 
 
 
-def search(raven, collection, question, **options):
-    return raven.retriever.HybridRetriever(collection).retrieve(question, **options)
+def search(proofcrow, collection, question, **options):
+    return proofcrow.retriever.HybridRetriever(collection).retrieve(question, **options)
 
 
 def test_the_best_match_comes_first(filled):
@@ -59,34 +59,34 @@ def test_strange_finds_have_an_order_too(finds):
     assert all(0 < fit < 1 for fit in ordering.fits("ab", [(finds, finds)], None, ordering.Weights(2, 1)).values())
 
 
-def test_a_rebuild_of_the_same_size_serves_the_new_text(raven):
-    raven.add("notes", {"a.md": "# Voltage\n\nThe old setting was 1.35 volts."})
-    search(raven, "notes", "voltage setting")
-    raven.add("notes", {"a.md": "# Voltage\n\nThe new setting is 1.40 volts."}, reset=True)
-    texts = [hit.text for hit in search(raven, "notes", "voltage setting")]
+def test_a_rebuild_of_the_same_size_serves_the_new_text(proofcrow):
+    proofcrow.add("notes", {"a.md": "# Voltage\n\nThe old setting was 1.35 volts."})
+    search(proofcrow, "notes", "voltage setting")
+    proofcrow.add("notes", {"a.md": "# Voltage\n\nThe new setting is 1.40 volts."}, reset=True)
+    texts = [hit.text for hit in search(proofcrow, "notes", "voltage setting")]
     assert any("1.40" in text for text in texts)
     assert not any("1.35" in text for text in texts)
 
 
-def test_no_blank_passages_after_a_rebuild(raven):
-    raven.add("notes", {"a.md": "# Voltage\n\nThe old setting was 1.35 volts."})
-    search(raven, "notes", "voltage setting")
-    raven.add("notes", {"a.md": "# Voltage\n\nThe new setting is 1.40 volts."}, reset=True)
-    assert all(hit.text.strip() for hit in search(raven, "notes", "voltage setting"))
+def test_no_blank_passages_after_a_rebuild(proofcrow):
+    proofcrow.add("notes", {"a.md": "# Voltage\n\nThe old setting was 1.35 volts."})
+    search(proofcrow, "notes", "voltage setting")
+    proofcrow.add("notes", {"a.md": "# Voltage\n\nThe new setting is 1.40 volts."}, reset=True)
+    assert all(hit.text.strip() for hit in search(proofcrow, "notes", "voltage setting"))
 
 
-def test_the_reranker_can_read_a_whole_passage(raven):
-    assert raven.settings.CHUNK_SIZE <= raven.settings.RERANKER_MAX_LENGTH
+def test_the_reranker_can_read_a_whole_passage(proofcrow):
+    assert proofcrow.settings.CHUNK_SIZE <= proofcrow.settings.RERANKER_MAX_LENGTH
 
 
 @pytest.mark.parametrize("question", ["lorebook?", "(lorebook)", "lorebook, please"])
-def test_punctuation_does_not_hide_a_keyword(raven, question):
-    raven.add("notes", {
+def test_punctuation_does_not_hide_a_keyword(proofcrow, question):
+    proofcrow.add("notes", {
         "a.md": "# One\n\nThe lorebook holds entries",
         "b.md": "# Two\n\nThe regex script rewrites text",
         "c.md": "# Three\n\nThe theme sets colours",
     })
-    found = raven.store.Collection("notes", raven.settings.EMBED_MODEL).by_words(question, 5)
+    found = proofcrow.store.Collection("notes", proofcrow.settings.EMBED_MODEL).by_words(question, 5)
     assert [passage.file for passage in found] == ["a.md"]
 
 

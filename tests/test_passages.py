@@ -53,62 +53,62 @@ def test_long_texts_fit_and_nothing_is_lost(text):
 
 # ── what a passage is found by ───────────────────────────────────────────────
 
-def test_a_passage_is_found_by_its_title_and_headings(raven):
-    raven.write("notes", "a.md", "# Factory reset\n\nHold SHIFT and MENU.", {"title": "Tern 2 manual"})
-    raven.write("notes", "b.md", "# Factory reset\n\nPress the red button.", {"title": "Tern 3 manual"})
-    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    assert "Tern 2 manual\nFactory reset\n\n" in raven.ollama.embedded[0]
-    collection = raven.store.Collection("notes", raven.settings.EMBED_MODEL)
+def test_a_passage_is_found_by_its_title_and_headings(proofcrow):
+    proofcrow.write("notes", "a.md", "# Factory reset\n\nHold SHIFT and MENU.", {"title": "Tern 2 manual"})
+    proofcrow.write("notes", "b.md", "# Factory reset\n\nPress the red button.", {"title": "Tern 3 manual"})
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
+    assert "Tern 2 manual\nFactory reset\n\n" in proofcrow.ollama.embedded[0]
+    collection = proofcrow.store.Collection("notes", proofcrow.settings.EMBED_MODEL)
     assert collection.by_words("tern 3", 1)[0].file == "b.md"
-    raven.retriever.HybridRetriever("notes").retrieve("tern 2 reset")
-    assert any(seen.startswith("Tern 2 manual") for seen in raven.reranker.seen[-1])
+    proofcrow.retriever.HybridRetriever("notes").retrieve("tern 2 reset")
+    assert any(seen.startswith("Tern 2 manual") for seen in proofcrow.reranker.seen[-1])
 
 
-def with_notes(raven, monkeypatch):
-    for module in (raven.settings, raven.ingest):
+def with_notes(proofcrow, monkeypatch):
+    for module in (proofcrow.settings, proofcrow.ingest):
         monkeypatch.setattr(module, "PASSAGE_NOTES", True)
-    raven.model.answer = "<think>hmm</think> About the  Tern 2."
+    proofcrow.model.answer = "<think>hmm</think> About the  Tern 2."
 
 
-def test_notes_say_what_a_passage_is_about(raven, monkeypatch):
-    with_notes(raven, monkeypatch)
-    raven.write("notes", "a.md", "# One\n\nset it to 1.35 V\n\n# Two\n\nthe other", {"title": "Manual"})
-    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    found = raven.passages("notes")
+def test_notes_say_what_a_passage_is_about(proofcrow, monkeypatch):
+    with_notes(proofcrow, monkeypatch)
+    proofcrow.write("notes", "a.md", "# One\n\nset it to 1.35 V\n\n# Two\n\nthe other", {"title": "Manual"})
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
+    found = proofcrow.passages("notes")
     assert {p.details["note"] for p in found} == {"About the Tern 2."}
-    assert all("About the Tern 2." in text for text in raven.ollama.embedded)
-    assert "About" not in " ".join(raven.texts("notes"))
-    asked = json.dumps(raven.model.requests[0]["body"])
+    assert all("About the Tern 2." in text for text in proofcrow.ollama.embedded)
+    assert "About" not in " ".join(proofcrow.texts("notes"))
+    asked = json.dumps(proofcrow.model.requests[0]["body"])
     assert "1.35 V" in asked and "the other" in asked and "Manual" in asked, "the model has to see the document"
 
-    raven.model.requests.clear()
-    raven.write("notes", "b.md", "# New\n\nnew")
-    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    assert len(raven.model.requests) == 1, "only the new passage needs a note"
+    proofcrow.model.requests.clear()
+    proofcrow.write("notes", "b.md", "# New\n\nnew")
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
+    assert len(proofcrow.model.requests) == 1, "only the new passage needs a note"
 
 
-def test_a_stopped_ingest_keeps_its_notes(raven, monkeypatch):
-    with_notes(raven, monkeypatch)
-    raven.write("notes", "a.md", "\n\n".join(f"# Part {n}\n\ntext {n}" for n in range(12)))
-    raven.ollama.fail_after = 0
-    with pytest.raises(raven.ingest.RavenError):
-        raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    assert len(raven.model.requests) == 12
-    raven.model.requests.clear()
-    raven.ollama.fail_after = None
-    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    assert raven.model.requests == []
-    assert all(p.details["note"] for p in raven.passages("notes"))
+def test_a_stopped_ingest_keeps_its_notes(proofcrow, monkeypatch):
+    with_notes(proofcrow, monkeypatch)
+    proofcrow.write("notes", "a.md", "\n\n".join(f"# Part {n}\n\ntext {n}" for n in range(12)))
+    proofcrow.ollama.fail_after = 0
+    with pytest.raises(proofcrow.ingest.ProofcrowError):
+        proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
+    assert len(proofcrow.model.requests) == 12
+    proofcrow.model.requests.clear()
+    proofcrow.ollama.fail_after = None
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
+    assert proofcrow.model.requests == []
+    assert all(p.details["note"] for p in proofcrow.passages("notes"))
 
 
-def test_a_passage_without_a_note_is_still_stored(raven, monkeypatch):
-    with_notes(raven, monkeypatch)
-    raven.model.answer = ""
-    raven.add("notes", {"a.md": "# One\n\nalpha"})
-    assert raven.texts("notes") == ["# One\n\nalpha"]
+def test_a_passage_without_a_note_is_still_stored(proofcrow, monkeypatch):
+    with_notes(proofcrow, monkeypatch)
+    proofcrow.model.answer = ""
+    proofcrow.add("notes", {"a.md": "# One\n\nalpha"})
+    assert proofcrow.texts("notes") == ["# One\n\nalpha"]
 
 
-def test_a_long_document_is_read_in_stretches(raven, monkeypatch):
+def test_a_long_document_is_read_in_stretches(proofcrow, monkeypatch):
     from app import notes
 
     monkeypatch.setattr(notes, "NOTES_READ_TOKENS", 100)
@@ -150,11 +150,11 @@ def test_there_is_room_for_the_best_first():
     assert excerpts([], [], 100) == []
 
 
-def test_neighbours_become_one_text_without_repeats(raven):
+def test_neighbours_become_one_text_without_repeats(proofcrow):
     facts = [f"Fact number {n} says that part {n} weighs {n * 7} grams." for n in range(120)]
-    raven.add("notes", {"long.md": "# Long\n\n" + " ".join(facts)})
-    assert len(raven.texts("notes")) > 2
-    raven.ask("how much does part 30 weigh", model="notes")
-    said = raven.model.last_text
+    proofcrow.add("notes", {"long.md": "# Long\n\n" + " ".join(facts)})
+    assert len(proofcrow.texts("notes")) > 2
+    proofcrow.ask("how much does part 30 weigh", model="notes")
+    said = proofcrow.model.last_text
     assert said.count("[1] long title") == 1
     assert all(said.count(f"Fact number {n} ") <= 1 for n in range(120)) and "Fact number 30 " in said

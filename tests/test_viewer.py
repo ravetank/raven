@@ -6,13 +6,13 @@ import pytest
 
 
 @pytest.fixture
-def seen(raven):
+def seen(proofcrow):
     from app import viewer
 
-    folder = raven.raw / "papers"
+    folder = proofcrow.raw / "papers"
     folder.mkdir()
-    raven.look, raven.viewer, raven.folder = (lambda file, **more: viewer.look("papers", file, **more)), viewer, folder
-    return raven
+    proofcrow.look, proofcrow.viewer, proofcrow.folder = (lambda file, **more: viewer.look("papers", file, **more)), viewer, folder
+    return proofcrow
 
 
 def pdf(path, *pages, turned=0):

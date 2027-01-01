@@ -15,7 +15,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 from app import ingest, library, reading
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
 WIDEST = 2400        # dots across a page
@@ -245,14 +245,14 @@ def _opened(original: Path):
     try:
         return _Pdf(original) if original.suffix.lower() == ".pdf" else _Pictures(original)
     except ImportError as error:
-        raise RavenError("The parts of Proofcrow that show pages aren't installed.", 501, "no_pages") from error
+        raise ProofcrowError("The parts of Proofcrow that show pages aren't installed.", 501, "no_pages") from error
 
 
 @functools.lru_cache(maxsize=32)
 def _drawn(original: Path, changed: int, page: int, width: int) -> bytes:
     with _opened(original) as pages:
         if not 1 <= page <= len(pages):
-            raise RavenError(f"This document has no page {page}.", 404, "no_page")
+            raise ProofcrowError(f"This document has no page {page}.", 404, "no_page")
         picture = pages.draw(page, width)
     packed = io.BytesIO()
     picture.save(packed, "WEBP", quality=88, method=2)
@@ -263,7 +263,7 @@ def picture(folder: str, file: str, page: int, width: int) -> bytes:
     """A page as it looks."""
     original = ingest.original_of(ingest.find_document(folder, file))
     if not original or original.suffix.lower() not in {".pdf", *PICTURES}:
-        raise RavenError("This document has no pages to show.", 404, "no_pages")
+        raise ProofcrowError("This document has no pages to show.", 404, "no_pages")
     return _drawn(original, original.stat().st_mtime_ns, page, min(max(width, 200), WIDEST))
 
 

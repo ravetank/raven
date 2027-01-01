@@ -1,5 +1,5 @@
 [project]
-name = "rag"
+name = "proofcrow"
 version = "0.1.0"
 description = "Proofcrow: ask questions of your own documents, answered on your own computer"
 readme = "README.md"

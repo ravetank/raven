@@ -35,15 +35,15 @@ def lists_facts(body: dict) -> str:
 
 
 @pytest.fixture
-def studio(raven):
-    raven.model.answer = lists_facts
-    raven.add("studio", {"notes.md": NOTES, "tern-2.md": MANUAL_2, "tern-3.md": MANUAL_3})
-    raven.facts = sys.modules["app.facts"]
-    return raven
+def studio(proofcrow):
+    proofcrow.model.answer = lists_facts
+    proofcrow.add("studio", {"notes.md": NOTES, "tern-2.md": MANUAL_2, "tern-3.md": MANUAL_3})
+    proofcrow.facts = sys.modules["app.facts"]
+    return proofcrow
 
 
-def held(raven, folder="studio") -> set[str]:
-    return {f.as_text for f in raven.store.facts_of(folder, raven.settings.EMBED_MODEL)}
+def held(proofcrow, folder="studio") -> set[str]:
+    return {f.as_text for f in proofcrow.store.facts_of(folder, proofcrow.settings.EMBED_MODEL)}
 
 
 # ── what counts as a fact ──────────────────────────────────────────────────────
@@ -187,15 +187,15 @@ def small_reader(studio, monkeypatch):
 
 
 def test_one_document_leads_to_the_next(small_reader):
-    raven, engine = small_reader
+    proofcrow, engine = small_reader
 
     def says_where(body):
         number = re.search(r"\[(\d)\] tern-2 title", body["messages"][-1]["content"])[1]
         return f"3 years [{number}]."
 
-    raven.model.answer = says_where
+    proofcrow.model.answer = says_where
     reply = engine.query_with_sources("What is the warranty of the synth that Priya bought?")
-    prompt = raven.model.last["messages"][-1]["content"]
+    prompt = proofcrow.model.last["messages"][-1]["content"]
     assert "| Tern 2 |  | warranty | 3 years |  | The Tern 2 has a warranty of 3 years. |" in prompt
     assert "Facts from this document" in prompt and "never combine a value of one with that of another" in prompt
     cited = reply["citations"][0]
@@ -203,24 +203,24 @@ def test_one_document_leads_to_the_next(small_reader):
 
 
 def test_facts_can_be_left_out(small_reader, monkeypatch):
-    raven, engine = small_reader
-    monkeypatch.setattr(raven.query, "CONNECT_FACTS", False)
+    proofcrow, engine = small_reader
+    monkeypatch.setattr(proofcrow.query, "CONNECT_FACTS", False)
     engine.query("What is the warranty of the synth that Priya bought?")
-    assert "Facts from this document" not in raven.model.last_text
+    assert "Facts from this document" not in proofcrow.model.last_text
 
 
 def test_a_fact_from_a_document_that_changed_is_not_used(small_reader):
-    raven, engine = small_reader
-    raven.write("studio", "tern-2.md", "# Tern 2 manual\n\nThis page is empty now.", {"title": "tern-2 title"})
-    raven.ingest.ingest_corpus(raven.raw / "studio", "studio")
+    proofcrow, engine = small_reader
+    proofcrow.write("studio", "tern-2.md", "# Tern 2 manual\n\nThis page is empty now.", {"title": "tern-2 title"})
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "studio", "studio")
     engine.query("What is the warranty of the synth that Priya bought?")
-    assert "3 years" not in raven.model.last_text
+    assert "3 years" not in proofcrow.model.last_text
 
 
 def test_a_question_in_quotation_marks_finds_facts_as_well(small_reader):
-    raven, engine = small_reader
+    proofcrow, engine = small_reader
     engine.query('"What is the warranty of the synth that Priya bought?"')
-    assert "Facts from this document" in raven.model.last_text
+    assert "Facts from this document" in proofcrow.model.last_text
 
 
 def test_without_facts_nothing_changes(filled):
@@ -246,7 +246,7 @@ def test_the_reader_is_told_what_is_known_about_the_document(studio):
 
 
 def test_a_guided_search_looks_up_facts_for_what_is_missing(small_reader, monkeypatch):
-    raven, engine = small_reader
+    proofcrow, engine = small_reader
     looked, connect = [], engine.retriever.connect
 
     def follow(question, *others):
@@ -254,7 +254,7 @@ def test_a_guided_search_looks_up_facts_for_what_is_missing(small_reader, monkey
         return connect(question, *others)
 
     monkeypatch.setattr(engine.retriever, "connect", follow)
-    raven.model.answer = json.dumps({"missing": "the voltage", "searches": ["Tern 3 power supply"], "useful": []})
+    proofcrow.model.answer = json.dumps({"missing": "the voltage", "searches": ["Tern 3 power supply"], "useful": []})
     engine.query("What is on loan?")
     assert looked[0] == "What is on loan?" and looked[-1] == "What is on loan?\nTern 3 power supply"
 
@@ -276,14 +276,14 @@ def counting(body: dict) -> str:
 
 
 @pytest.fixture
-def terns(raven):
+def terns(proofcrow):
     from fastapi.testclient import TestClient
 
-    raven.model.answer = counting
-    raven.add("synths", {f"tern-{n}.md": f"# Tern {n} manual\n\nThe Tern {n} holds {n * 8} notes at once." for n in range(1, 9)})
-    raven.client = TestClient(raven.api.app, base_url="http://localhost", client=("127.0.0.1", 50000))
-    raven.facts = sys.modules["app.facts"]
-    return raven
+    proofcrow.model.answer = counting
+    proofcrow.add("synths", {f"tern-{n}.md": f"# Tern {n} manual\n\nThe Tern {n} holds {n * 8} notes at once." for n in range(1, 9)})
+    proofcrow.client = TestClient(proofcrow.api.app, base_url="http://localhost", client=("127.0.0.1", 50000))
+    proofcrow.facts = sys.modules["app.facts"]
+    return proofcrow
 
 
 def test_the_app_collects_shows_and_forgets(terns):

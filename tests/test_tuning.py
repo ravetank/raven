@@ -11,15 +11,15 @@ FACTS = [f"The valve number {n} opens at {n + 20} degrees and closes at {n + 10}
 
 
 @pytest.fixture
-def pumps(raven):
-    raven.add("pumps", {f"{n}.md": f"# Pump {n}\n\n{fact * 3}" for n, fact in enumerate(FACTS)})
-    raven.tuning = importlib.reload(importlib.import_module("app.tuning"))
-    raven.here = raven.store.Collection("pumps", raven.settings.EMBED_MODEL)
-    return raven
+def pumps(proofcrow):
+    proofcrow.add("pumps", {f"{n}.md": f"# Pump {n}\n\n{fact * 3}" for n, fact in enumerate(FACTS)})
+    proofcrow.tuning = importlib.reload(importlib.import_module("app.tuning"))
+    proofcrow.here = proofcrow.store.Collection("pumps", proofcrow.settings.EMBED_MODEL)
+    return proofcrow
 
 
-def writes(raven, **said):
-    raven.tuning.complete = lambda messages, options: type("Answer", (), {"text": json.dumps(
+def writes(proofcrow, **said):
+    proofcrow.tuning.complete = lambda messages, options: type("Answer", (), {"text": json.dumps(
         {"sentence": 0, "question": "", "answer": ""} | {name: each(messages[0]["content"]) if callable(each) else each for name, each in said.items()})})
 
 
@@ -49,12 +49,12 @@ def test_bad_questions_are_left_out(pumps, sentence, question, answer):
     assert list(pumps.tuning.questions_about(pumps.here, 5)) == []
 
 
-def test_a_table_of_contents_is_never_asked_about(raven):
+def test_a_table_of_contents_is_never_asked_about(proofcrow):
     rows = "\n".join(f"|  | 3.{n} | Rectifier number {n} . . . . . . . . . . | . . . . . . . . 4{n} |" for n in range(1, 9))
-    raven.add("kit", {"manual.md": f"# Contents\n\n{rows}\n"})
+    proofcrow.add("kit", {"manual.md": f"# Contents\n\n{rows}\n"})
     tuning = importlib.reload(importlib.import_module("app.tuning"))
     tuning.complete = lambda *_: pytest.fail("there is nothing to ask about")
-    assert list(tuning.questions_about(raven.store.Collection("kit", raven.settings.EMBED_MODEL), 5)) == []
+    assert list(tuning.questions_about(proofcrow.store.Collection("kit", proofcrow.settings.EMBED_MODEL), 5)) == []
     assert not tuning.LEADERS.search("Wait ... then press START. It says 1.2.3.4 and 10 . 5")
 
 
@@ -71,8 +71,8 @@ def test_a_passage_of_a_small_collection_is_asked_about_in_several_ways(pumps):
     assert len({each.passage for each in asked[:12]}) == 12  # every passage once before any again
 
 
-def good_questions(raven):
-    writes(raven, sentence=1, question=lambda text: f"when does valve {number_in(text)} open?", answer="at so many degrees")
+def good_questions(proofcrow):
+    writes(proofcrow, sentence=1, question=lambda text: f"when does valve {number_in(text)} open?", answer="at so many degrees")
 
 
 def test_questions_are_kept_and_used_again_while_they_hold(pumps):
@@ -92,7 +92,7 @@ def test_questions_are_kept_and_used_again_while_they_hold(pumps):
 
 def test_a_collection_with_too_little_in_it_is_not_tuned(pumps):
     good_questions(pumps)
-    with pytest.raises(pumps.tuning.RavenError, match="only 12 good questions"):
+    with pytest.raises(pumps.tuning.ProofcrowError, match="only 12 good questions"):
         pumps.tuning.tune("pumps", 40, [], 2, lambda _: None)
 
 
@@ -162,26 +162,26 @@ def number_in_question(question):
 
 
 @pytest.fixture
-def forty(raven, monkeypatch):
+def forty(proofcrow, monkeypatch):
     """Enough passages, a usual reranker that is of no use, and a better one."""
-    monkeypatch.setattr(raven.settings, "RERANKER_MODEL", "poor")
-    monkeypatch.setattr(raven.settings, "MEANING_WEIGHT", 0.0)
-    monkeypatch.setattr(raven.settings, "WORDS_WEIGHT", 0.0)
-    raven.load()
-    raven.add("pumps", {f"{n}.md": f"# Pump {n}\n\n" + f"The valve number {n} opens at {n + 20} degrees and closes at {n + 10} degrees, because its spring is of kind {n}. " * 3 for n in range(45)})
-    raven.tuning = importlib.import_module("app.tuning")
-    good_questions(raven)
+    monkeypatch.setattr(proofcrow.settings, "RERANKER_MODEL", "poor")
+    monkeypatch.setattr(proofcrow.settings, "MEANING_WEIGHT", 0.0)
+    monkeypatch.setattr(proofcrow.settings, "WORDS_WEIGHT", 0.0)
+    proofcrow.load()
+    proofcrow.add("pumps", {f"{n}.md": f"# Pump {n}\n\n" + f"The valve number {n} opens at {n + 20} degrees and closes at {n + 10} degrees, because its spring is of kind {n}. " * 3 for n in range(45)})
+    proofcrow.tuning = importlib.import_module("app.tuning")
+    good_questions(proofcrow)
     known = {"poor": Random("poor"), "good": Names("good"), "slow": Names("slow", 0.02)}
-    raven.known = known
-    for module in (raven.tuning, raven.retriever):
+    proofcrow.known = known
+    for module in (proofcrow.tuning, proofcrow.retriever):
         monkeypatch.setattr(module, "get_reranker", lambda name="": known[name or "poor"])
-    monkeypatch.setattr(raven.tuning, "let_go", lambda name: None)
-    return raven
+    monkeypatch.setattr(proofcrow.tuning, "let_go", lambda name: None)
+    return proofcrow
 
 
-def command(raven, monkeypatch, *words):
-    monkeypatch.setattr("sys.argv", ["raven tune", *words])
-    return raven.tuning.main()
+def command(proofcrow, monkeypatch, *words):
+    monkeypatch.setattr("sys.argv", ["proofcrow tune", *words])
+    return proofcrow.tuning.main()
 
 
 def test_tuning_from_the_command_to_the_next_question(forty, monkeypatch, capsys):
@@ -218,7 +218,7 @@ def test_a_reranker_that_is_too_slow_here_is_not_taken(forty, monkeypatch, capsy
 def test_one_that_cannot_be_loaded_is_left_out(forty, monkeypatch, capsys):
     def load(name=""):
         if name == "missing":
-            raise forty.tuning.RavenError("It couldn't be downloaded.", 503, "reranker_unavailable")
+            raise forty.tuning.ProofcrowError("It couldn't be downloaded.", 503, "reranker_unavailable")
         return forty.known[name or "poor"]
 
     monkeypatch.setattr(forty.tuning, "get_reranker", load)

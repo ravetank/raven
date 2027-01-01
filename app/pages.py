@@ -24,7 +24,7 @@ from pydantic import Field
 
 from app import access, adding, answering, asking, autostart, connecting, controls, conversations, embedder, jobs, library, model_server, outside, product, restarting, setting_up, store, unanswered
 from app.answering import Answering
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import own, settings
 
 RUN = secrets.token_hex(4)  # another one after each start, so that the pages know the new Proofcrow from the old
@@ -67,7 +67,7 @@ def manifest() -> PlainTextResponse:
 def page_file(name: str) -> FileResponse:
     path = (WEB / name).resolve()
     if not path.is_relative_to(WEB) or path.suffix not in KINDS or not path.is_file():
-        raise RavenError("There is no such page.", 404, "not_found")
+        raise ProofcrowError("There is no such page.", 404, "not_found")
     return FileResponse(path, media_type=KINDS[path.suffix], headers=SAFE | {"Cache-Control": "no-cache"})
 
 
@@ -116,12 +116,12 @@ class Question(asking.Request):
 async def ask(asked: Question) -> StreamingResponse:
     """Answer a question, and tell on the way what is being done, a line of JSON for each piece of news."""
     if not asked.question.strip():
-        raise RavenError("There is no question yet.", 400, "no_question")
+        raise ProofcrowError("There is no question yet.", 400, "no_question")
     there = await run_in_threadpool(store.sizes)
     if not there:
-        raise RavenError("There are no documents yet. Add some first.", 404, "no_collections")
+        raise ProofcrowError("There are no documents yet. Add some first.", 404, "no_collections")
     if asked.collection != store.EVERYTHING and asked.collection not in there:
-        raise RavenError("This collection isn't there any more.", 404, "collection_not_found")
+        raise ProofcrowError("This collection isn't there any more.", 404, "collection_not_found")
     history = [turn for each in asked.before if each.answer.strip()
                for turn in ({"role": "user", "content": each.question}, {"role": "assistant", "content": each.answer})]
     if asked.collection != store.EVERYTHING:
@@ -213,13 +213,13 @@ def show_page(folder: str, file: str, page: int, width: int = 1400) -> Response:
 
 def _there(name: str) -> str:
     if name not in store.sizes():
-        raise RavenError("This collection isn't there any more.", 404, "collection_not_found")
+        raise ProofcrowError("This collection isn't there any more.", 404, "collection_not_found")
     return name
 
 
 def _not_busy(name: str) -> str:
     if jobs.is_changing(name):
-        raise RavenError(f"'{library.title_of(name)}' is being added to. Wait until that is done, or stop it.", 409, "collection_busy")
+        raise ProofcrowError(f"'{library.title_of(name)}' is being added to. Wait until that is done, or stop it.", 409, "collection_busy")
     return name
 
 
@@ -286,11 +286,11 @@ async def drop(to: str, file: str, request: Request) -> dict:
     """Take in one file that was dropped or chosen. A browser doesn't tell where it lies, so Proofcrow keeps a copy."""
     parts = [part for part in PurePosixPath(file.replace("\\", "/")).parts if part not in ("/", ".")]
     if not parts or any(part == ".." or ":" in part or part.startswith(".") or RESERVED.fullmatch(part) or part != part.rstrip(". ") or "\0" in part for part in parts):
-        raise RavenError(f"Proofcrow can't take in a file with this name: {file}", 400, "bad_name")
+        raise ProofcrowError(f"Proofcrow can't take in a file with this name: {file}", 400, "bad_name")
     folder = await run_in_threadpool(_drop_folder, to)
     there = folder.joinpath(*parts)
     if there.suffix.lower() not in _readable_kinds():
-        raise RavenError(f"Proofcrow can't read files that end in {there.suffix or 'nothing'}.", 415, "unreadable_kind")
+        raise ProofcrowError(f"Proofcrow can't read files that end in {there.suffix or 'nothing'}.", 415, "unreadable_kind")
     there.parent.mkdir(parents=True, exist_ok=True)
     unfinished, size = there.with_name(f"{there.name}.part"), 0
     try:
@@ -298,7 +298,7 @@ async def drop(to: str, file: str, request: Request) -> dict:
             async for some in request.stream():
                 size += len(some)
                 if size > LARGEST_FILE:
-                    raise RavenError("This file is larger than 4 GB.", 413, "too_large")
+                    raise ProofcrowError("This file is larger than 4 GB.", 413, "too_large")
                 await run_in_threadpool(out.write, some)
         unfinished.replace(there)
         await run_in_threadpool(adding.take_back, folder.name, there.resolve())
@@ -319,10 +319,10 @@ def add(wanted: Add, request: Request) -> dict:
     if wanted.dropped:
         return jobs.begin("files", str(_drop_folder(wanted.to)), wanted.to).as_dict()
     if not _is_here(request):
-        raise RavenError("Files on that computer can only be added there. Here, choose files to send.", 403, "not_here")
+        raise ProofcrowError("Files on that computer can only be added there. Here, choose files to send.", 403, "not_here")
     path = Path(wanted.path.strip().strip('"')).expanduser()
     if not wanted.path.strip() or not path.is_absolute() or not path.exists():
-        raise RavenError(f"There is nothing at {wanted.path.strip() or 'that place'}.", 404, "not_found")
+        raise ProofcrowError(f"There is nothing at {wanted.path.strip() or 'that place'}.", 404, "not_found")
     return jobs.begin("files", str(path), wanted.to).as_dict()
 
 
@@ -338,7 +338,7 @@ def update(name: str) -> dict:
     """Look again at the folders that a collection was made from."""
     places = library.places_of(_there(name))
     if not places:
-        raise RavenError("This collection wasn't made from folders on this computer.", 409, "nothing_to_update")
+        raise ProofcrowError("This collection wasn't made from folders on this computer.", 409, "nothing_to_update")
     return {"jobs": [jobs.begin("files", str(place), library.title_of(name)).as_dict() for place in places]}
 
 
@@ -456,7 +456,7 @@ def forget_facts(name: str) -> dict:
     from app import facts
 
     if _about_one(_there(name), "facts"):
-        raise RavenError("Facts are being collected here. Stop that first.", 409, "facts_running")
+        raise ProofcrowError("Facts are being collected here. Stop that first.", 409, "facts_running")
     for folder in store.folders_in(name):
         facts.forget(folder)
     return show_facts(name)
@@ -498,7 +498,7 @@ def use_the_other_way(name: str, wanted: First) -> dict:
 
     found = (ordering.seen(_there(name)) or {}).get("found")
     if wanted.first and not found:
-        raise RavenError("There is no other way to use yet. Try the search first.", 409, "not_tried")
+        raise ProofcrowError("There is no other way to use yet. Try the search first.", 409, "not_tried")
     ordering.keep(name, found if wanted.first else None)
     return show_quality(name)
 
@@ -512,7 +512,7 @@ def list_jobs() -> dict:
 def change_job(key: str, what: str) -> dict:
     do = {"pause": jobs.pause, "go": jobs.carry_on, "stop": jobs.stop}.get(what)
     if not do:
-        raise RavenError("Proofcrow can pause work, go on with it, or stop it.", 404, "not_found")
+        raise ProofcrowError("Proofcrow can pause work, go on with it, or stop it.", 404, "not_found")
     return do(key).as_dict()
 
 
@@ -529,7 +529,7 @@ def _kind_of(link: str) -> tuple[str, str]:
     except (httpx.InvalidURL, ValueError):
         url = None
     if not url or url.scheme not in ("http", "https") or "." not in url.host:
-        raise RavenError("This isn't the address of a page. It looks like https://example.com/guide", 400, "bad_address")
+        raise ProofcrowError("This isn't the address of a page. It looks like https://example.com/guide", 400, "bad_address")
     host, parts = url.host.removeprefix("www."), [part for part in url.path.split("/") if part]
     if host in ("youtube.com", "m.youtube.com", "youtu.be"):
         return "videos", address
@@ -545,7 +545,7 @@ def _videos_at(address: str) -> list[dict]:
         found = yt_fetch_metadata.fetch_metadata(address)
     except SystemExit as error:  # it is made to be a command of its own
         why = str(error) if not isinstance(error.code, int) else "YouTube gave no list of videos for this address"
-        raise RavenError(re.sub(r"^ERROR:\s*", "", why), 502, "videos_unreachable") from None
+        raise ProofcrowError(re.sub(r"^ERROR:\s*", "", why), 502, "videos_unreachable") from None
     return [each for each in found if each["id"]]
 
 
@@ -569,14 +569,14 @@ def look(wanted: Link) -> dict:
     sites = robots.Sites(False)
     with httpx.Client(headers=scraper.HEADERS, timeout=20, follow_redirects=True) as client:
         if reason := sites.refusal(client, address):
-            raise RavenError(f"This page can't be collected, because {reason}.", 403, "refused_by_site")
+            raise ProofcrowError(f"This page can't be collected, because {reason}.", 403, "refused_by_site")
         try:
             reply = client.get(address)
             reply.raise_for_status()
         except httpx.HTTPStatusError as error:
-            raise RavenError(f"The site answered with an error ({error.response.status_code}).", 502, "site_error") from error
+            raise ProofcrowError(f"The site answered with an error ({error.response.status_code}).", 502, "site_error") from error
         except httpx.HTTPError as error:
-            raise RavenError("Nothing answers at this address.", 502, "site_unreachable") from error
+            raise ProofcrowError("Nothing answers at this address.", 502, "site_unreachable") from error
     soup = BeautifulSoup(reply.text, "html.parser")
     links = scraper.discover_links(soup, str(reply.url), str(reply.url))
     page = scraper.extract_content(soup, address)
@@ -622,7 +622,7 @@ def restart() -> dict:
 def stop(request: Request) -> dict:
     """End Proofcrow. The window asks for it when it closes and had started Proofcrow itself."""
     if not _is_here(request):
-        raise RavenError("Only the computer that it runs on can stop it.", 403, "not_here")
+        raise ProofcrowError("Only the computer that it runs on can stop it.", 403, "not_here")
     restarting.stop()
     return {"stopping": True}
 
@@ -691,7 +691,7 @@ def drop_setup(name: str, request: Request) -> dict:
 
 @router.get("/app/api/settings/file")
 def settings_file() -> PlainTextResponse:
-    return PlainTextResponse(controls.as_file(), headers={"Content-Disposition": 'attachment; filename="raven-settings.toml"', "Cache-Control": "no-store"})
+    return PlainTextResponse(controls.as_file(), headers={"Content-Disposition": 'attachment; filename="proofcrow-settings.toml"', "Cache-Control": "no-store"})
 
 
 @router.post("/app/api/settings/jobs/{job}/models")
@@ -711,7 +711,7 @@ class Autostart(asking.Request):
 @router.post("/app/api/autostart")
 def set_autostart(wanted: Autostart, request: Request) -> dict:
     if not _is_here(request):
-        raise RavenError("This can only be changed on the computer that Proofcrow runs on.", 403, "not_here")
+        raise ProofcrowError("This can only be changed on the computer that Proofcrow runs on.", 403, "not_here")
     return {"said": autostart.switch(wanted.on, now=False), "on": autostart.is_on()}
 
 
@@ -719,7 +719,7 @@ def set_autostart(wanted: Autostart, request: Request) -> dict:
 
 def _only_here(request: Request) -> None:
     if not _is_here(request):
-        raise RavenError("This can only be done on the computer that Proofcrow runs on.", 403, "not_here")
+        raise ProofcrowError("This can only be done on the computer that Proofcrow runs on.", 403, "not_here")
 
 
 @router.get("/app/api/connections")
@@ -732,8 +732,8 @@ def connections(request: Request) -> dict:
         "leaves": [each | {"because": titles.get(each["setting"], "")} for each in outside.leaving()], "stays": outside.stays(), "on_the_web": outside.on_the_web(),
         "offline": settings.OFFLINE, "offline_next": bool(mine.get("OFFLINE", False)),
         "port": settings.API_PORT, "by_hand": connecting.by_hand() if here else None, "assistants": connecting.found() if here else [],
-        "open": connecting.is_open(), "open_next": not access.is_this_computer(os.environ.get("RAVEN_HOST") or mine.get("API_HOST", "127.0.0.1")),
-        "host_set_outside": bool(os.environ.get("RAVEN_HOST")),
+        "open": connecting.is_open(), "open_next": not access.is_this_computer(os.environ.get("PROOFCROW_HOST") or mine.get("API_HOST", "127.0.0.1")),
+        "host_set_outside": bool(os.environ.get("PROOFCROW_HOST")),
     }
 
 

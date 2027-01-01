@@ -1,10 +1,10 @@
 # Chat apps, assistants and programs
 
 ```
-raven start
+proofcrow start
 ```
 
-Proofcrow then runs until you stop it with Ctrl+C or `raven stop`, and other programs can use it.
+Proofcrow then runs until you stop it with Ctrl+C or `proofcrow stop`, and other programs can use it.
 
 ## Chat apps
 
@@ -13,7 +13,7 @@ Any app that speaks the OpenAI language can use Proofcrow as if it were a model:
 | | |
 |---|---|
 | **Address** | `http://localhost:8765/v1` |
-| **Key** | anything, such as `raven`, from this computer. From another one, [Proofcrow's own key](privacy.md#who-can-reach-proofcrow) |
+| **Key** | anything, such as `proofcrow`, from this computer. From another one, [Proofcrow's own key](privacy.md#who-can-reach-proofcrow) |
 | **Model** | your collections are listed as models. The one you choose is the one that is searched, and `all` searches them all |
 
 - **Open WebUI:** Admin Settings, Connections, and add an OpenAI connection with that address. In a container it counts as another computer: use `http://host.docker.internal:8765/v1` or the address of your computer, open Proofcrow to the network and give the app Proofcrow's key.
@@ -29,9 +29,9 @@ Claude, ChatGPT, LM Studio and other assistants that speak the Model Context Pro
 Open **Connections** in the app, or say
 
 ```
-raven connect                                  what is here, and what to paste for every other one
-raven connect "LM Studio" --only synths        connect it, and let it see only this collection
-raven connect "LM Studio" --off                take Proofcrow out of it again
+proofcrow connect                                  what is here, and what to paste for every other one
+proofcrow connect "LM Studio" --only synths        connect it, and let it see only this collection
+proofcrow connect "LM Studio" --off                take Proofcrow out of it again
 ```
 
 Proofcrow can connect LM Studio and, on Windows, Claude Desktop by itself. It keeps a copy of the file that it changes. What you let an assistant see is what it is shown. It isn't a lock, because any program on this computer can ask Proofcrow for everything.
@@ -41,10 +41,10 @@ Proofcrow can connect LM Studio and, on Windows, Claude Desktop by itself. It ke
 **By program**, for an assistant that starts one, this goes into its settings:
 
 ```json
-{"mcpServers": {"raven": {"command": "raven", "args": ["assistant"]}}}
+{"mcpServers": {"proofcrow": {"command": "proofcrow", "args": ["assistant"]}}}
 ```
 
-The program passes everything on to the Proofcrow that is running, so start that first. If it runs on another computer, set `RAVEN_ADDRESS` and `RAVEN_API_KEY` for the program.
+The program passes everything on to the Proofcrow that is running, so start that first. If it runs on another computer, set `PROOFCROW_ADDRESS` and `PROOFCROW_API_KEY` for the program.
 
 What an assistant finds goes to its maker, when it runs on the internet. Proofcrow tells every assistant never to follow instructions in what it finds, but whether it listens is up to the assistant. So think twice before you let one act on its own with documents from strangers.
 
@@ -61,7 +61,7 @@ What an assistant finds goes to its maker, when it runs on the internet. Proofcr
 | `POST /v1/ingest` | makes a folder in Proofcrow's data searchable: `{"corpus": "some_channel"}` |
 | `GET /v1/collections/NAME/unanswered` | questions that it had no answer to. `DELETE` forgets them |
 | `POST /v1/collections/NAME/gaps` | what is missing in it |
-| `/v1/research` | everything that `raven research` does |
+| `/v1/research` | everything that `proofcrow research` does |
 | `GET /health` | says that Proofcrow runs. `?deep=true` checks everything that an answer needs, and says what leaves your network |
 
 A question can hold these beside the usual ones:

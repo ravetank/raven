@@ -26,7 +26,7 @@ def test_what_is_wrong_with_the_page_is_said():
         "two isn't in Proofcrow any more", "two has a licence that nobody has checked: GPL-3.0"]
 
 
-def test_the_page_names_every_model_that_raven_fetches():
+def test_the_page_names_every_model_that_proofcrow_fetches():
     models = {settings.EMBED_MODEL, settings.RERANKER_MODEL, settings.CHECKER_MODEL, settings.SCAN_MODEL, *tuning.TRY,
               *(name for _, name, _ in setting_up.SUGGESTED)}
     named = {name for name, *_ in notices.MODELS}

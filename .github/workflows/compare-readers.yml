@@ -20,9 +20,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: raven-built-in, reader: raven-built-in, only: 6, packages: "docling" }
-          - { label: paddleocr-vl-1.8, reader: raven, serve: PaddleOCR-VL-1.8-GGUF, only: 2, looks: "scan photo", packages: "docling" }
-          - { label: paddleocr-vl-1.6, reader: raven, serve: PaddleOCR-VL-1.6-GGUF, only: 2, looks: "scan photo", packages: "docling" }
+          - { label: proofcrow-built-in, reader: proofcrow-built-in, only: 6, packages: "docling" }
+          - { label: paddleocr-vl-1.8, reader: proofcrow, serve: PaddleOCR-VL-1.8-GGUF, only: 2, looks: "scan photo", packages: "docling" }
+          - { label: paddleocr-vl-1.6, reader: proofcrow, serve: PaddleOCR-VL-1.6-GGUF, only: 2, looks: "scan photo", packages: "docling" }
           - { label: pymupdf, reader: pymupdf, only: 6, packages: "pymupdf==1.27.2.3" }
           - { label: surya-0.14.1, reader: surya, only: 2, looks: "photo", packages: "surya-ocr==0.14.1 transformers==4.53.3 pypdfium2" }
           - { label: granite-docling-2, reader: granite, only: 6, looks: "photo", packages: "transformers==5.27.1 torchvision docling-core pypdfium2" }

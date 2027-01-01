@@ -3,7 +3,7 @@
 import { count, h } from './dom.js';
 import { state } from './state.js';
 
-const PLACE = 'raven-search-in';
+const PLACE = 'proofcrow-search-in';
 export const lastPlace = () => { const kept = localStorage.getItem(PLACE); return kept === 'all' || state.collections.some((each) => each.name === kept) ? kept : state.collections[0]?.name ?? 'all'; };
 
 export function placeChooser(now, changed = () => {}) {

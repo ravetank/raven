@@ -67,7 +67,7 @@ def fetch_metadata(channel_url: str) -> list[dict]:
 
 
 def main():
-    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="List the videos of a YouTube channel or playlist, to choose from")
+    parser = argparse.ArgumentParser(prog=os.environ.get("PROOFCROW_COMMAND"), description="List the videos of a YouTube channel or playlist, to choose from")
     parser.add_argument("--channel", required=True, help="YouTube channel or playlist URL")
     parser.add_argument("--out",     default=None,  help="Output JSON file path")
     parser.add_argument("--print-titles", action="store_true",
@@ -94,7 +94,7 @@ def main():
         encoding="utf-8"
     )
     print(f"Saved {len(videos)} video records → {out_path}", file=sys.stderr)
-    command = "raven videos"
+    command = "proofcrow videos"
     print(f"\nNext, keep the titles you want in a text file, one on each line, and run:\n"
           f"  {command} --metadata {out_path} --titles your_titles.txt --out NAME", file=sys.stderr)
 

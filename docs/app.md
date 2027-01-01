@@ -8,14 +8,14 @@ Proofcrow has its own app: a window in which you ask, see what an answer rests o
 |---|---|
 | **Windows** | **Proofcrow** in the start menu |
 | **Linux** | **Proofcrow** among your programs |
-| **Command line** | `raven open`, or `raven open --browser` for your browser |
+| **Command line** | `proofcrow open`, or `proofcrow open --browser` for your browser |
 | **Any browser** | `http://localhost:8765/app/` while Proofcrow runs |
 
 The window starts Proofcrow when it isn't running, and ends it again when you close the window. A Proofcrow that ran before, because it [starts when you sign in](apps.md) or because you started it for a chat app, goes on.
 
 It opens dark, and it loads nothing from the internet: its letters, pictures and program are Proofcrow's own files.
 
-The first time, it helps you choose the model that writes the answers, and says for each choice what leaves your computer. `raven setup` does the same in a terminal.
+The first time, it helps you choose the model that writes the answers, and says for each choice what leaves your computer. `proofcrow setup` does the same in a terminal.
 
 ## Asking
 

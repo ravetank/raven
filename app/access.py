@@ -21,10 +21,10 @@ from urllib.parse import SplitResult, parse_qs, urlsplit
 
 from fastapi.responses import JSONResponse
 
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config.settings import ALLOWED_ORIGINS, API_KEY, DATA_DIR, PUBLIC_ADDRESS
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 KEY_FILE: Path = DATA_DIR / "api_key"
 
@@ -61,14 +61,14 @@ def get_key() -> str:
         pass
     key = KEY_FILE.read_text(encoding="utf-8").strip()
     if not key:
-        raise RavenError(f"The key file {KEY_FILE} is empty. Delete it, and Proofcrow makes a new key.", 500, "no_key")
+        raise ProofcrowError(f"The key file {KEY_FILE} is empty. Delete it, and Proofcrow makes a new key.", 500, "no_key")
     return key
 
 
 def new_key() -> str:
     """Another key. Every device needs it, and links to documents that were made before stop working."""
     if API_KEY:
-        raise RavenError("You chose this key yourself, in the settings or as RAVEN_API_KEY. Change it there.", 409, "own_key")
+        raise ProofcrowError("You chose this key yourself, in the settings or as PROOFCROW_API_KEY. Change it there.", 409, "own_key")
     KEY_FILE.unlink(missing_ok=True)
     return get_key()
 
@@ -101,7 +101,7 @@ def _needs_key(server: str | None, headers: dict[str, str]) -> bool:
     One case can't be told apart: a port forward or SSH tunnel that ends at
     127.0.0.1, used by someone who sends "localhost" as the host name. The
     same goes for a web server that passes requests on without saying so.
-    Whoever sets one of those up has to set RAVEN_API_KEY, and the handbook says so.
+    Whoever sets one of those up has to set PROOFCROW_API_KEY, and the handbook says so.
     """
     name = _place(f"//{headers.get('host', '')}").hostname
     passed_on = any(header in headers for header in PASSED_ON_BY)
@@ -116,14 +116,14 @@ def _place(address: str) -> SplitResult:
         return urlsplit("")
 
 
-def _refusal(scope) -> RavenError | None:
+def _refusal(scope) -> ProofcrowError | None:
     headers = {name.decode("latin-1").lower(): value.decode("latin-1") for name, value in scope["headers"]}
     origin = headers.get("origin")
     if origin and not (
         LOCAL_ORIGINS.fullmatch(origin) or origin in ALLOWED_ORIGINS or _place(origin).netloc == headers.get("host")
     ):
         log.warning("Refused a web page from %s. To let it in, add it to ALLOWED_ORIGINS in settings.toml", origin)
-        return RavenError("This website may not use Proofcrow.", 403, "origin_not_allowed")
+        return ProofcrowError("This website may not use Proofcrow.", 403, "origin_not_allowed")
 
     if scope["path"] == "/health" and not scope.get("query_string"):
         return None  # says only that Proofcrow is up
@@ -133,7 +133,7 @@ def _refusal(scope) -> RavenError | None:
         key = get_key()  # made now if there is none, so that the message below points at a real file
         scheme, _, sent = headers.get("authorization", "").partition(" ")
         if scheme.lower() != "bearer" or not secrets.compare_digest(sent.strip().encode(), key.encode()):
-            return RavenError(
+            return ProofcrowError(
                 "Proofcrow needs its key for this. Put it in the app as the API key. "
                 "It is in the file data/api_key, unless you chose your own.", 401, "key_needed",
             )
@@ -150,10 +150,10 @@ class AccessCheck:
         if scope["type"] in ("http", "websocket"):
             try:
                 refused = _refusal(scope)
-            except RavenError as error:
+            except ProofcrowError as error:
                 refused = error
             except ValueError:  # a host or origin that isn't an address at all
-                refused = RavenError("Proofcrow can't read this request's address.", 400, "bad_request")
+                refused = ProofcrowError("Proofcrow can't read this request's address.", 400, "bad_request")
             if refused and scope["type"] == "websocket":
                 return await send({"type": "websocket.close", "code": 1008})
             if refused:

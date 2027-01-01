@@ -15,7 +15,7 @@ ADDRESS = "http://127.0.0.1:8765/health"
 
 def is_up() -> bool:
     try:
-        return b"local-rag" in urllib.request.build_opener(urllib.request.ProxyHandler({})).open(ADDRESS, timeout=3).read()
+        return b'"proofcrow"' in urllib.request.build_opener(urllib.request.ProxyHandler({})).open(ADDRESS, timeout=3).read()
     except OSError:
         return False
 
@@ -48,9 +48,9 @@ def picture(folder: Path, name: str) -> None:
 
 def windows() -> bool:
     if sys.platform == "win32":
-        said = subprocess.run(["tasklist", "/fi", "imagename eq raven-window.exe", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout
-        return "raven-window.exe" in said
-    return subprocess.run(["pgrep", "-f", "raven-window"], capture_output=True).returncode == 0
+        said = subprocess.run(["tasklist", "/fi", "imagename eq proofcrow-window.exe", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout
+        return "proofcrow-window.exe" in said
+    return subprocess.run(["pgrep", "-f", "proofcrow-window"], capture_output=True).returncode == 0
 
 
 def main() -> None:
@@ -67,9 +67,9 @@ def main() -> None:
     time.sleep(3)
     wait(windows, 5, "a second start shows the same window")
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/im", "raven-window.exe"], check=False)
+        subprocess.run(["taskkill", "/im", "proofcrow-window.exe"], check=False)
     else:
-        subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "raven-window", "windowclose"], check=False)
+        subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "proofcrow-window", "windowclose"], check=False)
     wait(lambda: not windows(), 20, "it closes")
     wait(lambda: not is_up(), 30, "and Proofcrow with it, because the window had started it")
 

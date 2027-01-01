@@ -12,7 +12,7 @@ the picture say the same.
 
 - One word with one capital: Proofcrow. Not ProofCrow, Proof Crow or PROOFCROW, also at the start of a sentence or in a heading.
 - It takes no article: "Proofcrow answers", not "the Proofcrow".
-- The command is `raven`, Proofcrow's first name, and so are its folders and the settings that begin with `RAVEN_`. They are written as code and never as the product's name.
+- The command is `proofcrow`, in small letters, and the variables begin with `PROOFCROW_`. Both are written as code and never as the product's name.
 
 ## Colours
 

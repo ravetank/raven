@@ -287,9 +287,9 @@ def main(arguments: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    from app.errors import RavenError
+    from app.errors import ProofcrowError
 
     try:
         sys.exit(main())
-    except RavenError as error:
+    except ProofcrowError as error:
         sys.exit(f"✗ {error.message}")

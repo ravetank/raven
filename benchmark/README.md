@@ -159,7 +159,7 @@ Proofcrow reads every scan with the first and, where there is a graphics card or
 
 ```
 uv run python -m benchmark.pages make pages
-uv run python -m benchmark.pages read pages --reader raven-built-in
+uv run python -m benchmark.pages read pages --reader proofcrow-built-in
 uv run python -m benchmark.pages score pages
 ```
 
@@ -244,7 +244,7 @@ Two numbers in `app/places.py` were chosen with these same questions: how much t
 
 ## Tuning
 
-`raven tune` finds its way with questions that a model wrote. This trial then asks the benchmark's own questions, which it never saw, with the usual search and with the best way that it found:
+`proofcrow tune` finds its way with questions that a model wrote. This trial then asks the benchmark's own questions, which it never saw, with the usual search and with the best way that it found:
 
 ```
 uv run python -m benchmark.tuning trial trial.json --count 60

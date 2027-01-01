@@ -7,8 +7,8 @@ A collection is a set of documents that you search together, such as the manuals
 [The app](app.md) takes in files that you drop on it. In a terminal:
 
 ```
-raven add "C:\Manuals\Synths"
-raven add ~/notes --to journal
+proofcrow add "C:\Manuals\Synths"
+proofcrow add ~/notes --to journal
 ```
 
 The first makes a collection named after the folder, and `--to` chooses the name. Proofcrow reads PDFs, pictures of pages (`.png`, `.jpg`, `.tif`, `.bmp`, `.webp`), Word (`.docx`), PowerPoint (`.pptx`), Excel (`.xlsx`), saved web pages (`.html`), Markdown (`.md`) and text (`.txt`), in subfolders too. It names every file that it can't read. Your own files stay as they are.
@@ -28,9 +28,9 @@ The first time, the readers are downloaded: about 500 MB, and 2 GB more for Padd
 ## Websites
 
 ```
-raven website --url https://docs.example.com/guide --out example_docs --dry-run
-raven website --url https://docs.example.com/guide --out example_docs
-raven ingest --corpus example_docs
+proofcrow website --url https://docs.example.com/guide --out example_docs --dry-run
+proofcrow website --url https://docs.example.com/guide --out example_docs
+proofcrow ingest --corpus example_docs
 ```
 
 Proofcrow follows the links below that address and leaves the rest of the site alone. `--dry-run` only lists what it would collect, and `--max-pages 200` sets an end. The last line makes what was collected searchable. Every collector ends by telling you that line.
@@ -40,8 +40,8 @@ Proofcrow waits between two pages, and does what the site's `robots.txt` says. P
 ## GitHub
 
 ```
-raven github --repo owner/project
-raven github --repo owner/project --what issues releases --max-issues 500
+proofcrow github --repo owner/project
+proofcrow github --repo owner/project --what issues releases --max-issues 500
 ```
 
 This collects issues, discussions and release notes, each with all its comments. Put a token in the environment as `GITHUB_TOKEN`: with one you get 5,000 requests an hour in place of 60, and GitHub only sends discussions with one. If GitHub stops answering, Proofcrow says that the rest is missing, and the same command gets it.
@@ -51,10 +51,10 @@ This collects issues, discussions and release notes, each with all its comments.
 The words that are spoken in a video become a document, and a citation opens the video at that moment. This needs [yt-dlp](https://github.com/yt-dlp/yt-dlp), which reads YouTube. Update it whenever YouTube stops working.
 
 ```
-raven video-list --channel "https://www.youtube.com/@SomeChannel/videos" --out channel.json
-raven video-list --channel "https://www.youtube.com/@SomeChannel/videos" --print-titles > titles.txt
-raven videos --metadata channel.json --titles titles.txt --out some_channel
-raven ingest --corpus some_channel
+proofcrow video-list --channel "https://www.youtube.com/@SomeChannel/videos" --out channel.json
+proofcrow video-list --channel "https://www.youtube.com/@SomeChannel/videos" --print-titles > titles.txt
+proofcrow videos --metadata channel.json --titles titles.txt --out some_channel
+proofcrow ingest --corpus some_channel
 ```
 
 Between the second line and the third, take the titles that you don't want out of `titles.txt`. `--resume` goes on after an interruption, `--no-auto-subs` leaves out captions that YouTube made by itself, and `--threshold 85` is less strict about titles that changed a little.
@@ -62,9 +62,9 @@ Between the second line and the third, take the titles that you don't want out o
 ## OBS plugins
 
 ```
-raven plugins --input plugins.txt --dry-run
-raven plugins --input plugins.txt
-raven ingest --corpus obs_plugins
+proofcrow plugins --input plugins.txt --dry-run
+proofcrow plugins --input plugins.txt
+proofcrow ingest --corpus obs_plugins
 ```
 
 `plugins.txt` holds the name of each plugin and its addresses:
@@ -80,8 +80,8 @@ Proofcrow finds the updates, reviews and history of each, and its discussion. At
 ## Facts that connect your documents
 
 ```
-raven facts
-raven facts --status
+proofcrow facts
+proofcrow facts --status
 ```
 
 Proofcrow can collect the facts in your documents beforehand, for questions that no single passage answers. [Questions and answers](answers.md#facts-from-many-documents) says what that brings and what it takes.
@@ -89,12 +89,12 @@ Proofcrow can collect the facts in your documents beforehand, for questions that
 ## What there is, and removing it
 
 ```
-raven collections
-raven remove some_channel
-raven remove manuals --missing
+proofcrow collections
+proofcrow remove some_channel
+proofcrow remove manuals --missing
 ```
 
-`raven remove` says what will go, and asks first: the collection, and Proofcrow's own copy of its documents. Your own files stay as they are. What Proofcrow collected from the web would have to be collected again, so `--keep-documents` leaves the copy there, and `raven ingest` brings the collection back.
+`proofcrow remove` says what will go, and asks first: the collection, and Proofcrow's own copy of its documents. Your own files stay as they are. What Proofcrow collected from the web would have to be collected again, so `--keep-documents` leaves the copy there, and `proofcrow ingest` brings the collection back.
 
 When you delete a file from a folder and add the folder again, it goes from the collection too. A folder that you moved or renamed is recognised, as long as its files are the same. Documents from a drive that isn't connected stay, and `--missing` takes out every document whose file isn't there any more.
 

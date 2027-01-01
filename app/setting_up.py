@@ -123,7 +123,7 @@ def with_room(name: str, say: Callable[[str], None] = print) -> str:
     """
     if not name:
         return name
-    ours = name if name.startswith("raven-") else f"raven-{name.rpartition('/')[2]}"
+    ours = name if name.startswith("proofcrow-") else f"proofcrow-{name.rpartition('/')[2]}"
     try:
         shown = httpx.post(f"{_ollama()}/api/show", json={"model": name}, timeout=30, trust_env=False)
         has = re.search(r"^num_ctx\s+(\d+)", str(shown.json().get("parameters") or ""), re.M) if shown.is_success else None
@@ -159,7 +159,7 @@ def set_up(yes: bool = False, say: Callable[[str], None] = print) -> bool:
         if not ollama:
             say("\nProofcrow needs Ollama for the small model that searches your documents. It is free, and runs on this computer.\n"
                 f"Get it from https://ollama.com/download{', or with: ' + GET_OLLAMA[sys.platform] if sys.platform in GET_OLLAMA else ''}\n"
-                "Then run 'raven setup' again. To use another server for this, set EMBED_SERVER_URL and EMBED_MODEL.")
+                "Then run 'proofcrow setup' again. To use another server for this, set EMBED_SERVER_URL and EMBED_MODEL.")
             return False
         from app import embedder
 
@@ -181,7 +181,7 @@ def set_up(yes: bool = False, say: Callable[[str], None] = print) -> bool:
             f"To have it on, write ANSWER_OPTIONS = {{}} in {settings.OWN_FILE}")
     own.save(settings.OWN_FILE, changes, vars(settings))
     say(f"\n✓ {model or 'The model that is loaded'} at {url} writes the answers. Your settings are in {settings.OWN_FILE}")
-    say("\nReady. Now add documents, and ask something:\n  raven add FOLDER\n  raven ask \"your question\"\n  raven start      for chat apps and assistants")
+    say("\nReady. Now add documents, and ask something:\n  proofcrow add FOLDER\n  proofcrow ask \"your question\"\n  proofcrow start      for chat apps and assistants")
     return True
 
 
@@ -191,7 +191,7 @@ def _choose(running: list[Running], agreed: Callable[[str], bool], say: Callable
     for each in order:
         if each.wants_key:
             if not sys.stdin or not sys.stdin.isatty():
-                say(f"  {each.name} wants its key. Set ANSWER_API_KEY for it: raven set ANSWER_API_KEY KEY")
+                say(f"  {each.name} wants its key. Set ANSWER_API_KEY for it: proofcrow set ANSWER_API_KEY KEY")
                 continue
             key = getpass.getpass(f"\nThe key of {each.name} (nothing shows while you type, Enter skips it): ").strip()
             if not key:
@@ -204,16 +204,16 @@ def _choose(running: list[Running], agreed: Callable[[str], bool], say: Callable
             each.models = [str(one["id"]) for one in reply.json().get("data") or [] if not NOT_A_WRITER.search(str(one["id"]))]
         if each.name == "Ollama" and each.models:
             known = settings.ANSWER_MODEL if settings.ANSWER_MODEL in each.models else ""
-            return each.url, known or max(each.models, key=lambda name: (_size(name), name.startswith("raven-")))
+            return each.url, known or max(each.models, key=lambda name: (_size(name), name.startswith("proofcrow-")))
         if each.models:
             return each.url, ""  # the others serve the one that is loaded, whatever it is called
     if not any(each.name == "Ollama" for each in running):
-        say("\nNo model that writes answers is loaded. Load one in the program you use, and run 'raven setup' again.")
+        say("\nNo model that writes answers is loaded. Load one in the program you use, and run 'proofcrow setup' again.")
         return None
     name, size = suggested()
     if agreed(f"\nThere is no model yet that writes answers. {name} fits this computer. Fetch it (about {size} GB)?") and pull(name, say):
         return f"{_ollama()}/v1", name
-    say(f"Fetch one with 'ollama pull {name}', and run 'raven setup' again.")
+    say(f"Fetch one with 'ollama pull {name}', and run 'proofcrow setup' again.")
     return None
 
 

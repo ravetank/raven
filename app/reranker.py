@@ -15,12 +15,12 @@ import threading
 import httpx
 
 from app import cards, offline
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config.settings import (
     RERANKER_API_KEY, RERANKER_DEVICE, RERANKER_MAX_LENGTH, RERANKER_MODEL, RERANKER_SERVER_URL,
 )
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 TIMEOUT = httpx.Timeout(120, connect=5)
 
 _here: dict[str, "RerankerHere"] = {}  # by name, since a collection can have been tuned to one of its own
@@ -61,13 +61,13 @@ class RerankerOnServer:
                 json={"model": RERANKER_MODEL, "query": question, "documents": passages, "top_n": len(passages)},
             )
         except (httpx.HTTPError, httpx.InvalidURL) as error:
-            raise offline.why(error) or RavenError(
+            raise offline.why(error) or ProofcrowError(
                 f"The reranker's server isn't answering at {RERANKER_SERVER_URL}. Start it, or correct "
                 "RERANKER_SERVER_URL in settings.toml. Without an address there, Proofcrow runs the reranker itself.",
                 status=503, code="reranker_unavailable",
             ) from error
         if reply.is_error:
-            raise RavenError(
+            raise ProofcrowError(
                 f"The reranker's server reported an error ({reply.status_code}): {reply.text[:200]}",
                 status=502, code="reranker_error",
             )
@@ -75,7 +75,7 @@ class RerankerOnServer:
             scores = {item["index"]: float(item["relevance_score"]) for item in reply.json()["results"]}
             return [scores[number] for number in range(len(passages))]
         except (ValueError, KeyError, TypeError) as error:
-            raise RavenError(
+            raise ProofcrowError(
                 "The reranker's server gave an answer that isn't a score for every passage.",
                 status=502, code="reranker_error",
             ) from error
@@ -94,7 +94,7 @@ def load(name: str):
         model.max_seq_length = min(RERANKER_MAX_LENGTH, model.max_seq_length or RERANKER_MAX_LENGTH)
         return model
     except Exception as error:  # which kind depends on what went wrong with the download
-        raise RavenError(
+        raise ProofcrowError(
             f"The reranker model '{name}' couldn't be loaded. It is downloaded the first time, "
             f"which needs an internet connection. The error was: {str(error)[:200]}",
             status=503, code="reranker_unavailable",

@@ -23,10 +23,10 @@ def _commands() -> list[tuple[str, str]]:
     found = []
     for page, text in TEXT.items():
         lines = [line for block in re.findall(r"^```(?:\w*)\n(.*?)^```", text, re.S | re.M) for line in block.splitlines()]
-        lines += re.findall(r"`((?:raven|uv run) [^`\n]+)`", re.sub(r"^```.*?^```", "", text, flags=re.S | re.M))
+        lines += re.findall(r"`((?:proofcrow|uv run) [^`\n]+)`", re.sub(r"^```.*?^```", "", text, flags=re.S | re.M))
         for line in lines:
             line = re.split(r"\s+#\s|\s{2,}|\s*>\s", line.strip())[0]  # what the command does, said beside it
-            if re.match(r"(uv run )?(raven|python)\s", line) and (page.name, line) not in found:
+            if re.match(r"(uv run )?(proofcrow|python)\s", line) and (page.name, line) not in found:
                 found.append((page.name, line))
     return found
 
@@ -36,7 +36,7 @@ class Understood(Exception):
 
 
 @pytest.mark.parametrize("page, line", _commands())
-def test_every_command_is_one_that_raven_knows(page, line, monkeypatch, capsys):
+def test_every_command_is_one_that_proofcrow_knows(page, line, monkeypatch, capsys):
     """Up to the moment that it would begin. An option that isn't there, or lacks its value, ends the test here."""
     real = argparse.ArgumentParser.parse_args
 
@@ -48,17 +48,17 @@ def test_every_command_is_one_that_raven_knows(page, line, monkeypatch, capsys):
     words = shlex.split(line.replace("\\", "/"))
     words = words[2:] if words[0] == "uv" else words
     if words[:3] == ["python", "-m", "app.cli"]:
-        words = ["raven", *(words[3:] or ["status"])]
-    if words[0] == "raven" and len(words) == 2:  # where a sentence names it, it needn't be whole
+        words = ["proofcrow", *(words[3:] or ["status"])]
+    if words[0] == "proofcrow" and len(words) == 2:  # where a sentence names it, it needn't be whole
         words.append("--help")
-    monkeypatch.setenv("RAVEN_PLACE", str(ROOT))  # as if installed, because that brings a few more
+    monkeypatch.setenv("PROOFCROW_PLACE", str(ROOT))  # as if installed, because that brings a few more
     monkeypatch.setattr("app.installed.WINDOWS", False)  # and one more on Linux
-    if words[0] == "raven" and words[1] not in cli.ALSO:
+    if words[0] == "proofcrow" and words[1] not in cli.ALSO:
         with pytest.raises((Understood, SystemExit)) as ended:
             cli.main(words[1:])
         assert ended.type is Understood or ended.value.code == 0
         return
-    if words[0] == "raven":
+    if words[0] == "proofcrow":
         module, options = cli.ALSO[words[1]][0], [word for word in words[2:] if word != "--help"]
     elif words[1] == "-m":
         module, options = words[2], words[3:]
@@ -105,8 +105,8 @@ def test_every_setting_is_explained_and_the_page_of_settings_is_new():
 
 def test_the_pages_name_only_settings_that_exist():
     allowed = {"DELETE", "GET", "POST", "HOME", "PATH", "NAME", "VALUE", "MODEL", "COLLECTION", "VERSION", "ADDRESS"}
-    keys = {"RAVEN_API_KEY", "RAVEN_ANSWER_KEY", "RAVEN_FACTS_KEY", "RAVEN_SEARCH_KEY", "RAVEN_RESEARCH_KEY", "RAVEN_ADDRESS",
-            "RAVEN_RERANKER_KEY", "RAVEN_EMBED_KEY", "RAVEN_DATA", "RAVEN_HOST"}
+    keys = {"PROOFCROW_API_KEY", "PROOFCROW_ANSWER_KEY", "PROOFCROW_FACTS_KEY", "PROOFCROW_SEARCH_KEY", "PROOFCROW_RESEARCH_KEY", "PROOFCROW_ADDRESS",
+            "PROOFCROW_RERANKER_KEY", "PROOFCROW_EMBED_KEY", "PROOFCROW_DATA", "PROOFCROW_HOST"}
     source = "\n".join(path.read_text("utf-8") for path in [*ROOT.glob("*.py"), *(ROOT / "app").rglob("*.py"), *(ROOT / "config").glob("*.py"), *(ROOT / "installer").glob("*")]
                        if path.suffix in (".py", ".sh", ".iss"))
     for page, text in TEXT.items():

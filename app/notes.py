@@ -11,7 +11,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 from app import store
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.model_server import complete
 from app.splitting import count_tokens
 from app.store import Passage
@@ -43,7 +43,7 @@ def write_notes(passages: list[Passage]) -> None:
     def write(passage: Passage) -> None:
         try:
             note = _tidy(complete(asked[passage.id], {"temperature": 0, "max_tokens": 200}).text)
-        except RavenError as error:
+        except ProofcrowError as error:
             if error.code != "answer_empty":  # the server is in trouble, and not only this passage
                 raise
             note = ""

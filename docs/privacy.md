@@ -7,15 +7,15 @@ Out of the box, only downloads: the installer, the packages and the models. Your
 That changes only when you choose it:
 
 - **A model on the internet** gets your questions and the passages that fit them.
-- **A search service** gets the words that `raven research` searches for, and the sites it reads see a visitor by the name of `ProofcrowCollector`. Your own SearXNG passes the words on to the search engines it is set up with.
+- **A search service** gets the words that `proofcrow research` searches for, and the sites it reads see a visitor by the name of `ProofcrowCollector`. Your own SearXNG passes the words on to the search engines it is set up with.
 - **An assistant on the internet** sends what it finds in Proofcrow to its maker.
 
-**Connections** in the app and `raven status` list every service on the internet that your settings name. The app also says whether the rest stays on this computer or in your own network. Proofcrow sends no reports to anyone.
+**Connections** in the app and `proofcrow status` list every service on the internet that your settings name. The app also says whether the rest stays on this computer or in your own network. Proofcrow sends no reports to anyone.
 
 ## Offline mode
 
 ```
-raven set OFFLINE true
+proofcrow set OFFLINE true
 ```
 
 Proofcrow then opens no connection to the internet at all. Servers on your own network still work. Use Proofcrow once before you turn it on, because the models have to be there already. The collectors don't run offline, and a server on the internet in your settings gives an error that says so.
@@ -27,12 +27,12 @@ Proofcrow then opens no connection to the internet at all. Servers on your own n
 **From other computers, phones and containers:** switch it on under **Connections** in the app, where a code for the phone's camera brings the address and the key. Or say
 
 ```
-raven set API_HOST 0.0.0.0
+proofcrow set API_HOST 0.0.0.0
 ```
 
-After a restart, Proofcrow answers on your network and asks for its key, which it writes to the file `api_key` in its data folder. Put it in each app as the API key. To choose your own, set `RAVEN_API_KEY` in the environment, and then every program has to send it, local ones too. Traffic isn't encrypted, so only do this on a network you trust.
+After a restart, Proofcrow answers on your network and asks for its key, which it writes to the file `api_key` in its data folder. Put it in each app as the API key. To choose your own, set `PROOFCROW_API_KEY` in the environment, and then every program has to send it, local ones too. Traffic isn't encrypted, so only do this on a network you trust.
 
-**Behind a port forward, an SSH tunnel or a web server such as nginx:** always set `RAVEN_API_KEY`. Anything that passes requests on to `127.0.0.1` makes them look as if they started on this computer, and Proofcrow can't tell the difference.
+**Behind a port forward, an SSH tunnel or a web server such as nginx:** always set `PROOFCROW_API_KEY`. Anything that passes requests on to `127.0.0.1` makes them look as if they started on this computer, and Proofcrow can't tell the difference.
 
 **Web pages:** a page that is open in your browser can't use Proofcrow unless your computer serves it. To let a site in, add its address to `ALLOWED_ORIGINS`.
 

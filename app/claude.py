@@ -10,7 +10,7 @@ import anthropic
 
 from app import model_server
 from app.model_server import Heard, Server
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config.settings import MAX_NEW_TOKENS, MODEL_TIMEOUT
 
 ROOM = 16_000  # tokens, unless the chat app gives a limit. The model's thinking counts too
@@ -55,7 +55,7 @@ def pieces(server: Server, messages: list[dict], options: dict, heard: Heard) ->
     except anthropic.AnthropicError as error:  # no key at all
         raise model_server.refused(server, 401, str(error)) from error
     if message.stop_reason == "refusal":
-        raise RavenError(
+        raise ProofcrowError(
             "Claude declined to answer this. Ask it another way, or choose another model.",
             status=502, code="answer_declined",
         )

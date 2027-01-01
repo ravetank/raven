@@ -13,7 +13,7 @@ from datetime import date
 from app import store
 from config import settings
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 LONGEST = 500  # letters. A longer one is a text to work on, and not a question
 MOST = 200     # for each collection, the newest

@@ -1,6 +1,6 @@
 """
 app/cli.py
-Everything Proofcrow does, as one command: raven setup, raven add, raven ask.
+Everything Proofcrow does, as one command: proofcrow setup, proofcrow add, proofcrow ask.
 From a clone of the repository it is: uv run python -m app.cli
 """
 
@@ -66,7 +66,7 @@ def _health(deep: bool = False) -> dict | None:
     try:
         reply = httpx.get(f"{_address()}/health", params={"deep": deep}, timeout=60 if deep else 5, trust_env=False)
         said = reply.json()
-        return said if said.get("service") == "local-rag" else None
+        return said if said.get("product") == "proofcrow" else None  # the version of July 2026, Raven, says only "local-rag"
     except (httpx.HTTPError, ValueError, AttributeError):
         return None
 
@@ -90,7 +90,7 @@ def start(given: argparse.Namespace) -> int:
         return 0
     if _answers():
         print(f"Another program already uses port {settings.API_PORT}. Close that one, or give {NAME} another port, such as: "
-              f"raven set API_PORT {settings.API_PORT + 1}", file=sys.stderr)
+              f"proofcrow set API_PORT {settings.API_PORT + 1}", file=sys.stderr)
         return 1
     return restarting.look_after()
 
@@ -100,7 +100,7 @@ def _serve() -> int:
     from app import access, restarting
 
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    kept = RotatingFileHandler(settings.DATA_DIR / "raven.log", maxBytes=5_000_000, backupCount=1, encoding="utf-8")
+    kept = RotatingFileHandler(settings.DATA_DIR / "proofcrow.log", maxBytes=5_000_000, backupCount=1, encoding="utf-8")
     kept.setFormatter(logging.Formatter("%(asctime)s %(levelname)s: %(message)s"))
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", handlers=[logging.StreamHandler(), kept])
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -117,7 +117,7 @@ def open_app(given: argparse.Namespace) -> int:
     import webbrowser
 
     beside = settings.BASE_DIR / "window"
-    places = [beside / name for name in ("raven-window.exe", "raven-window")] + [beside / "target" / "release" / name for name in ("raven-window.exe", "raven-window")]
+    places = [beside / name for name in ("proofcrow-window.exe", "proofcrow-window")] + [beside / "target" / "release" / name for name in ("proofcrow-window.exe", "proofcrow-window")]
     if not given.browser and (window := next((each for each in places if each.exists()), None)):
         command = [str(window), "--address", _address(), "--", sys.executable, str(settings.BASE_DIR / "app" / "cli.py"), "start"]
         opened = subprocess.Popen(command, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -136,7 +136,7 @@ def open_app(given: argparse.Namespace) -> int:
                 break
             time.sleep(1)
         else:
-            print(f"{NAME} doesn't answer. The log says why: {settings.DATA_DIR / 'raven.log'}", file=sys.stderr)
+            print(f"{NAME} doesn't answer. The log says why: {settings.DATA_DIR / 'proofcrow.log'}", file=sys.stderr)
             return 1
     print(f"{_address()}/app/")
     webbrowser.open(f"{_address()}/app/")
@@ -167,7 +167,7 @@ def ask(given: argparse.Namespace) -> int:
 
     wanted = given.collection or settings.DEFAULT_COLLECTION or store.EVERYTHING
     if not (names := store.sizes()):
-        print("There are no collections yet. Make one with: raven add FOLDER")
+        print("There are no collections yet. Make one with: proofcrow add FOLDER")
         return 1
     if wanted not in (*names, store.EVERYTHING):
         print(f"There is no collection '{wanted}'. There are: {', '.join(names)}")
@@ -187,7 +187,7 @@ def collections(given: argparse.Namespace) -> int:
     for name, passages in store.sizes().items():
         print(f"{name}: {passages} passages")
     if not store.sizes():
-        print("There are no collections yet. Make one with: raven add FOLDER")
+        print("There are no collections yet. Make one with: proofcrow add FOLDER")
     return 0
 
 
@@ -258,7 +258,7 @@ def change(given: argparse.Namespace) -> int:
         return 0
     value = None if given.default else _as_value(given.value, known.get(name))
     own.save(settings.OWN_FILE, {name: value}, known)
-    print(f"{name} is {'back at its default' if value is None else 'set'}." + (" Restart Proofcrow for it: raven stop, and raven start" if _health() else ""))
+    print(f"{name} is {'back at its default' if value is None else 'set'}." + (" Restart Proofcrow for it: proofcrow stop, and proofcrow start" if _health() else ""))
     return 0
 
 
@@ -281,7 +281,7 @@ def connect(given: argparse.Namespace) -> int:
         one = next((each for each in there if given.assistant.lower() in (each["key"], each["title"].lower())), None)
         if not one:
             names = ", ".join(each["title"] for each in there) or "none"
-            print(f"There is no {given.assistant} that {NAME} knows how to connect. On this computer: {names}. For every other one: raven connect", file=sys.stderr)
+            print(f"There is no {given.assistant} that {NAME} knows how to connect. On this computer: {names}. For every other one: proofcrow connect", file=sys.stderr)
             return 1
         after = connecting.disconnect(one["key"]) if given.off else connecting.connect(one["key"])
         if not given.off and given.only:
@@ -290,7 +290,7 @@ def connect(given: argparse.Namespace) -> int:
         return 0
     print("On this computer:" if there else f"No assistant was found that {NAME} can connect by itself.")
     for each in there:
-        print(f"  {each['title']}: " + ("connected" if each["connected"] else f'raven connect "{each["title"]}"'))
+        print(f"  {each['title']}: " + ("connected" if each["connected"] else f'proofcrow connect "{each["title"]}"'))
     hand = connecting.by_hand()
     print("\nWith one command:\n" + "\n".join(f"  {each['title']}: {each['line']}" for each in hand["commands"]))
     print(f"\nAny other, by address:\n  {hand['address']}\n\nAny other, by program:\n{hand['program']}")
@@ -310,9 +310,9 @@ def main(arguments: list[str] | None = None) -> int:
         # In your folder, so that a path means what it says, and without taking a program there for a part of Proofcrow
         paths = os.pathsep.join(filter(None, [str(settings.BASE_DIR), os.environ.get("PYTHONPATH")]))
         return subprocess.run([sys.executable, "-P", "-m", ALSO[arguments[0]][0], *arguments[1:]],
-                              env=os.environ | {"PYTHONPATH": paths, "RAVEN_COMMAND": f"raven {arguments[0]}"}).returncode
+                              env=os.environ | {"PYTHONPATH": paths, "PROOFCROW_COMMAND": f"proofcrow {arguments[0]}"}).returncode
 
-    parser = argparse.ArgumentParser(prog="raven", description="Ask questions of your own documents, answered on your own computer")
+    parser = argparse.ArgumentParser(prog="proofcrow", description="Ask questions of your own documents, answered on your own computer")
     parser.add_argument("--version", action="version", version=f"{NAME} {version()}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
@@ -335,7 +335,7 @@ def main(arguments: list[str] | None = None) -> int:
     command("collections", collections, "list what can be searched")
     one = command("remove", remove, "remove a collection")
     one.add_argument("name", metavar="COLLECTION")
-    one.add_argument("--keep-documents", action="store_true", help="keep Proofcrow's copy of the documents, so that 'raven ingest' can bring it back")
+    one.add_argument("--keep-documents", action="store_true", help="keep Proofcrow's copy of the documents, so that 'proofcrow ingest' can bring it back")
     one.add_argument("--missing", action="store_true", help="remove only the documents whose files you deleted or moved")
     one.add_argument("--yes", action="store_true", help="don't ask")
     one = command("set", change, "show your settings, or change one")
@@ -355,15 +355,15 @@ def main(arguments: list[str] | None = None) -> int:
         installed.commands(command)
 
     given = parser.parse_args(arguments)
-    from app.errors import RavenError
+    from app.errors import ProofcrowError
 
     try:
         return given.run(given)
-    except (RavenError, own.WrongSetting) as error:
+    except (ProofcrowError, own.WrongSetting) as error:
         print(f"✗ {getattr(error, 'message', error)}", file=sys.stderr)
         return 1
     except OSError as error:  # a full disk, a folder without permission, a drive that was pulled out
-        logging.getLogger("raven").debug("In full:", exc_info=error)
+        logging.getLogger("proofcrow").debug("In full:", exc_info=error)
         print(f"✗ {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

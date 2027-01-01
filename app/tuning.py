@@ -6,9 +6,9 @@ one should find. Several rerankers and ways of ordering are then tried on them,
 and the best one is kept for this collection, if it is clearly better than the
 usual one on questions that it wasn't chosen with.
 
-    raven tune COLLECTION
-    raven tune --show                what was found for every collection
-    raven tune COLLECTION --undo     back to the usual search
+    proofcrow tune COLLECTION
+    proofcrow tune --show                what was found for every collection
+    proofcrow tune COLLECTION --undo     back to the usual search
 """
 
 import argparse
@@ -28,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import ordering
 from app.embedder import get_embedder
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.facts import _squash as squash
 from app.guard import one_line
 from app.model_server import complete, objects_in
@@ -40,7 +40,7 @@ from config.settings import (
     DENSE_TOP_K, EMBED_MODEL, RERANK_TOP_N, RERANKER_MODEL, RERANKER_SERVER_URL, SPARSE_TOP_K,
 )
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 ROOM = max(DENSE_TOP_K, SPARSE_TOP_K)  # passages that the reranker reads
 FEWEST = 30      # questions, below which a difference says nothing
@@ -302,7 +302,7 @@ def tune(name: str, count: int, rerankers: Sequence[str], within: float, say: Ca
     say("Writing questions about it" if new or not (WRITTEN / f"{name}.json").exists() else "Looking for the questions")
     asked = questions_for(name, collection, count, say, new)
     if len(asked) < FEWEST:
-        raise RavenError(
+        raise ProofcrowError(
             f"There are only {len(asked)} good questions about '{name}', and it takes {FEWEST} to tell luck from a better search. "
             "The collection is too small for tuning, or the model that writes the questions is.", status=422, code="too_few_questions")
     say(f"Searching for {len(asked)} questions")
@@ -316,7 +316,7 @@ def tune(name: str, count: int, rerankers: Sequence[str], within: float, say: Ca
         try:
             tried = scores_of(reranker, cases, float("inf") if reranker == usual.reranker else max(within, times[usual.reranker]), say, keep_on) \
                 if reranker else ([None] * len(cases), 0.0)
-        except RavenError as error:
+        except ProofcrowError as error:
             if reranker == usual.reranker:
                 raise
             say(f"  {reranker} is left out. {error.message}")
@@ -368,8 +368,8 @@ def _in_words(kept: dict) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Find the search settings that suit a collection")
-    parser.add_argument("collection", nargs="?", help="the collection, as in 'raven collections'")
+    parser = argparse.ArgumentParser(prog=os.environ.get("PROOFCROW_COMMAND"), description="Find the search settings that suit a collection")
+    parser.add_argument("collection", nargs="?", help="the collection, as in 'proofcrow collections'")
     parser.add_argument("--questions", type=int, default=120, help="how many to write and try (default: 120)")
     parser.add_argument("--rerankers", nargs="+", metavar="MODEL", help="rerankers to try, by their names on Hugging Face. 'none' tries only the order")
     parser.add_argument("--within", type=float, default=2.0, metavar="SECONDS",
@@ -384,17 +384,17 @@ def main() -> int:
             stands = ordering.choice_for(name) != Choice(RERANKER_MODEL, ordering.USUAL)
             print(f"{name}: {_in_words(kept)}{'' if stands else '. Not used now, because the embedder or the reranker in your settings changed since'}")
         if not ordering.tuned():
-            print("No collection is tuned yet. Begin with: raven tune COLLECTION")
+            print("No collection is tuned yet. Begin with: proofcrow tune COLLECTION")
         return 0
     if not given.collection:
-        parser.error("which collection? 'raven collections' lists them")
+        parser.error("which collection? 'proofcrow collections' lists them")
     name = given.collection
     if given.undo:
         print(f"'{name}' has the usual search again" if ordering.keep(name, None) else f"'{name}' wasn't tuned")
         return 0
     try:
         if name == EVERYTHING or name not in sizes():
-            raise RavenError(f"There is no collection '{name}'. 'raven collections' lists them", status=404, code="unknown_collection")
+            raise ProofcrowError(f"There is no collection '{name}'. 'proofcrow collections' lists them", status=404, code="unknown_collection")
         if given.rerankers:
             others = [each for each in given.rerankers if each != "none"]
         else:
@@ -402,7 +402,7 @@ def main() -> int:
         if not given.yes and not _agrees(name, given.questions, others):
             return 1
         verdict, found = tune(name, max(FEWEST, given.questions), others, given.within, new=given.new_questions)
-    except RavenError as error:
+    except ProofcrowError as error:
         print(f"✗ {error.message}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -416,7 +416,7 @@ def main() -> int:
         print(f"✓ Nothing was clearly better than the usual search, so it stays. The best other way: {_in_words(found)}")
     else:
         ordering.keep(name, found)
-        print(f"✓ '{name}' is tuned: {_in_words(found)}\n  It counts from the next question on. Back to the usual search: raven tune {name} --undo")
+        print(f"✓ '{name}' is tuned: {_in_words(found)}\n  It counts from the next question on. Back to the usual search: proofcrow tune {name} --undo")
     return 0
 
 

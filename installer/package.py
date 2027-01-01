@@ -4,7 +4,7 @@ Makes what people download: one file for Linux, and the folder that Inno Setup
 turns into the installer for Windows.
 
     uv run --no-project installer/package.py linux    --uv /path/to/uv       dist/proofcrow-1.0.0-linux-x64.run
-    uv run --no-project installer/package.py windows  --uv C:/path/to/uv.exe dist/windows, for raven.iss
+    uv run --no-project installer/package.py windows  --uv C:/path/to/uv.exe dist/windows, for proofcrow.iss
 
 What goes in is what Git knows, so nothing private that lies in the folder can
 end up in a download. Proofcrow's packages aren't in it: the installer fetches
@@ -29,20 +29,20 @@ HEAD = """\
 #!/bin/sh
 # Installs Proofcrow {version} for your account. No administrator is needed.
 #   sh {name}                     install or upgrade
-#   sh {name} --data /big/raven   keep your data there
+#   sh {name} --data /big/proofcrow   keep your data there
 set -e
 case "$(uname -s) $(uname -m)" in "Linux x86_64") ;; *) echo "Proofcrow runs on Linux with an x86-64 processor." >&2; exit 1;; esac
-if [ "$(id -u)" = 0 ] && [ -z "$RAVEN_PLACE" ]; then echo "Run this as yourself, not as root. Proofcrow is installed for one account." >&2; exit 1; fi
+if [ "$(id -u)" = 0 ] && [ -z "$PROOFCROW_PLACE" ]; then echo "Run this as yourself, not as root. Proofcrow is installed for one account." >&2; exit 1; fi
 here=$(mktemp -d)
 trap 'rm -rf "$here"' EXIT INT TERM
-tail -n +{line} "$0" > "$here/raven.tar.xz"
-if [ "$(sha256sum "$here/raven.tar.xz" | cut -d' ' -f1)" != {sum} ]; then echo "This file is damaged. Download it again." >&2; exit 1; fi
-tar -xJf "$here/raven.tar.xz" -C "$here"
-RAVEN_PLACE=${{RAVEN_PLACE:-${{XDG_DATA_HOME:-$HOME/.local/share}}/raven}}
-export RAVEN_PLACE UV_PYTHON_INSTALL_DIR="$RAVEN_PLACE/python" UV_CACHE_DIR="$RAVEN_PLACE/cache"
-"$here/raven/uv" run --quiet --no-config --no-project --managed-python --python 3.13 "$here/raven/app/installed.py" install --uv "$here/raven/uv" "$@"
+tail -n +{line} "$0" > "$here/proofcrow.tar.xz"
+if [ "$(sha256sum "$here/proofcrow.tar.xz" | cut -d' ' -f1)" != {sum} ]; then echo "This file is damaged. Download it again." >&2; exit 1; fi
+tar -xJf "$here/proofcrow.tar.xz" -C "$here"
+PROOFCROW_PLACE=${{PROOFCROW_PLACE:-${{XDG_DATA_HOME:-$HOME/.local/share}}/proofcrow}}
+export PROOFCROW_PLACE UV_PYTHON_INSTALL_DIR="$PROOFCROW_PLACE/python" UV_CACHE_DIR="$PROOFCROW_PLACE/cache"
+"$here/proofcrow/uv" run --quiet --no-config --no-project --managed-python --python 3.13 "$here/proofcrow/app/installed.py" install --uv "$here/proofcrow/uv" "$@"
 echo "
-Next: raven setup"
+Next: proofcrow setup"
 exit 0
 """
 
@@ -73,17 +73,17 @@ def linux(uv: Path, out: Path, window: Path | None = None) -> Path:
 
     with tarfile.open(fileobj=packed, mode="w:xz") as made:
         for name in contents():
-            made.add(ROOT / name, f"raven/{name.as_posix()}", filter=tidy)
+            made.add(ROOT / name, f"proofcrow/{name.as_posix()}", filter=tidy)
         for path in examples():
-            made.add(path, f"raven/examples/synths/{path.name}", filter=tidy)
+            made.add(path, f"proofcrow/examples/synths/{path.name}", filter=tidy)
         def program(info: tarfile.TarInfo) -> tarfile.TarInfo:
             info.mode = 0o755
             return tidy(info)
 
-        made.add(uv, "raven/uv", filter=program)
+        made.add(uv, "proofcrow/uv", filter=program)
         if window:
-            made.add(window, "raven/window/raven-window", filter=program)
-            made.add(window.with_name("licences.txt"), "raven/window/licences.txt", filter=tidy)
+            made.add(window, "proofcrow/window/proofcrow-window", filter=program)
+            made.add(window.with_name("licences.txt"), "proofcrow/window/licences.txt", filter=tidy)
     name, data = f"proofcrow-{version()}-linux-x64.run", packed.getvalue()
     sizes = {"version": version(), "name": name, "sum": hashlib.sha256(data).hexdigest()}
     head = HEAD.format(line=HEAD.count("\n") + 1, **sizes)
@@ -105,7 +105,7 @@ def windows(uv: Path, out: Path, window: Path | None = None) -> Path:
     shutil.copyfile(uv, there / "uv.exe")
     if window:
         (there / "window").mkdir()
-        shutil.copyfile(window, there / "window" / "raven-window.exe")
+        shutil.copyfile(window, there / "window" / "proofcrow-window.exe")
         shutil.copyfile(window.with_name("licences.txt"), there / "window" / "licences.txt")
     shutil.copyfile(ROOT / "installer" / "install.cmd", there / "install.cmd")
     return there

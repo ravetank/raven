@@ -72,7 +72,7 @@ jobs:
             MODEL_TIMEOUT=900 CONTEXT_MAX_TOKENS=3000 'ANSWER_OPTIONS={"reasoning_effort": "none"}'
       - name: The same offline, while the system writes down every connection
         env:
-          RAVEN_OFFLINE: "1"
+          PROOFCROW_OFFLINE: "1"
           UV_OFFLINE: "1"
         run: |
           cat > session.sh <<'END'

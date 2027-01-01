@@ -4,7 +4,7 @@
 
 Everything since the version of July 2026.
 
-**Raven is called Proofcrow now.** The command is still `raven`, and your data, your settings and the apps that you connected stay as they are.
+**Raven is called Proofcrow now.** The command is `proofcrow`, its folders are named Proofcrow, and the variables that it reads begin with `PROOFCROW_`. It leaves a Raven on the same computer alone: it reads, changes and deletes nothing of it, and both can run when each has [a port of its own](docs/troubleshooting.md#another-program-uses-the-port).
 
 ### Asking
 
@@ -30,7 +30,7 @@ Everything since the version of July 2026.
 ### Your documents
 
 - Word, PowerPoint, Excel and saved web pages are read, with their headings and tables.
-- `raven add FOLDER` takes in a folder, and `raven remove` a collection. Only what changed is read again, and a collection can be asked while it is updated.
+- `proofcrow add FOLDER` takes in a folder, and `proofcrow remove` a collection. Only what changed is read again, and a collection can be asked while it is updated.
 - Docling reads PDFs, and PaddleOCR-VL reads scans and photos, in place of PyMuPDF and Surya. Their licences allow selling Proofcrow.
 - LanceDB and SQLite hold the collections, in place of ChromaDB and LlamaIndex.
 - Every passage knows its document, its headings and its page.
@@ -38,12 +38,12 @@ Everything since the version of July 2026.
 
 ### New
 
-- `raven research` finds sources on the web for a request in plain words, sorts them by how strictly they fit, compares what they claim, and suggests what you didn't ask for. Nothing enters a collection without you.
-- `raven research --gaps COLLECTION` finds what is missing in a collection.
-- `raven tune` tries the search on questions about your own documents, and keeps what is clearly better.
+- `proofcrow research` finds sources on the web for a request in plain words, sorts them by how strictly they fit, compares what they claim, and suggests what you didn't ask for. Nothing enters a collection without you.
+- `proofcrow research --gaps COLLECTION` finds what is missing in a collection.
+- `proofcrow tune` tries the search on questions about your own documents, and keeps what is clearly better.
 - Assistants such as Claude, ChatGPT and LM Studio can search your collections (MCP).
 - An installer for Windows and one for Linux, with upgrade, way back and removal. No administrator is needed.
-- Any model server can write the answers, embed and rerank, and `raven setup` finds what a computer has.
+- Any model server can write the answers, embed and rerank, and `proofcrow setup` finds what a computer has.
 - A benchmark of its own, and a handbook in `docs`.
 
 ### Safe by default
@@ -54,13 +54,13 @@ Everything since the version of July 2026.
 
 ### Coming from the version of July 2026
 
-1. Copy the folder `data` somewhere safe.
+1. Copy the folder `data` somewhere safe. Proofcrow never looks for it by itself: point `PROOFCROW_HOME` at a copy, or install with that copy as the folder for your data.
 2. Your settings go into `data/settings.toml`, which no update touches, and no longer into `config/settings.py`. These have a new name or place:
 
    | Before | Now |
    |---|---|
    | `TABBY_BASE_URL` | `ANSWER_SERVER_URL` |
-   | `TABBY_API_KEY` | `RAVEN_ANSWER_KEY` in the environment |
+   | `TABBY_API_KEY` | `PROOFCROW_ANSWER_KEY` in the environment |
    | `GENERATION_MODEL` | `ANSWER_MODEL` |
    | `RERANKER_VIA_OLLAMA` | `RERANKER_SERVER_URL` |
    | `EMBED_DIM`, `CHROMA_DIR`, `CHROMA_HOST`, `CHROMA_PORT` | not needed any more |

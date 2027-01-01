@@ -63,7 +63,7 @@ TITLES = {
 
 @pytest.fixture
 def desk(world):  # noqa: F811
-    world.model = world.raven.model.answer = Reviewer()
+    world.model = world.proofcrow.model.answer = Reviewer()
     for name in ("review", "sort", "claims"):
         setattr(world, name, importlib.import_module(f"app.research.{name}"))
     more = {"maker.example.com": {"/fantom-8": "It runs firmware 3.10.", "/manual": "It covers firmware 1.50."},
@@ -108,7 +108,7 @@ def test_moving_the_control_searches_nothing_and_asks_nothing(desk, sorted_run):
         desk.review.piles(sorted_run)
     assert (len(desk.visits), len(desk.model.kinds)) == (visits, requests)
     assert desk.find.Research.load(sorted_run.folder).stop == "related"
-    with pytest.raises(desk.find.RavenError):
+    with pytest.raises(desk.find.ProofcrowError):
         desk.review.move(sorted_run, "loose")
 
 
@@ -152,7 +152,7 @@ def test_a_new_rule_only_asks_about_itself(desk, sorted_run):
 # ── what the model says is only taken when the page bears it out ───────────────
 
 @pytest.fixture
-def sorting(raven):
+def sorting(proofcrow):
     module = importlib.import_module("app.research.sort")
     module.Subject = importlib.import_module("app.research.request").Subject
     return module
@@ -215,7 +215,7 @@ def test_a_limit_the_model_passed_over_is_asked_about_again(sorting, monkeypatch
     ("3.0 or later", "firmware 3", "yes"), ("from 2025 on", "2024", "no"), ("up to 2000 m", "1500 m", "yes"),
     ("before 1950", "1960", "no"), ("Broadwell-E", "6850K", ""), ("1903 or newer", "1801 and 1903", ""),
 ])
-def test_numbers_are_compared_by_raven_itself(sorting, wanted, says, answer):
+def test_numbers_are_compared_by_proofcrow_itself(sorting, wanted, says, answer):
     assert sorting._compared(wanted, says) == answer
 
 
@@ -277,18 +277,18 @@ def test_only_what_was_approved_gets_into_a_collection(desk, sorted_run):
     assert sorted(path.name for path in raw.rglob("*.md")) == ["Fantom_8.md", "Live_setups.md"]
     details = json.loads(next(raw.rglob("Fantom_8.meta.json")).read_text("utf-8"))
     assert details["url"] == "http://maker.example.com/fantom-8" and details["product"] == "Fantom"
-    assert result.passages == 2 and {p.details["title"] for p in desk.raven.passages(result.collection)} == {"Fantom 8", "Live setups"}
+    assert result.passages == 2 and {p.details["title"] for p in desk.proofcrow.passages(result.collection)} == {"Fantom 8", "Live setups"}
     desk.review.collect(sorted_run, "My Fantom!", ["http://maker.example.com/fantom-8"])
     assert len(list(raw.rglob("*.md"))) == 2, "a page that is there already isn't doubled"
 
 
 def test_nothing_is_collected_without_an_address(desk, sorted_run):
     for urls, code in (([], "nothing_approved"), (["http://elsewhere.example.com/"], "source_not_found")):
-        with pytest.raises(desk.find.RavenError) as error:
+        with pytest.raises(desk.find.ProofcrowError) as error:
             desk.review.collect(sorted_run, "x", urls)
         assert error.value.code == code
     desk.review.remove(sorted_run, "http://forum.example.com/live")
-    with pytest.raises(desk.find.RavenError, match="You removed this page"):
+    with pytest.raises(desk.find.ProofcrowError, match="You removed this page"):
         desk.review.collect(sorted_run, "x", ["http://forum.example.com/live"])
     assert not list(desk.settings.RAW_DIR.iterdir())
 
@@ -325,7 +325,7 @@ def test_videos_and_pdfs_are_collected_by_their_own_readers(desk, sorted_run, mo
 # ── claims: test 43 ────────────────────────────────────────────────────────────
 
 @pytest.fixture
-def claims(raven):
+def claims(proofcrow):
     return importlib.import_module("app.research.claims")
 
 
@@ -479,14 +479,14 @@ def test_the_planted_copies_and_confirmations_are_told_apart(claims):
 @pytest.mark.parametrize("what, counted", [
     ("requests", "40 requests over 12 subjects"), ("sorting", "48 pages, "), ("claims", "Copies counted as a second source: 0 of 50"),
 ])
-def test_the_model_tests_run_with_any_model_server(raven, what, counted, tmp_path):
+def test_the_model_tests_run_with_any_model_server(proofcrow, what, counted, tmp_path):
     """Here with a model that is of no use, so they have to fail and say how badly."""
     import subprocess
     import sys
     from pathlib import Path
 
     done = subprocess.run(
-        [sys.executable, "-m", "benchmark", what, "--set", f"ANSWER_SERVER_URL={raven.model.url}/v1", "--save", str(tmp_path / "all.json")],
+        [sys.executable, "-m", "benchmark", what, "--set", f"ANSWER_SERVER_URL={proofcrow.model.url}/v1", "--save", str(tmp_path / "all.json")],
         cwd=Path(__file__).parent.parent, capture_output=True, text=True, encoding="utf-8", timeout=100)
     assert done.returncode == 1 and counted in done.stdout, done.stderr[-1500:]
     assert json.loads((tmp_path / "all.json").read_text("utf-8"))
@@ -537,7 +537,7 @@ def test_the_whole_way_over_http(desk):
     from tests.test_research import UNSURE
 
     desk.model.second = UNSURE
-    with desk.raven.client() as client:
+    with desk.proofcrow.client() as client:
         cost = client.get("/v1/research/cost").json()
         assert cost["service"] == "SearXNG" and cost["said"] == "This costs nothing."
         told = client.post("/v1/research", json={"request": "Roland Fantom F8"})
@@ -597,7 +597,7 @@ def test_a_collection_from_your_own_folder_keeps_the_web_apart(desk, sorted_run,
 def test_it_can_be_stopped_and_goes_on_later(desk):
     desk.results["Fantom 8 owner's manual"] = [f"http://slow.example.com/{n}" for n in range(12)]
     desk.sites["slow.example.com"] = {f"/{n}": lambda visit: (time.sleep(0.15), page(f"Fantom 8 part {visit.path}"))[1] for n in range(12)}
-    with desk.raven.client() as client:
+    with desk.proofcrow.client() as client:
         name = client.post("/v1/research", json={"request": "Fantom"}).json()["id"]
         client.post(f"/v1/research/{name}/start")
         assert client.post(f"/v1/research/{name}/claims").json()["error"]["code"] == "research_busy"
@@ -614,7 +614,7 @@ def test_it_can_be_stopped_and_goes_on_later(desk):
 
 def test_offline_it_says_so(desk, monkeypatch):
     monkeypatch.setattr(desk.settings, "OFFLINE", True)
-    with desk.raven.client() as client:
+    with desk.proofcrow.client() as client:
         assert client.post("/v1/research", json={"request": "Fantom"}).json()["error"]["code"] == "offline"
 
 
@@ -635,7 +635,7 @@ def spoiled(value, chance, share):
 
 
 @pytest.mark.parametrize("seed", range(12))
-def test_a_model_that_talks_nonsense_stops_nothing(desk, raven, seed):
+def test_a_model_that_talks_nonsense_stops_nothing(desk, proofcrow, seed):
     """Every step comes to an end, with less in it or with an answer in words."""
     explore, chance, good = importlib.import_module("app.research.explore"), random.Random(seed), Reviewer()
     good.claims = {"Fantom 8": [{"about": "Fantom 8", "says": "firmware is 3.10", "words": "It runs firmware 3.10.", "what": "firmware", "value": "3.10"}]}
@@ -650,7 +650,7 @@ def test_a_model_that_talks_nonsense_stops_nothing(desk, raven, seed):
             return said  # or it seldom gets any further
         return json.dumps(spoiled(json.loads(said), chance, 0.05 + 0.04 * (seed % 10)))
 
-    raven.model.answer = replies
+    proofcrow.model.answer = replies
     try:
         run = desk.find.Research.begin("Roland Fantom F8 on stage")
         if run.subject.question:
@@ -665,7 +665,7 @@ def test_a_model_that_talks_nonsense_stops_nothing(desk, raven, seed):
         assert [each.url for each in again.sources] == [each.url for each in run.sources]
         if run.sources:
             desk.review.collect(run, "fantom", [each.url for each in run.sources])
-            raven.ingest.ingest_corpus(raven.raw / "fantom", "fantom")
+            proofcrow.ingest.ingest_corpus(proofcrow.raw / "fantom", "fantom")
             explore.gaps("fantom")
-    except desk.find.RavenError as error:
+    except desk.find.ProofcrowError as error:
         assert error.message

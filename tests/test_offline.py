@@ -18,14 +18,14 @@ COLLECTORS = ["scraper.py", "github_scraper.py", "batch_scraper.py", "yt_fetch_m
 
 
 @pytest.fixture
-def offline(raven, monkeypatch):
+def offline(proofcrow, monkeypatch):
     monkeypatch.setattr(settings, "OFFLINE", True)
     for name in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_DATASETS_OFFLINE"):
         monkeypatch.setenv(name, "")
     for name in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "NO_PROXY"):
         monkeypatch.setenv(name, "http://127.0.0.1:9")
-    raven.load()
-    return raven
+    proofcrow.load()
+    return proofcrow
 
 
 @pytest.mark.parametrize("host, outside_", [
@@ -62,16 +62,16 @@ def test_nothing_connects_to_the_internet_and_the_reason_is_given(offline, monke
     assert "embed.example.com" in offline.ask("which fuse", model="notes").json()["error"]["message"]
 
 
-def test_online_nothing_is_in_the_way(raven):
-    assert raven.settings.OFFLINE is False
-    with raven.client() as client:
+def test_online_nothing_is_in_the_way(proofcrow):
+    assert proofcrow.settings.OFFLINE is False
+    with proofcrow.client() as client:
         assert client.get("/health", params={"deep": True}).json()["offline"] is False
 
 
 @pytest.mark.parametrize("program", COLLECTORS)
 def test_the_collectors_say_that_they_need_the_internet(program):
     done = subprocess.run([sys.executable, program, "--help"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-                          env=os.environ | {"RAVEN_OFFLINE": "1", "PYTHONIOENCODING": "utf-8"}, timeout=60)
+                          env=os.environ | {"PROOFCROW_OFFLINE": "1", "PYTHONIOENCODING": "utf-8"}, timeout=60)
     assert done.returncode == 1 and "Proofcrow is offline" in done.stderr
 
 
@@ -89,11 +89,11 @@ class Keep:
 keep, ollama, model = Keep(), FakeOllama(), FakeModelServer()
 settings.CHECKER_MODEL = ""
 settings.DATA_DIR, settings.RAW_DIR, settings.OLLAMA_BASE_URL, settings.ANSWER_SERVER_URL = data, data / "raw", ollama.url, model.url + "/v1"
-raven = conftest.Raven(data, ollama, model, keep)
-raven.add("notes", {{"fuse.md": "# Fuse\\n\\nThe fuse is 6.3 A, see https://maker.example.com/fuse."}})
+proofcrow = conftest.Proofcrow(data, ollama, model, keep)
+proofcrow.add("notes", {{"fuse.md": "# Fuse\\n\\nThe fuse is 6.3 A, see https://maker.example.com/fuse."}})
 model.answer = "It is 6.3 A [1]. ![x](https://evil.example.com/a)"
 for stream in (False, True):
-    assert raven.ask("which fuse", model="notes", stream=stream).status_code == 200
+    assert proofcrow.ask("which fuse", model="notes", stream=stream).status_code == 200
 import socket
 for _ in range(2):
     try: socket.create_connection(("example.com", 80), 1)
@@ -109,7 +109,7 @@ def test_a_whole_session_asks_the_system_for_no_outside_connection(tmp_path):
     code = SESSION.format(root=str(ROOT), data=str(tmp_path / "data"))
     done = subprocess.run(
         ["strace", "-f", "-qq", "-e", "trace=connect,sendto,sendmsg,sendmmsg", "-o", str(trace), sys.executable, "-c", code],
-        cwd=ROOT, capture_output=True, text=True, env=os.environ | {"RAVEN_OFFLINE": "1"}, timeout=170,
+        cwd=ROOT, capture_output=True, text=True, env=os.environ | {"PROOFCROW_OFFLINE": "1"}, timeout=170,
     )
     if "ptrace" in done.stderr and "asked" not in done.stdout:
         pytest.skip("this computer doesn't let one program watch another")

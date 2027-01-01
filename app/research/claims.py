@@ -27,7 +27,7 @@ from app.research.request import Subject
 from app.research.search import Purse
 from app.research.sort import Rule, excerpt, found_words
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 AGREED, DISPUTED, SINGLE = "agreed", "disputed", "single source"
 MOST = 12            # claims of one page

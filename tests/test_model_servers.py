@@ -50,21 +50,21 @@ def test_what_a_service_refuses_is_explained(filled, status, code, words):
 
 @pytest.mark.parametrize("stream", [False, True])
 @pytest.mark.parametrize("guided", [False, True])
-def test_a_model_that_reads_little_gets_less(raven, stream, guided, caplog):
-    raven.add("long", {f"{n}.md": f"# Lorebook {n}\n\n" + f"The lorebook entry number {n} opens a door. " * 60 for n in range(12)})
-    raven.model.reads = 12000
-    reply = raven.ask("lorebook entry number 3", model="long", stream=stream, guided=guided)
+def test_a_model_that_reads_little_gets_less(proofcrow, stream, guided, caplog):
+    proofcrow.add("long", {f"{n}.md": f"# Lorebook {n}\n\n" + f"The lorebook entry number {n} opens a door. " * 60 for n in range(12)})
+    proofcrow.model.reads = 12000
+    reply = proofcrow.ask("lorebook entry number 3", model="long", stream=stream, guided=guided)
     assert reply.status_code == 200 and "The answer from the model" in (stream_text(reply) if stream else reply.text)
     assert "can't read that much at once" in caplog.text
-    asked = len(raven.model.requests)
-    raven.ask("lorebook entry number 4", model="long", stream=stream, guided=False)
-    assert len(raven.model.requests) == asked + 1, "Proofcrow remembers how much it can read"
+    asked = len(proofcrow.model.requests)
+    proofcrow.ask("lorebook entry number 4", model="long", stream=stream, guided=False)
+    assert len(proofcrow.model.requests) == asked + 1, "Proofcrow remembers how much it can read"
 
 
 def test_a_model_that_reads_too_little_is_an_error_that_says_what_to_do(filled):
     filled.model.reads = 100
     error = filled.ask("lorebook").json()["error"]
-    assert error["code"] == "context_too_small" and "raven setup" in error["message"]
+    assert error["code"] == "context_too_small" and "proofcrow setup" in error["message"]
 
 
 def test_options_from_the_settings_are_sent_and_the_chat_app_wins(filled, monkeypatch):
@@ -226,7 +226,7 @@ def test_servers_on_the_internet_are_known(url, outside):
     assert is_outside(url) is outside
 
 
-def test_raven_says_what_leaves_the_network(filled, monkeypatch):
+def test_proofcrow_says_what_leaves_the_network(filled, monkeypatch):
     assert filled.api.health(deep=True)["leaves_this_network"] == []
     monkeypatch.setattr(filled.settings, "RERANKER_SERVER_URL", "https://rerank.example.com/v1")
     assert filled.api.health(deep=True)["leaves_this_network"] == [

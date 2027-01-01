@@ -18,7 +18,7 @@ for _name in ("NO_PROXY", "no_proxy"):
     os.environ[_name] = ",".join(filter(None, [os.environ.get(_name), "127.0.0.1", "localhost"]))
 
 # Never the settings and documents of whoever runs the tests
-os.environ["RAVEN_HOME"] = str(ROOT / "tests" / "no-data-here")
+os.environ["PROOFCROW_HOME"] = str(ROOT / "tests" / "no-data-here")
 
 from tests import parts  # noqa: E402
 from tests.fakes import FakeCrossEncoder, FakeModelServer, FakeOllama  # noqa: E402
@@ -41,7 +41,7 @@ def pytest_collection_modifyitems(config, items: list) -> None:
     items[:] = [item for item in items if item.path.stem in mine]
 
 
-class Raven:
+class Proofcrow:
     """Proofcrow's modules, loaded against a throwaway data folder."""
 
     def __init__(self, data: Path, ollama: FakeOllama, model: FakeModelServer, monkeypatch) -> None:
@@ -139,7 +139,7 @@ def finish_reasons(response) -> list[str]:
 
 
 @pytest.fixture
-def raven(tmp_path, monkeypatch):
+def proofcrow(tmp_path, monkeypatch):
     settings = importlib.import_module("config.settings")
     data = tmp_path / "data"
     (data / "raw").mkdir(parents=True)
@@ -152,20 +152,20 @@ def raven(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "CHECKER_MODEL", "")
     monkeypatch.setattr(settings, "DEFAULT_COLLECTION", "risuai_docs")
     monkeypatch.setattr(settings, "ANSWER_MODEL", "mistral-small")
-    yield Raven(data, ollama, model, monkeypatch)
+    yield Proofcrow(data, ollama, model, monkeypatch)
     ollama.stop()
     model.stop()
 
 
 @pytest.fixture
-def filled(raven):
+def filled(proofcrow):
     """A Proofcrow with the default collection and one other."""
-    raven.add("risuai_docs", {
+    proofcrow.add("risuai_docs", {
         "lorebook.md": "# Lorebook\n\nA lorebook entry activates when its trigger key appears in the chat.",
         "regex.md": "# Regex scripts\n\nA regex script rewrites the text of each message.",
     })
-    raven.add("audacity_manual", {
+    proofcrow.add("audacity_manual", {
         "noise.md": "# Noise reduction\n\nNoise reduction needs a noise profile taken from a silent part.",
         "export.md": "# Exporting\n\nExport the project as MP3 from the File menu.",
     })
-    return raven
+    return proofcrow

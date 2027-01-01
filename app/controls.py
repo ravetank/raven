@@ -20,10 +20,10 @@ from urllib.parse import urlsplit
 import httpx
 
 from app import access, autostart, offline, outside, store
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import explained, in_words, own, settings
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 BEFORE = "settings.before.toml"  # what the settings were, for one step back
 SETUPS = "setups.json"           # settings that were kept under a name
 READ_AGAIN = {"EMBED_MODEL", "EMBED_TEXT_FORMAT", "CHUNK_SIZE", "CHUNK_OVERLAP", "PASSAGE_NOTES"}  # they change what is kept of every document
@@ -141,7 +141,7 @@ def _known(name: str) -> explained.Setting:
     for each in explained.read():
         if each.name == name:
             return each
-    raise RavenError("There is no such setting.", 404, "no_setting")
+    raise ProofcrowError("There is no such setting.", 404, "no_setting")
 
 
 # ── changing ───────────────────────────────────────────────────────────────────
@@ -153,7 +153,7 @@ def save(changes: dict, here: bool = True) -> dict:
     for name, said in changes.items():
         each = _known(name)
         if not here and (each.section == ONLY_HERE or name == "ALLOWED_FOLDERS"):
-            raise RavenError("This can only be changed on the computer that Proofcrow runs on.", 403, "not_here")
+            raise ProofcrowError("This can only be changed on the computer that Proofcrow runs on.", 403, "not_here")
         try:
             wanted[name] = None if said is None else understood(name, said)
         except own.WrongSetting as error:
@@ -213,16 +213,16 @@ def _free(port: int) -> None:
         with socket.socket() as trial:
             trial.bind((settings.API_HOST, port))
     except (OSError, OverflowError) as error:
-        raise RavenError(f"Another program uses port {port} already, or it isn’t allowed. Choose another number.", 400, "wrong_setting") from error
+        raise ProofcrowError(f"Another program uses port {port} already, or it isn’t allowed. Choose another number.", 400, "wrong_setting") from error
 
 
-def _for_people(error: own.WrongSetting, alone: bool = True) -> RavenError:
+def _for_people(error: own.WrongSetting, alone: bool = True) -> ProofcrowError:
     """The message with titles in the place of names. When only one was changed, it is plain which one is meant."""
     name, _, said = str(error).split(". Did you mean")[0].partition(" ")
     who = "This" if alone else f"“{in_words.TITLES.get(name, name)}”"
     said = f"{who} has to be {said[3:]}" if said.startswith("is ") else f"{who} {said}"
     said = re.sub(r"[A-Z][A-Z_]{4,}\b", lambda found: f"“{in_words.TITLES[found[0]]}”" if found[0] in in_words.TITLES else found[0], said)
-    return RavenError(f"{said.rstrip('.')}.", 400, "wrong_setting")
+    return ProofcrowError(f"{said.rstrip('.')}.", 400, "wrong_setting")
 
 
 def _before() -> Path:
@@ -232,7 +232,7 @@ def _before() -> Path:
 def undo() -> None:
     """Take the last change back. Doing it twice brings it again."""
     if not _before().exists():
-        raise RavenError("There is nothing to take back.", 409, "nothing_to_undo")
+        raise ProofcrowError("There is nothing to take back.", 409, "nothing_to_undo")
     now = settings.OWN_FILE.read_text("utf-8-sig") if settings.OWN_FILE.exists() else ""
     before = _before().read_text("utf-8")
     settings.OWN_FILE.write_text(before, "utf-8")
@@ -295,14 +295,14 @@ def _whole() -> dict:
 def keep_setup(name: str) -> None:
     name = " ".join(name.split())[:80]
     if not name or name in READY_MADE:
-        raise RavenError("Give it a name of its own.", 400, "no_name")
+        raise ProofcrowError("Give it a name of its own.", 400, "no_name")
     _write_setups(_setups() | {name: _whole()})
 
 
 def drop_setup(name: str) -> None:
     them = _setups()
     if name not in them:
-        raise RavenError("There is no such setup.", 404, "no_setup")
+        raise ProofcrowError("There is no such setup.", 404, "no_setup")
     del them[name]
     _write_setups(them)
 
@@ -320,13 +320,13 @@ def compare(name: str = "", text: str = "", here: bool = True) -> dict:
     else:
         if name:
             if name not in (them := _setups()):
-                raise RavenError("There is no such setup.", 404, "no_setup")
+                raise ProofcrowError("There is no such setup.", 404, "no_setup")
             given = them[name]
         elif text:
             try:
                 given = tomllib.loads(text)
             except tomllib.TOMLDecodeError as error:
-                raise RavenError("This file doesn’t hold settings of Proofcrow.", 400, "not_settings") from error
+                raise ProofcrowError("This file doesn’t hold settings of Proofcrow.", 400, "not_settings") from error
         else:
             given = {}
         wanted = {}
@@ -334,11 +334,11 @@ def compare(name: str = "", text: str = "", here: bool = True) -> dict:
             try:
                 each = _known(key)
                 if each.is_secret or each.section == ONLY_HERE or key == "ALLOWED_FOLDERS":
-                    raise RavenError("It isn’t taken from a file.", 400, "not_from_a_file")
+                    raise ProofcrowError("It isn’t taken from a file.", 400, "not_from_a_file")
                 own.sensible({key: value}, _after(wanted, {}))
                 wanted[key] = value
-            except (RavenError, own.WrongSetting) as error:
-                left_out.append(f"{in_words.TITLES.get(key, key)}: {error.message if isinstance(error, RavenError) else _for_people(error).message}")
+            except (ProofcrowError, own.WrongSetting) as error:
+                left_out.append(f"{in_words.TITLES.get(key, key)}: {error.message if isinstance(error, ProofcrowError) else _for_people(error).message}")
         wanted = dict.fromkeys(_whole()) | wanted
     now, changes = _after({}, own.read(settings.OWN_FILE)), []
     for key, value in wanted.items():
@@ -376,9 +376,9 @@ def _typed(job: str, changes: dict) -> dict:
     """The settings of a job with what stands in the fields now, checked but not kept."""
     parts = in_words.JOBS.get(job, ("", "", {}))[2]
     if not parts:
-        raise RavenError("There is no such job.", 404, "no_job")
+        raise ProofcrowError("There is no such job.", 404, "no_job")
     if strange := set(changes) - set(parts.values()):
-        raise RavenError(f"{', '.join(strange)} doesn’t belong to this job.", 400, "wrong_setting")
+        raise ProofcrowError(f"{', '.join(strange)} doesn’t belong to this job.", 400, "wrong_setting")
     mine = own.read(settings.OWN_FILE)
     try:
         wanted = {}
@@ -408,9 +408,9 @@ def models(job: str, changes: dict) -> dict:
         reply = httpx.get(f"{url.rstrip('/')}/models", timeout=8, headers=headers)
     except (httpx.HTTPError, httpx.InvalidURL) as error:
         why = offline.why(error)
-        raise RavenError(why.message if why else f"Nothing answers at {url}. Is the program running there?", 503, "no_server") from error
+        raise ProofcrowError(why.message if why else f"Nothing answers at {url}. Is the program running there?", 503, "no_server") from error
     if reply.status_code in (401, 403):
-        raise RavenError("This server wants another key." if key else "This server wants a key.", 502, "wrong_key")
+        raise ProofcrowError("This server wants another key." if key else "This server wants a key.", 502, "wrong_key")
     try:
         return {"models": sorted({str(each["id"]) for each in reply.json()["data"]}, key=str.casefold)[:2000]} if reply.is_success else {"models": []}
     except (ValueError, LookupError, TypeError):
@@ -426,10 +426,10 @@ def attempt(job: str, changes: dict) -> dict:
         done = subprocess.run([sys.executable, "-P", "-m", "app.trying", job], env=env, cwd=settings.BASE_DIR, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=LONGEST_TRIAL, **hidden)
     except subprocess.TimeoutExpired as error:
-        raise RavenError(f"It didn’t answer within {LONGEST_TRIAL // 60} minutes.", 504, "too_slow") from error
+        raise ProofcrowError(f"It didn’t answer within {LONGEST_TRIAL // 60} minutes.", 504, "too_slow") from error
     try:
         said = json.loads(done.stdout.strip().splitlines()[-1])
     except (IndexError, ValueError) as error:
         log.error("Trying %s ended with %s: %s", job, done.returncode, done.stderr[-2000:])
-        raise RavenError(f"The trial broke off. The last words were: {(done.stderr.strip().splitlines() or ['none'])[-1][:300]}", 500, "trial_failed") from error
+        raise ProofcrowError(f"The trial broke off. The last words were: {(done.stderr.strip().splitlines() or ['none'])[-1][:300]}", 500, "trial_failed") from error
     return said | {"seconds": round(time.monotonic() - began, 1)}

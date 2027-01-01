@@ -2,7 +2,7 @@ name: The app in a browser
 
 on:
   push:
-    branches: ["feat/app-**", "fix/app-**", "brand/**", "release/**"]
+    branches: ["feat/app-**", "fix/app-**", "brand/**", "chore/rename-**", "release/**"]
   workflow_dispatch:
 
 permissions:

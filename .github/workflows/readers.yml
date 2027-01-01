@@ -29,7 +29,7 @@ jobs:
       - name: Make the pages and read them
         run: |
           uv run --no-sync python -m benchmark.pages make pages
-          uv run --no-sync python -m benchmark.pages read pages --reader raven-built-in
+          uv run --no-sync python -m benchmark.pages read pages --reader proofcrow-built-in
       - name: Score, with the least that has to come through
         run: uv run --no-sync python -m benchmark.pages score pages --floors benchmark/pages.toml
 

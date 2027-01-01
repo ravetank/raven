@@ -15,13 +15,13 @@ PAGES = 9
 
 
 @pytest.fixture
-def library(raven):
-    raven.add("synths", {"tern.md": "# Tern 2\n\n" + "\n\n".join(
+def library(proofcrow):
+    proofcrow.add("synths", {"tern.md": "# Tern 2\n\n" + "\n\n".join(
         f"## Chapter {n}\n\n" + f"Chapter {n} of the manual explains part {n} of the Tern 2 at length. " * 25 for n in range(1, PAGES))})
-    raven.write("garden", "beans.md", "# Beans\n\nWater the beans in the morning.", {"title": "Beans", "url": "https://garden.example.com/beans", "date": "2025-05-01"})
-    raven.ingest.ingest_corpus(raven.raw / "garden", "garden")
-    raven.assistants = importlib.import_module("app.assistants")
-    return raven
+    proofcrow.write("garden", "beans.md", "# Beans\n\nWater the beans in the morning.", {"title": "Beans", "url": "https://garden.example.com/beans", "date": "2025-05-01"})
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "garden", "garden")
+    proofcrow.assistants = importlib.import_module("app.assistants")
+    return proofcrow
 
 
 @pytest.fixture
@@ -129,11 +129,11 @@ def test_it_opens_again_after_a_restart_and_says_when_it_isnt_open(library):
 # ── assistants that start a program ────────────────────────────────────────────
 
 def test_a_program_passes_everything_on(library, address, monkeypatch):
-    monkeypatch.setenv("RAVEN_ADDRESS", address)
+    monkeypatch.setenv("PROOFCROW_ADDRESS", address)
     from mcp import StdioServerParameters
 
     _, (names, found, wrong) = calls(
-        StdioServerParameters(command=sys.executable, args=["-m", "app.assistants"], env={"RAVEN_ADDRESS": address}, cwd=str(library.settings.BASE_DIR)),
+        StdioServerParameters(command=sys.executable, args=["-m", "app.assistants"], env={"PROOFCROW_ADDRESS": address}, cwd=str(library.settings.BASE_DIR)),
         ("list_collections", {}), ("search", {"query": "water the beans", "collection": "garden"}), ("search", {"query": "x", "collection": "nowhere"}))
     assert {each["name"] for each in names.structured_content["collections"]} == {"synths", "garden"}
     assert found.structured_content["results"][0]["title"] == "Beans"
@@ -148,7 +148,7 @@ def test_an_assistant_with_a_name_sees_what_was_chosen_for_it(library, address):
 
     connecting.show_only("lm-studio", ["garden"])
     connecting.show_only("claude-desktop", ["synths"])
-    program = StdioServerParameters(command=sys.executable, args=["-m", "app.assistants", "--as", "claude-desktop"], env={"RAVEN_ADDRESS": address}, cwd=str(library.settings.BASE_DIR))
+    program = StdioServerParameters(command=sys.executable, args=["-m", "app.assistants", "--as", "claude-desktop"], env={"PROOFCROW_ADDRESS": address}, cwd=str(library.settings.BASE_DIR))
     for target, sees in ((f"{address}/mcp?as=lm-studio", "garden"), (program, "synths")):
         _, (names, found, wrong) = calls(target, ("list_collections", {}), ("search", {"query": "water the beans"}),
                                          ("search", {"query": "x", "collection": "synths" if sees == "garden" else "garden"}))
@@ -160,9 +160,9 @@ def test_an_assistant_with_a_name_sees_what_was_chosen_for_it(library, address):
     assert all(each.get("last") for each in connecting._notes().values())
 
 
-def test_the_program_says_when_raven_isnt_running(library, monkeypatch):
-    monkeypatch.setenv("RAVEN_ADDRESS", "http://127.0.0.1:9")
-    with pytest.raises(library.assistants.RavenError, match="isn't running"):
+def test_the_program_says_when_proofcrow_isnt_running(library, monkeypatch):
+    monkeypatch.setenv("PROOFCROW_ADDRESS", "http://127.0.0.1:9")
+    with pytest.raises(library.assistants.ProofcrowError, match="isn't running"):
         library.assistants._ask("/v1/collections")
 
 

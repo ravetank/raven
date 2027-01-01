@@ -41,11 +41,11 @@ class Problem(Exception):
 
 def place() -> Path:
     """Proofcrow's folder."""
-    if there := os.environ.get("RAVEN_PLACE"):
+    if there := os.environ.get("PROOFCROW_PLACE"):
         return Path(there).resolve()
     if WINDOWS:
-        return Path(os.environ["LOCALAPPDATA"]) / "Raven"
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "raven"
+        return Path(os.environ["LOCALAPPDATA"]) / "Proofcrow"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "proofcrow"
 
 
 def _python_in(version: Path) -> Path:
@@ -92,7 +92,7 @@ def use(home: Path, version: str) -> None:
 
 
 def _window_in(folder: Path) -> Path:
-    return folder / ("raven-window.exe" if WINDOWS else "raven-window")
+    return folder / ("proofcrow-window.exe" if WINDOWS else "proofcrow-window")
 
 
 def _put_window(home: Path, version: str) -> None:
@@ -187,7 +187,7 @@ def install(source: Path, home: Path, uv: Path, build: str = "", data: Path | No
     data_folder(home).mkdir(parents=True, exist_ok=True)
     print("Trying it ...", flush=True)
     done = subprocess.run([str(_python_in(there)), "-c", TRY],
-                          cwd=there, env=_for_raven(home), capture_output=True, text=True, encoding="utf-8", errors="replace")
+                          cwd=there, env=_for_proofcrow(home), capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode:
         raise Problem(f"Proofcrow {version} doesn't run here. {_unchanged(before, version)}\n{done.stderr[-2000:]}")
 
@@ -198,7 +198,7 @@ def install(source: Path, home: Path, uv: Path, build: str = "", data: Path | No
     _launchers(home)
     for old in set(versions(home)) - {version, before or version, *versions(home)[-KEEP:]}:
         shutil.rmtree(home / "versions" / old, ignore_errors=True)
-    print(f"\n✓ Proofcrow {version} is installed." + (f" 'raven rollback' goes back to {before}." if before and before != version else ""))
+    print(f"\n✓ Proofcrow {version} is installed." + (f" 'proofcrow rollback' goes back to {before}." if before and before != version else ""))
     return version
 
 
@@ -216,8 +216,8 @@ def data_folder(home: Path) -> Path:
         return home / "data"
 
 
-def _for_raven(home: Path) -> dict[str, str]:
-    return _environment(home) | {"RAVEN_PLACE": str(home), "RAVEN_HOME": os.environ.get("RAVEN_HOME") or str(data_folder(home)), "PYTHONUTF8": "1"}
+def _for_proofcrow(home: Path) -> dict[str, str]:
+    return _environment(home) | {"PROOFCROW_PLACE": str(home), "PROOFCROW_HOME": os.environ.get("PROOFCROW_HOME") or str(data_folder(home)), "PYTHONUTF8": "1"}
 
 
 # ── starting it ────────────────────────────────────────────────────────────────
@@ -226,26 +226,26 @@ IN_WINDOWS = """\
 @echo off\r
 rem Starts the version of Proofcrow that is in use\r
 setlocal\r
-for %%I in ("%~dp0..") do set "RAVEN_PLACE=%%~fI"\r
-set /p RAVEN_VERSION=<"%RAVEN_PLACE%\\current"\r
-if not defined RAVEN_HOME if exist "%RAVEN_PLACE%\\data_folder" set /p RAVEN_HOME=<"%RAVEN_PLACE%\\data_folder"\r
-if not defined RAVEN_HOME set "RAVEN_HOME=%RAVEN_PLACE%\\data"\r
+for %%I in ("%~dp0..") do set "PROOFCROW_PLACE=%%~fI"\r
+set /p PROOFCROW_VERSION=<"%PROOFCROW_PLACE%\\current"\r
+if not defined PROOFCROW_HOME if exist "%PROOFCROW_PLACE%\\data_folder" set /p PROOFCROW_HOME=<"%PROOFCROW_PLACE%\\data_folder"\r
+if not defined PROOFCROW_HOME set "PROOFCROW_HOME=%PROOFCROW_PLACE%\\data"\r
 set "PYTHONUTF8=1"\r
-"%RAVEN_PLACE%\\versions\\%RAVEN_VERSION%\\.venv\\Scripts\\python.exe" "%RAVEN_PLACE%\\versions\\%RAVEN_VERSION%\\app\\cli.py" %*\r
+"%PROOFCROW_PLACE%\\versions\\%PROOFCROW_VERSION%\\.venv\\Scripts\\python.exe" "%PROOFCROW_PLACE%\\versions\\%PROOFCROW_VERSION%\\app\\cli.py" %*\r
 exit /b %ERRORLEVEL%\r
 """
 
 IN_LINUX = """\
 #!/bin/sh
 # Starts the version of Proofcrow that is in use
-RAVEN_PLACE={place}
-export RAVEN_PLACE
-version=$(cat "$RAVEN_PLACE/current") || exit 1
-if [ -z "$RAVEN_HOME" ]; then
-    RAVEN_HOME=$(cat "$RAVEN_PLACE/data_folder" 2>/dev/null) || RAVEN_HOME=$RAVEN_PLACE/data
+PROOFCROW_PLACE={place}
+export PROOFCROW_PLACE
+version=$(cat "$PROOFCROW_PLACE/current") || exit 1
+if [ -z "$PROOFCROW_HOME" ]; then
+    PROOFCROW_HOME=$(cat "$PROOFCROW_PLACE/data_folder" 2>/dev/null) || PROOFCROW_HOME=$PROOFCROW_PLACE/data
 fi
-export RAVEN_HOME PYTHONUTF8=1
-exec "$RAVEN_PLACE/versions/$version/.venv/bin/python" "$RAVEN_PLACE/versions/$version/app/cli.py" "$@"
+export PROOFCROW_HOME PYTHONUTF8=1
+exec "$PROOFCROW_PLACE/versions/$version/.venv/bin/python" "$PROOFCROW_PLACE/versions/$version/app/cli.py" "$@"
 """
 
 
@@ -254,16 +254,16 @@ MENU_ENTRY = """\
 Type=Application
 Name=Proofcrow
 Comment=Ask your own documents
-Exec="{place}/bin/raven" open
-Icon={place}/bin/raven.png
+Exec="{place}/bin/proofcrow" open
+Icon={place}/bin/proofcrow.png
 Terminal=false
 Categories=Office;Utility;
-StartupWMClass=raven-window
+StartupWMClass=proofcrow-window
 """
 
 
 def _menu_entry() -> Path:
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "applications" / "raven.desktop"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "applications" / "proofcrow.desktop"
 
 
 def _commands_folder() -> Path:
@@ -272,19 +272,19 @@ def _commands_folder() -> Path:
 
 def _launchers(home: Path) -> None:
     if WINDOWS:
-        _write(home / "bin" / "raven.cmd", IN_WINDOWS)
+        _write(home / "bin" / "proofcrow.cmd", IN_WINDOWS)
         return
-    _write(home / "bin" / "raven", IN_LINUX.format(place="'" + str(home).replace("'", "'\\''") + "'"), runs=True)
-    link = _commands_folder() / "raven"
+    _write(home / "bin" / "proofcrow", IN_LINUX.format(place="'" + str(home).replace("'", "'\\''") + "'"), runs=True)
+    link = _commands_folder() / "proofcrow"
     link.parent.mkdir(parents=True, exist_ok=True)
     if link.is_symlink() or not link.exists():
         link.unlink(missing_ok=True)
-        link.symlink_to(home / "bin" / "raven")
+        link.symlink_to(home / "bin" / "proofcrow")
     else:
-        print(f"! There is another 'raven' at {link}, so it stays. Proofcrow's own is {home / 'bin' / 'raven'}")
+        print(f"! There is another 'proofcrow' at {link}, so it stays. Proofcrow's own is {home / 'bin' / 'proofcrow'}")
     if _window_in(home / "bin").exists():
         icon = home / "versions" / current(home) / "app" / "web" / "icons" / "icon-512.png"
-        shutil.copy2(icon, home / "bin" / "raven.png")
+        shutil.copy2(icon, home / "bin" / "proofcrow.png")
         _write(_menu_entry(), MENU_ENTRY.format(place=str(home).replace("\\", "\\\\")))
     if str(link.parent) not in os.environ.get("PATH", "").split(os.pathsep):
         print(f"! {link.parent} isn't in your PATH yet. Sign in again, or use {link}")
@@ -314,7 +314,7 @@ def remove(home: Path, data_too: bool = False) -> Path | None:
     if not versions(home) and not (home / "current").exists():
         raise Problem(f"There is no Proofcrow in {home}")
     if not WINDOWS:
-        link = _commands_folder() / "raven"
+        link = _commands_folder() / "proofcrow"
         if link.is_symlink() and home in link.readlink().parents:
             link.unlink()
         _menu_entry().unlink(missing_ok=True)
@@ -333,8 +333,8 @@ def remove(home: Path, data_too: bool = False) -> Path | None:
 # ── commands ───────────────────────────────────────────────────────────────────
 
 def commands(command) -> None:
-    """What the installed raven can do beside everything else."""
-    home = os.environ.get("RAVEN_PLACE")
+    """What the installed proofcrow can do beside everything else."""
+    home = os.environ.get("PROOFCROW_PLACE")
     if not home:
         return
     home = Path(home)
@@ -345,7 +345,7 @@ def commands(command) -> None:
         return 0
 
     def back(given: argparse.Namespace) -> int:
-        return _say(lambda: f"Proofcrow {rollback(home, given.to)} is in use now. If Proofcrow is running, restart it: raven stop, and raven start")
+        return _say(lambda: f"Proofcrow {rollback(home, given.to)} is in use now. If Proofcrow is running, restart it: proofcrow stop, and proofcrow start")
 
     def gone(given: argparse.Namespace) -> int:
         from app import autostart

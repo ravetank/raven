@@ -56,7 +56,7 @@ def main() -> None:
     parser.add_argument("--list", action="store_true", help="print every package with its licence")
     args = parser.parse_args()
 
-    found = {package.name: licence_of(package) for package in distributions() if package.name.lower() != "raven"}
+    found = {package.name: licence_of(package) for package in distributions() if package.name.lower() != "proofcrow"}
     if args.list:
         for name in sorted(found, key=str.lower):
             print(f"{name:40} {found[name]}")

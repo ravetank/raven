@@ -13,9 +13,9 @@ PLAIN = {"boolean": [True, False], "integer": [0, 1, 5, -3, 10**9], "number": [0
 
 
 @pytest.fixture
-def service(raven):
-    raven.add("notes", {"fuse.md": "# Fuse\n\nThe fuse is 6.3 A."})
-    return TestClient(raven.api.app, base_url="http://localhost:8765", raise_server_exceptions=False)
+def service(proofcrow):
+    proofcrow.add("notes", {"fuse.md": "# Fuse\n\nThe fuse is 6.3 A."})
+    return TestClient(proofcrow.api.app, base_url="http://localhost:8765", raise_server_exceptions=False)
 
 
 def something(shape: dict, known: dict, chance: random.Random, deep: bool = False):
@@ -35,7 +35,7 @@ def something(shape: dict, known: dict, chance: random.Random, deep: bool = Fals
     return chance.choice(PLAIN.get(kind, ODD))
 
 
-def test_every_address_survives_nonsense(service, raven):
+def test_every_address_survives_nonsense(service, proofcrow):
     said = service.get("/openapi.json").json()
     known, chance, bad = said["components"]["schemas"], random.Random(11), []
     for path, ways in said["paths"].items():
@@ -50,20 +50,20 @@ def test_every_address_survives_nonsense(service, raven):
                 reply = service.request(way.upper(), address, params=query, content=body, headers={"Content-Type": "application/json"})
                 if reply.status_code >= 500:
                     bad.append((way, address, body, reply.text[:200]))
-            if "notes" not in raven.store.sizes():
-                raven.add("notes", {"fuse.md": "# Fuse\n\nThe fuse is 6.3 A."})
+            if "notes" not in proofcrow.store.sizes():
+                proofcrow.add("notes", {"fuse.md": "# Fuse\n\nThe fuse is 6.3 A."})
     assert bad == []
 
 
-def test_half_an_emoji_costs_no_answer(service, raven):
+def test_half_an_emoji_costs_no_answer(service, proofcrow):
     """Apps cut long texts at a number of letters, and an emoji is two of them."""
-    raven.model.answer = "The fuse is 6.3 A [1]."
+    proofcrow.model.answer = "The fuse is 6.3 A [1]."
     service.headers["Content-Type"] = "application/json"
     reply = service.post("/v1/chat/completions", content=json.dumps({"model": "notes", "messages": [{"role": "user", "content": "which fuse? \ud83d"}]}))
     assert reply.status_code == 200, reply.text
     assert "6.3 A" in reply.json()["choices"][0]["message"]["content"]
     assert service.post("/v1/search", content=json.dumps({"query": "fuse \ud83d"})).json()["results"]
-    assert raven.api.assistants.search("fuse \ud83d").results
+    assert proofcrow.api.assistants.search("fuse \ud83d").results
     assert service.post("/v1/search", content=json.dumps({"query": "fuse", "collection": "\ud83d"})).status_code == 404
 
 
@@ -71,7 +71,7 @@ def test_a_request_without_its_kind_says_what_is_missing(service):
     assert "Content-Type: application/json" in service.post("/v1/search", content=b'{"query": "fuse"}').json()["error"]["message"]
 
 
-def test_half_an_emoji_in_a_title_does_not_stop_the_reading(raven):
-    raven.write("notes", "a.md", "The fuse is 6.3 A.", {"title": "Fuses \ud83d", "url": "https://example.test/a"})
-    assert raven.ingest.ingest_corpus(raven.raw / "notes", "notes") == 1
-    assert raven.passages("notes")[0].details["title"] == "Fuses "
+def test_half_an_emoji_in_a_title_does_not_stop_the_reading(proofcrow):
+    proofcrow.write("notes", "a.md", "The fuse is 6.3 A.", {"title": "Fuses \ud83d", "url": "https://example.test/a"})
+    assert proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes") == 1
+    assert proofcrow.passages("notes")[0].details["title"] == "Fuses "

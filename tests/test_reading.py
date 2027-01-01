@@ -15,7 +15,7 @@ from docling_core.types.doc import (
 from PIL import Image
 
 from app import reading
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 from tests.pdfs import make_pdf
 
@@ -115,7 +115,7 @@ def test_a_locked_pdf_is_named_as_such(tmp_path):
     page.drawString(72, 700, "Fuse 6.3 A")
     page.save()
     for read in (reading.read_file, reading.text_in):
-        with pytest.raises(RavenError, match="bios.pdf needs a password") as caught:
+        with pytest.raises(ProofcrowError, match="bios.pdf needs a password") as caught:
             read(tmp_path / "bios.pdf")
         assert caught.value.code == "locked_file"
 
@@ -123,7 +123,7 @@ def test_a_locked_pdf_is_named_as_such(tmp_path):
 @pytest.mark.parametrize("content", [b"", b"%PDF-1.4 cut off", b"<html>Not found</html>"])
 def test_a_damaged_pdf_is_named_as_such(tmp_path, content):
     (tmp_path / "bios.pdf").write_bytes(content)
-    with pytest.raises(RavenError, match="bios.pdf is damaged, or isn't a PDF"):
+    with pytest.raises(ProofcrowError, match="bios.pdf is damaged, or isn't a PDF"):
         reading.read_file(tmp_path / "bios.pdf")
 
 
@@ -269,7 +269,7 @@ def test_a_server_is_asked_for_each_part(choose):
 def test_a_server_that_fails_is_named(choose, answer):
     reader = choose(SCAN_SERVER_URL="http://localhost:8080/v1")
     reader.client = httpx.Client(transport=httpx.MockTransport(lambda request: answer))
-    with pytest.raises(RavenError, match="localhost:8080"):
+    with pytest.raises(ProofcrowError, match="localhost:8080"):
         reader.read([(Image.new("RGB", (30, 20)), reading.TEXT, 70)])
 
 
@@ -278,7 +278,7 @@ def test_missing_models_are_not_blamed_on_a_file(monkeypatch):
         raise OSError("couldn't connect")
 
     monkeypatch.setattr(reading, "_converter", offline)
-    with pytest.raises(RavenError, match="first use downloads them"):
+    with pytest.raises(ProofcrowError, match="first use downloads them"):
         reading.get_ready()
 
 
@@ -310,7 +310,7 @@ def test_a_pdf_comes_out_with_its_text_and_pages(plain_docling, tmp_path):
 
 def test_a_damaged_picture_is_named(plain_docling, tmp_path):
     (tmp_path / "broken.png").write_bytes(b"not a picture")
-    with pytest.raises(RavenError, match="broken.png can't be opened"):
+    with pytest.raises(ProofcrowError, match="broken.png can't be opened"):
         reading.read_file(tmp_path / "broken.png")
 
 

@@ -5,7 +5,7 @@ Picks the graphics card a model runs on, or the processor when there is none.
 
 import logging
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 
 def hush() -> None:

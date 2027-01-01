@@ -4,7 +4,7 @@ Failures that a person should hear about, in words that say what to do next.
 """
 
 
-class RavenError(Exception):
+class ProofcrowError(Exception):
     """
     A failure with a message meant for the person using Proofcrow.
 

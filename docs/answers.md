@@ -1,8 +1,8 @@
 # Questions and answers
 
 ```
-raven ask "how do I save a scene?"
-raven ask "how do I save a scene?" --in synths
+proofcrow ask "how do I save a scene?"
+proofcrow ask "how do I save a scene?" --in synths
 ```
 
 The first searches everything, and `--in` only one collection. In a [chat app](apps.md) you choose the collection where you choose a model, and `all` is every one of them.
@@ -40,26 +40,26 @@ It takes one short reply of the model more before the first words appear. A mode
 Some questions have no answer in any single passage: which of three machines is the quietest, or what the part costs that someone names in another document. For those, Proofcrow can collect the facts in your documents beforehand:
 
 ```
-raven facts                      every folder, or on where it stopped
-raven facts --corpus synths      one folder
-raven facts --status             how far it is
-raven facts --remove synths      forget the facts of a folder
+proofcrow facts                      every folder, or on where it stopped
+proofcrow facts --corpus synths      one folder
+proofcrow facts --status             how far it is
+proofcrow facts --remove synths      forget the facts of a folder
 ```
 
 A model reads every passage once and lists what it says, each fact with its version, its date and the exact words. Proofcrow keeps a fact only when those words are in the passage, and so is every number. That is one request for each passage, so a large collection takes a night. Stop it with Ctrl+C whenever you like: what is there is used already, and the next run goes on. After adding documents, run it again, and only what is new or changed is read. A fact from a document that has changed since is never used.
 
 With facts, a question first finds the facts that fit it, and then the facts about what those name. The model reads them as a table beside the passages, with the instruction to keep versions, dates and products apart. In Proofcrow's tests, 86 in 100 such questions have all they need when every collection is searched, in place of 77.
 
-By default the model that writes the answers does the reading. `FACTS_SERVER_URL`, `FACTS_MODEL` and `RAVEN_FACTS_KEY` choose another one, and `CONNECT_FACTS = false` leaves the facts out of the answers.
+By default the model that writes the answers does the reading. `FACTS_SERVER_URL`, `FACTS_MODEL` and `PROOFCROW_FACTS_KEY` choose another one, and `CONNECT_FACTS = false` leaves the facts out of the answers.
 
 ## A search that suits your documents
 
 Service manuals, chat logs and recipes are looked for in different ways. Proofcrow can find out what suits one of your collections:
 
 ```
-raven tune synths
-raven tune --show              what was found for every collection
-raven tune synths --undo       back to the usual search
+proofcrow tune synths
+proofcrow tune --show              what was found for every collection
+proofcrow tune synths --undo       back to the usual search
 ```
 
 Your model writes 120 questions about passages picked at random, so it is known which passage answers each. Proofcrow tries several rerankers and ways of putting finds in order on them, and leaves out rerankers that take more than two seconds on this computer. `--within 5` allows five.

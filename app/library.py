@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app import adding, ingest, store
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
 UNDO = timedelta(days=1)  # what was removed can come back for this long
@@ -77,9 +77,9 @@ def name_for(title: str) -> str:
         return known[title.casefold()]
     name = _plain(title)
     if not name:
-        raise RavenError("Give the collection a name with letters or numbers in it.", 400, "no_name")
+        raise ProofcrowError("Give the collection a name with letters or numbers in it.", 400, "no_name")
     if name == store.EVERYTHING:
-        raise RavenError(f"'{title}' is the name for all collections together. Choose another one.", 400, "name_taken")
+        raise ProofcrowError(f"'{title}' is the name for all collections together. Choose another one.", 400, "name_taken")
     return name
 
 
@@ -88,10 +88,10 @@ def describe(name: str, title: str | None = None, about: str | None = None) -> N
     if title is not None:
         title = " ".join(title.split())[:120]
         if not title:
-            raise RavenError("A collection needs a name.", 400, "no_name")
+            raise ProofcrowError("A collection needs a name.", 400, "no_name")
         others = {each["title"].casefold() for each in collections() if each["name"] != name}
         if title.casefold() in others:
-            raise RavenError(f"There is another collection called '{title}'.", 409, "name_taken")
+            raise ProofcrowError(f"There is another collection called '{title}'.", 409, "name_taken")
     with _names() as names:
         names.execute("INSERT OR IGNORE INTO titles VALUES (?, '', '', '')", (name,))
         if title is not None:
@@ -226,12 +226,12 @@ def _aside() -> Path:
 def remove_document(name: str, folder: str, file: str) -> str:
     """Take one document out of a collection. Your own file stays where it is. Returns what brings it back."""
     if folder not in store.folders_in(name):
-        raise RavenError("This document isn't in the collection any more.", 404, "document_not_found")
+        raise ProofcrowError("This document isn't in the collection any more.", 404, "document_not_found")
     text, place = ingest.find_document(folder, file), settings.RAW_DIR / folder
     listed = adding._list_of(place)
     entry, others = listed.pop(file, None), [each for each, _ in _texts(folder) if each != file]
     if not others:
-        raise RavenError("This is the last document. Remove the collection instead.", 409, "last_document")
+        raise ProofcrowError("This is the last document. Remove the collection instead.", 409, "last_document")
     key = secrets.token_urlsafe(9)
     kept = _aside() / key
     kept.mkdir(parents=True)
@@ -251,7 +251,7 @@ def bring_back_document(key: str) -> str:
     """Undo that. Returns the collection."""
     kept = _aside() / key
     if not re.fullmatch(r"[\w-]{12}", key) or not (kept / "what.json").exists():
-        raise RavenError("This document can't be brought back any more. Add it again.", 404, "nothing_to_undo")
+        raise ProofcrowError("This document can't be brought back any more. Add it again.", 404, "nothing_to_undo")
     what = json.loads((kept / "what.json").read_text("utf-8"))
     place = settings.RAW_DIR / what["folder"]
     there = (place / what["file"]).parent
@@ -274,7 +274,7 @@ def remove(name: str) -> None:
 
 def bring_back(name: str) -> None:
     if not store.bring_back(name):
-        raise RavenError("This collection can't be brought back any more.", 404, "nothing_to_undo")
+        raise ProofcrowError("This collection can't be brought back any more.", 404, "nothing_to_undo")
 
 
 def forget(name: str) -> None:

@@ -32,16 +32,16 @@ def wish(missing: str, *searches: str, useful=()) -> str:
 
 
 @pytest.fixture
-def bench(raven, monkeypatch):
-    monkeypatch.setattr(raven.settings, "RERANK_TOP_N", 3)
-    monkeypatch.setattr(raven.settings, "CONTEXT_MAX_TOKENS", 400)
-    raven.add("bench", FILES)
-    raven.load()
-    return raven
+def bench(proofcrow, monkeypatch):
+    monkeypatch.setattr(proofcrow.settings, "RERANK_TOP_N", 3)
+    monkeypatch.setattr(proofcrow.settings, "CONTEXT_MAX_TOKENS", 400)
+    proofcrow.add("bench", FILES)
+    proofcrow.load()
+    return proofcrow
 
 
-def requests_to(raven) -> list[str]:
-    return [item["body"]["messages"][-1]["content"] for item in raven.model.requests]
+def requests_to(proofcrow) -> list[str]:
+    return [item["body"]["messages"][-1]["content"] for item in proofcrow.model.requests]
 
 
 @pytest.mark.parametrize("stream", [False, True])

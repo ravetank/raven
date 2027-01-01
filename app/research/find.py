@@ -24,7 +24,7 @@ from pathlib import Path
 
 from app import offline
 from app.collecting import write_whole
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.guard import one_line
 from app.research import model
 from app.research.model import WORDS, form, listing, shape
@@ -36,7 +36,7 @@ from app.research.sort import Labels, Rule, rules_of
 from app.research.web import Reader, Refusal
 from config import settings
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 SHARES = (0.6, 0.85, 1.0)  # of the searches and pages, up to the end of each round
 FROM_ONE_SITE = 0.25  # of the pages, at most, so that one large site doesn't fill the list
@@ -188,7 +188,7 @@ class Research:
         """Work out what is asked for. Look at `subject.question` before you go on."""
         offline.refuse("Research")
         if not request.strip():
-            raise RavenError("Say what you want to know about.", 400, "request_empty")
+            raise ProofcrowError("Say what you want to know about.", 400, "request_empty")
         name = re.sub(r"[^\w]+", "-", request.lower()).strip("-_")[:40].rstrip("-") or "research"
         run = cls(settings.DATA_DIR / "research" / f"{date.today()}-{name}-{secrets.token_hex(2)}")
         run.starts = [there for url in starts if (there := tidy_address(url if "://" in url else f"https://{url}"))]
@@ -196,12 +196,12 @@ class Research:
         run.purse.limit = settings.RESEARCH_LIMIT if limit is None else limit
         run.parent = parent
         if not run.starts and not service():
-            raise RavenError("Proofcrow has no way to search the web yet. Choose a search service with SEARCH_SERVICE in "
+            raise ProofcrowError("Proofcrow has no way to search the web yet. Choose a search service with SEARCH_SERVICE in "
                              "settings.toml, or give it pages to start from.", 400, "no_search")
         try:
             run._understood(*understand(request, run.purse))
         except LimitReached:
-            raise RavenError(f"Your limit of ${run.purse.limit:.2f} is too small for even one search. Raise "
+            raise ProofcrowError(f"Your limit of ${run.purse.limit:.2f} is too small for even one search. Raise "
                              "RESEARCH_LIMIT in settings.toml.", 400, "limit_too_small") from None
         return run
 
@@ -244,7 +244,7 @@ class Research:
         except KeyboardInterrupt:
             self.state = "stopped"
             raise
-        except RavenError as error:
+        except ProofcrowError as error:
             self.state, self.note = "stopped", error.message
             if not self.sources:
                 raise
@@ -299,7 +299,7 @@ class Research:
                     except LimitReached:
                         self.note = f"Proofcrow stopped searching at your limit of ${self.purse.limit:.2f}."
                         continue
-                    except RavenError as error:
+                    except ProofcrowError as error:
                         failed = error
                         continue
                     new = self._add(found, each["words"])
@@ -493,7 +493,7 @@ def folder_of(name: str) -> Path:
     """Looked up in the list, and never made into a path."""
     known = {each.name: each for each in every()}
     if name not in known:
-        raise RavenError(f"There is no research named '{name}'.", 404, "research_not_found")
+        raise ProofcrowError(f"There is no research named '{name}'.", 404, "research_not_found")
     return known[name]
 
 
@@ -508,7 +508,7 @@ def _fit(goal: str, texts: list[str]) -> list[float]:
 
         try:
             return get_reranker().score([goal], [text[:1000] for text in texts])[0]
-        except (RavenError, ImportError) as error:
+        except (ProofcrowError, ImportError) as error:
             log.warning("The reranker can't help to choose pages, so the words decide. %s", error)
     wanted = _sameness(goal) - SMALL_WORDS
     return [len(wanted & _sameness(text)) / (len(wanted) or 1) for text in texts]

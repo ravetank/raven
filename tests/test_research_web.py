@@ -11,14 +11,14 @@ from tests.websites import page
 
 
 @pytest.fixture
-def web(raven, monkeypatch):
+def web(proofcrow, monkeypatch):
     made = websites.Web()
     made.module = importlib.import_module("app.research.web")
     made.robots = importlib.import_module("app.research.robots")
     made.pages = importlib.import_module("app.research.page")
-    made.settings = raven.settings
+    made.settings = proofcrow.settings
     websites.connect(made, monkeypatch, made.module)
-    monkeypatch.setattr(raven.settings, "RESEARCH_DELAY", 0)
+    monkeypatch.setattr(proofcrow.settings, "RESEARCH_DELAY", 0)
     yield made
     made.stop()
 
@@ -72,7 +72,7 @@ def test_a_robots_file_is_read_as_the_standard_says(web, path, allowed):
     assert rules.delay == 3 and rules.for_models
 
 
-def test_the_group_with_ravens_name_counts_alone_and_can_stand_twice(web):
+def test_the_group_with_proofcrows_name_counts_alone_and_can_stand_twice(web):
     text = "User-agent: *\nDisallow: /\n\nUser-agent: proofcrowcollector\nDisallow: /a\n\nUser-agent: ProofcrowCollector\nDisallow: /b\n"
     rules = web.robots.read(text, "ProofcrowCollector")
     assert [rules.allow(f"https://x.example.com/{name}") for name in "abc"] == [False, False, True]
@@ -176,7 +176,7 @@ def test_no_address_leads_into_the_home_network(web, url):
     assert {site for site, _, _ in web.visits} == {"site.example.com"}
 
 
-def test_a_name_on_the_internet_that_leads_home_is_refused_when_connecting(raven, monkeypatch):
+def test_a_name_on_the_internet_that_leads_home_is_refused_when_connecting(proofcrow, monkeypatch):
     module = importlib.import_module("app.research.web")
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
         monkeypatch.delenv(name, raising=False)

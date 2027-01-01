@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Protocol
 import httpx
 
 from app import cards, offline
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
 if TYPE_CHECKING:
@@ -78,7 +78,7 @@ class ScanReader(Protocol):
 # ── reading a file ─────────────────────────────────────────────────────────────
 
 def read_file(path: Path) -> Reading:
-    """Everything in a PDF or a picture. Raises RavenError when the file can't be opened."""
+    """Everything in a PDF or a picture. Raises ProofcrowError when the file can't be opened."""
     from docling.datamodel.base_models import ConversionStatus
     from docling.exceptions import ConversionError
 
@@ -88,9 +88,9 @@ def read_file(path: Path) -> Reading:
     try:
         result = _converter().convert(path)
     except ConversionError as error:
-        raise RavenError(f"{path.name} can't be opened: {error}", 422, "unreadable_file") from error
+        raise ProofcrowError(f"{path.name} can't be opened: {error}", 422, "unreadable_file") from error
     if result.status not in (ConversionStatus.SUCCESS, ConversionStatus.PARTIAL_SUCCESS):
-        raise RavenError(f"{path.name} can't be read", 422, "unreadable_file")
+        raise ProofcrowError(f"{path.name} can't be read", 422, "unreadable_file")
 
     read = {page.page_no for page in result.pages if page.parsed_page is not None}
     reading = Reading(result.document, len(result.document.pages) or len(result.pages))
@@ -123,8 +123,8 @@ def written_in(path: Path) -> tuple[str, str, int]:
     except (ConversionError, ValueError, KeyError, OSError, zipfile.BadZipFile) as error:
         with contextlib.suppress(OSError):
             if path.read_bytes()[:8] == bytes.fromhex("d0cf11e0a1b11ae1"):  # an old Office file, which is how a locked one looks too
-                raise RavenError(f"{path.name} is locked with a password, or in the format from before 2007. Save it again without either", 422, "locked_file") from error
-        raise RavenError(f"{path.name} can't be opened: {error}", 422, "unreadable_file") from error
+                raise ProofcrowError(f"{path.name} is locked with a password, or in the format from before 2007. Save it again without either", 422, "locked_file") from error
+        raise ProofcrowError(f"{path.name} can't be opened: {error}", 422, "unreadable_file") from error
     return path.stem, document.export_to_markdown(image_placeholder="", escape_underscores=False), len(document.pages)
 
 
@@ -149,11 +149,11 @@ def _open_pdf(path: Path) -> "PdfDocument":
         return pypdfium2.PdfDocument(path)
     except pypdfium2.PdfiumError as error:
         if "password" in str(error):
-            raise RavenError(
+            raise ProofcrowError(
                 f"{path.name} needs a password to open. Save a copy without the password, and read that", 422,
                 "locked_file",
             ) from error
-        raise RavenError(f"{path.name} is damaged, or isn't a PDF ({error})", 422, "unreadable_file") from error
+        raise ProofcrowError(f"{path.name} is damaged, or isn't a PDF ({error})", 422, "unreadable_file") from error
 
 
 def get_ready() -> None:
@@ -161,10 +161,10 @@ def get_ready() -> None:
     try:
         _converter()
         scan_reader()
-    except RavenError:
+    except ProofcrowError:
         raise
     except Exception as error:  # a dozen kinds, from no internet to a full graphics card
-        raise RavenError(
+        raise ProofcrowError(
             "The models that read pages can't be loaded. The first use downloads them, which needs "
             f"the internet and about 3 GB of disk space. ({type(error).__name__}: {error})", 503,
             "reading_models_missing",
@@ -493,7 +493,7 @@ class PaddleOnServer:
             reply.raise_for_status()
             return reply.json()["choices"][0]["message"]["content"] or ""
         except (httpx.HTTPError, ValueError, KeyError, IndexError) as error:
-            raise offline.why(error) or RavenError(
+            raise offline.why(error) or ProofcrowError(
                 f"The server that reads scans, {settings.SCAN_SERVER_URL}, didn't answer: {error}", 502,
                 "scan_server_failed",
             ) from error

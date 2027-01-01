@@ -17,13 +17,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
-def mine(raven, tmp_path, monkeypatch):
+def mine(proofcrow, tmp_path, monkeypatch):
     """A folder with documents, and a stand-in for the page readers."""
-    raven.adding = importlib.reload(importlib.import_module("app.adding"))
-    raven.read = []
+    proofcrow.adding = importlib.reload(importlib.import_module("app.adding"))
+    proofcrow.read = []
 
     def process_file(path, out):
-        raven.read.append(path.name)
+        proofcrow.read.append(path.name)
         words = path.read_text("utf-8", "replace")
         if "damaged" in words:
             raise ValueError("it is damaged")
@@ -34,17 +34,17 @@ def mine(raven, tmp_path, monkeypatch):
         out.with_name(f"{out.stem}.original{path.suffix}").write_text(words)
         return out
 
-    monkeypatch.setattr(raven.adding.preprocess, "process_file", process_file)
-    monkeypatch.setattr(raven.adding.reading, "get_ready", lambda: None)
-    raven.folder = tmp_path / "My Synths"
-    (raven.folder / "manuals").mkdir(parents=True)
-    (raven.folder / "notes.md").write_text("# Notes\n\nThe filter whistles above noon.", "utf-8")
-    (raven.folder / "manuals/fantom.pdf").write_text("Hold SHIFT and press SCENE to save.", "utf-8")
-    return raven
+    monkeypatch.setattr(proofcrow.adding.preprocess, "process_file", process_file)
+    monkeypatch.setattr(proofcrow.adding.reading, "get_ready", lambda: None)
+    proofcrow.folder = tmp_path / "My Synths"
+    (proofcrow.folder / "manuals").mkdir(parents=True)
+    (proofcrow.folder / "notes.md").write_text("# Notes\n\nThe filter whistles above noon.", "utf-8")
+    (proofcrow.folder / "manuals/fantom.pdf").write_text("Hold SHIFT and press SCENE to save.", "utf-8")
+    return proofcrow
 
 
-def texts(raven, name="my_synths"):
-    return sorted(p.text for p in raven.passages(name))
+def texts(proofcrow, name="my_synths"):
+    return sorted(p.text for p in proofcrow.passages(name))
 
 
 def test_a_folder_becomes_a_collection(mine):
@@ -128,7 +128,7 @@ def test_documents_whose_files_are_gone_can_be_taken_out(mine, tmp_path):
     other.mkdir()
     (other / "belt.md").write_text("# Belt\n\nThe belt needs oil.", "utf-8")
     done = mine.adding.add(other, "gear")
-    assert done.passages == 3 and len(done.lost) == 2 and "raven remove gear --missing" in mine.adding.say_it(done)
+    assert done.passages == 3 and len(done.lost) == 2 and "proofcrow remove gear --missing" in mine.adding.say_it(done)
     assert mine.adding.drop_missing("gear") == 2 and len(texts(mine, "gear")) == 1 and mine.adding.missing("gear") == {}
 
 
@@ -188,7 +188,7 @@ def test_what_cannot_be_added_says_why(mine, tmp_path, what, said):
     where = {"raw": mine.raw / "x", "all": mine.folder}.get(what, tmp_path / what)
     if what == "raw":
         where.mkdir()
-    with pytest.raises(mine.adding.RavenError, match=said):
+    with pytest.raises(mine.adding.ProofcrowError, match=said):
         mine.adding.add(where, "all" if what == "all" else "")
 
 
@@ -256,7 +256,7 @@ def test_from_a_folder_to_a_cited_answer(cli, mine, capsys):
 
 
 def test_asking_too_early_or_in_the_wrong_place(cli, mine, capsys):
-    assert cli.main(["ask", "anything?"]) == 1 and "raven add FOLDER" in capsys.readouterr().out
+    assert cli.main(["ask", "anything?"]) == 1 and "proofcrow add FOLDER" in capsys.readouterr().out
     mine.adding.add(mine.folder)
     assert cli.main(["ask", "anything?", "--in", "nowhere"]) == 1 and "There are: my_synths" in capsys.readouterr().out
 
@@ -293,7 +293,7 @@ def test_a_taken_port_is_named_before_anything_starts(cli, monkeypatch, capsys):
         port = other.getsockname()[1]
         monkeypatch.setattr(cli.settings, "API_PORT", port)
         assert cli.main(["start"]) == 1
-    assert f"raven set API_PORT {port + 1}" in capsys.readouterr().err
+    assert f"proofcrow set API_PORT {port + 1}" in capsys.readouterr().err
 
 
 def test_removing_only_what_is_missing(cli, mine, capsys):
@@ -309,7 +309,7 @@ def test_the_collectors_run_in_your_own_folder(cli, monkeypatch, tmp_path):
     (tmp_path / "app" / "__init__.py").write_text("raise RuntimeError('not a part of Proofcrow')")
     (tmp_path / "plugins.txt").write_text("# nothing yet")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("RAVEN_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PROOFCROW_HOME", str(tmp_path / "home"))
     ran = []
     real = cli.subprocess.run
     monkeypatch.setattr(cli.subprocess, "run", lambda *a, **k: ran.append(real(*a, **k, capture_output=True, text=True)) or ran[-1])
@@ -321,7 +321,7 @@ def test_the_collectors_run_in_your_own_folder(cli, monkeypatch, tmp_path):
 def test_every_command_can_say_all_it_says_into_a_file(words, tmp_path):
     """Windows gives a file or another program an encoding that lacks ✓ and ─, which used to stop the command."""
     (tmp_path / "plugins.txt").write_text("# nothing yet")
-    env = os.environ | {"PYTHONIOENCODING": "cp1252", "PYTHONPATH": str(ROOT), "RAVEN_HOME": str(tmp_path / "home")}
+    env = os.environ | {"PYTHONIOENCODING": "cp1252", "PYTHONPATH": str(ROOT), "PROOFCROW_HOME": str(tmp_path / "home")}
     env.pop("PYTHONUTF8", None)
     ran = subprocess.run([sys.executable, "-P", *words], capture_output=True, cwd=tmp_path, env=env)
     assert b"UnicodeEncodeError" not in ran.stderr, ran.stderr.decode("utf-8")
@@ -331,7 +331,7 @@ def test_every_command_can_say_all_it_says_into_a_file(words, tmp_path):
 
 def test_status_names_what_is_missing(cli, mine, capsys):
     assert cli.main(["status"]) == 1
-    assert "raven add FOLDER" in capsys.readouterr().out
+    assert "proofcrow add FOLDER" in capsys.readouterr().out
 
 
 def test_a_full_disk_is_an_answer_and_not_a_traceback(cli, mine, monkeypatch, capsys):
@@ -349,21 +349,21 @@ def test_a_wrong_folder_is_an_answer_and_not_a_traceback(cli, capsys):
 # ── setting up ─────────────────────────────────────────────────────────────────
 
 @pytest.fixture
-def new_pc(raven, monkeypatch):
+def new_pc(proofcrow, monkeypatch):
     module = importlib.reload(importlib.import_module("app.setting_up"))
-    raven.setup, raven.said, raven.pulled = module, [], []
-    raven.running = []
-    monkeypatch.setattr(module, "look_around", lambda: raven.running)
-    monkeypatch.setattr(module, "pull", lambda name, say: raven.pulled.append(name) or True)
+    proofcrow.setup, proofcrow.said, proofcrow.pulled = module, [], []
+    proofcrow.running = []
+    monkeypatch.setattr(module, "look_around", lambda: proofcrow.running)
+    monkeypatch.setattr(module, "pull", lambda name, say: proofcrow.pulled.append(name) or True)
     monkeypatch.setattr(module, "memory_of_card", lambda: 24)
-    raven.with_room = module.with_room
+    proofcrow.with_room = module.with_room
     monkeypatch.setattr(module, "with_room", lambda name, say: name)
-    raven.go = lambda **k: module.set_up(say=raven.said.append, **k)
-    return raven
+    proofcrow.go = lambda **k: module.set_up(say=proofcrow.said.append, **k)
+    return proofcrow
 
 
-def own(raven):
-    return importlib.import_module("config.own").read(raven.settings.OWN_FILE)
+def own(proofcrow):
+    return importlib.import_module("config.own").read(proofcrow.settings.OWN_FILE)
 
 
 def test_setup_with_a_loaded_model_uses_it(new_pc):
@@ -390,9 +390,9 @@ def test_without_a_card_the_model_answers_without_thinking_first(new_pc, monkeyp
 
 
 @pytest.mark.parametrize("name, parameters, status, becomes", [
-    ("qwen3.5:4b", "", 200, "raven-qwen3.5:4b"),
-    ("hf.co/someone/model:Q4", "stop  <end>\nnum_ctx     4096", 200, "raven-model:Q4"),
-    ("raven-qwen3.5:4b", "num_ctx     16384", 200, "raven-qwen3.5:4b"),
+    ("qwen3.5:4b", "", 200, "proofcrow-qwen3.5:4b"),
+    ("hf.co/someone/model:Q4", "stop  <end>\nnum_ctx     4096", 200, "proofcrow-model:Q4"),
+    ("proofcrow-qwen3.5:4b", "num_ctx     16384", 200, "proofcrow-qwen3.5:4b"),
     ("mine", "num_ctx     32768", 200, "mine"),     # your own choice of more stays
     ("qwen3.5:4b", "", 500, "qwen3.5:4b"),
 ])
@@ -427,7 +427,7 @@ def test_the_suggested_model_fits_the_card(new_pc, monkeypatch, memory, name):
     assert new_pc.setup.suggested()[0] == name
 
 
-def test_looking_around_finds_what_answers(raven, monkeypatch):
+def test_looking_around_finds_what_answers(proofcrow, monkeypatch):
     module = importlib.reload(importlib.import_module("app.setting_up"))
     replies = {"http://localhost:5000/v1/models": (401, {}), "http://localhost:1234/v1/models": (200, {"data": [{"id": "bge-m3"}, {"id": "gemma"}]}),
                "http://localhost:8080/v1/models": (200, ["what?"])}

@@ -39,13 +39,13 @@ jobs:
           uv sync --locked --extra cpu
       - name: Start Proofcrow
         run: |
-          nohup uv run --no-sync python -m tests.conformance_server 8931 > raven.log 2>&1 &
+          nohup uv run --no-sync python -m tests.conformance_server 8931 > proofcrow.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 2 --retry-all-errors http://127.0.0.1:8931/health
       - name: The official suite
         run: npx --yes @modelcontextprotocol/conformance@0.2.0 server --url http://127.0.0.1:8931/mcp --requirements ${{ matrix.revision }} ${{ matrix.known }}
       - name: What Proofcrow says
         if: failure()
-        run: tail -n 60 raven.log
+        run: tail -n 60 proofcrow.log
 
   assistant:
     name: ${{ matrix.assistant }}
@@ -70,7 +70,7 @@ jobs:
           nohup llama-server -m embed.gguf --port 8081 --embedding --pooling last -c 8192 -ub 8192 > embed.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8080/health
           curl -sSf --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:8081/health
-          nohup uv run --no-sync python -m tests.served 8765 ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 EMBED_SERVER_URL=http://127.0.0.1:8081/v1 EMBED_MODEL=qwen3-embedding > raven.log 2>&1 &
+          nohup uv run --no-sync python -m tests.served 8765 ANSWER_SERVER_URL=http://127.0.0.1:8080/v1 EMBED_SERVER_URL=http://127.0.0.1:8081/v1 EMBED_MODEL=qwen3-embedding > proofcrow.log 2>&1 &
           curl -sSf --retry 90 --retry-delay 2 --retry-all-errors http://127.0.0.1:8765/health
       - name: Ask opencode, which connects by address
         if: matrix.assistant == 'opencode'
@@ -81,7 +81,7 @@ jobs:
           {"$schema": "https://opencode.ai/config.json", "autoupdate": false, "model": "here/local", "small_model": "here/local",
            "provider": {"here": {"npm": "@ai-sdk/openai-compatible", "name": "This computer",
              "options": {"baseURL": "http://127.0.0.1:8080/v1", "apiKey": "none"}, "models": {"local": {"name": "Local", "limit": {"context": 32768, "output": 2000}}}}},
-           "mcp": {"raven": {"type": "remote", "url": "http://127.0.0.1:8765/mcp", "enabled": true}}}
+           "mcp": {"proofcrow": {"type": "remote", "url": "http://127.0.0.1:8765/mcp", "enabled": true}}}
           JSON
           opencode mcp list
           timeout 1500 opencode run "$ASK" | tee answer.txt
@@ -102,15 +102,15 @@ jobs:
         if: matrix.assistant == 'Open WebUI'
         run: |
           docker run -d --name web --network host -e PORT=3000 -e WEBUI_AUTH=False -e ENABLE_OLLAMA_API=False -e ENABLE_SIGNUP=False \
-            -e OPENAI_API_BASE_URL=http://127.0.0.1:8765/v1 -e OPENAI_API_KEY=raven ghcr.io/open-webui/open-webui:0.14.3 > /dev/null
+            -e OPENAI_API_BASE_URL=http://127.0.0.1:8765/v1 -e OPENAI_API_KEY=proofcrow ghcr.io/open-webui/open-webui:0.14.3 > /dev/null
           curl -sSf --retry 90 --retry-delay 5 --retry-all-errors -o /dev/null http://127.0.0.1:3000/health || { docker logs --tail 60 web; exit 1; }
           uv run --no-sync python -m tests.open_webui http://127.0.0.1:3000 synths "How many notes can the Tern 2 play at the same time?" | tee answer.txt
       - name: It looked in Proofcrow, and the answer is right
         run: |
-          test '${{ matrix.assistant }}' = 'Open WebUI' || grep "USED search" raven.log
+          test '${{ matrix.assistant }}' = 'Open WebUI' || grep "USED search" proofcrow.log
           grep -qE "\b16\b|sixteen" answer.txt
       - name: What Proofcrow and the model say
         if: failure()
-        run: tail -n 40 raven.log model.log
+        run: tail -n 40 proofcrow.log model.log
     env:
-      ASK: "Use the raven search tool to look in my documents: how many notes can the Tern 2 play at the same time? Answer with the number and the title of the document."
+      ASK: "Use the proofcrow search tool to look in my documents: how many notes can the Tern 2 play at the same time? Answer with the number and the title of the document."

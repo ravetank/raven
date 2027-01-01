@@ -19,7 +19,7 @@ from pathlib import Path
 import preprocess
 from app import embedder, ingest, reading, store
 from app.collecting import write_whole
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
 LIST = ".added.json"  # where each document in a collection came from
@@ -72,12 +72,12 @@ def add(path: Path, name: str = "", say: Callable[[str], None] = print, tell: Ca
     patient, tell = tell is None, tell or (lambda news: None)
     path = path.expanduser().resolve()
     if not path.exists():
-        raise RavenError(f"There is nothing at {path}.", 404, "not_found")
+        raise ProofcrowError(f"There is nothing at {path}.", 404, "not_found")
     if path == settings.RAW_DIR.resolve() or settings.RAW_DIR.resolve() in path.parents or path in settings.RAW_DIR.resolve().parents:
-        raise RavenError(f"{path} belongs to Proofcrow itself. Give it a folder of your own.", 400, "own_folder")
+        raise ProofcrowError(f"{path} belongs to Proofcrow itself. Give it a folder of your own.", 400, "own_folder")
     name = re.sub(r"\W+", "_", name.casefold()).strip("_") or name_for(path)
     if name == store.EVERYTHING:
-        raise RavenError(f"'{name}' is the name for all collections together. Choose another one.", 400, "name_taken")
+        raise ProofcrowError(f"'{name}' is the name for all collections together. Choose another one.", 400, "name_taken")
 
     root = path if path.is_dir() else path.parent
     done, there = Added(name), settings.RAW_DIR / name
@@ -88,9 +88,9 @@ def add(path: Path, name: str = "", say: Callable[[str], None] = print, tell: Ca
     done.left_out = sum(str(file) in left_out for file in files)
     files = [file for file in files if str(file) not in left_out]
     if not files and not any(_within(Path(each["from"]), path) for each in before.values()):
-        raise RavenError(f"There is nothing in {path} that Proofcrow can read. It reads {KINDS}.", 400, "nothing_to_read")
+        raise ProofcrowError(f"There is nothing in {path} that Proofcrow can read. It reads {KINDS}.", 400, "nothing_to_read")
     if files and (problem := embedder.check()):
-        raise RavenError(problem, 503, "embedder_unavailable")  # before hours of reading, and not after them
+        raise ProofcrowError(problem, 503, "embedder_unavailable")  # before hours of reading, and not after them
     there.mkdir(parents=True, exist_ok=True)
     _keep(there, LEFT_OUT, sorted(left_out))
     _keep(there, PLACES, sorted({*_kept(there, PLACES), str(path)}))
@@ -295,5 +295,5 @@ def say_it(done: Added) -> str:
         lines.append(f"{done.left_out} files stay out, because you removed them from this collection. Add one by itself to have it back.")
     if done.lost:
         lines.append(f"{len(done.lost)} documents from earlier aren't where they were, such as {done.lost[0]}. They stay in the collection, "
-                     f"in case that drive isn't connected. To take them out: raven remove {done.collection} --missing")
+                     f"in case that drive isn't connected. To take them out: proofcrow remove {done.collection} --missing")
     return "\n".join(lines)

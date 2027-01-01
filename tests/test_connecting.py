@@ -12,13 +12,13 @@ HERE = {"base_url": "http://localhost", "client": ("127.0.0.1", 50000)}
 
 
 @pytest.fixture
-def linked(raven, tmp_path, monkeypatch):
+def linked(proofcrow, tmp_path, monkeypatch):
     """Proofcrow, and a home folder with two assistants that are installed."""
     from app import api, connecting
 
-    raven.add("synths", {"tern.md": "# Tern 3\n\nThe Tern 3 holds 32 notes at once."})
-    raven.write("garden", "beans.md", "# Beans\n\nWater the beans in the morning.")
-    raven.ingest.ingest_corpus(raven.raw / "garden", "garden")
+    proofcrow.add("synths", {"tern.md": "# Tern 3\n\nThe Tern 3 holds 32 notes at once."})
+    proofcrow.write("garden", "beans.md", "# Beans\n\nWater the beans in the morning.")
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "garden", "garden")
     home = tmp_path / "home"
     (home / ".lmstudio").mkdir(parents=True)
     (home / "Claude").mkdir()
@@ -26,9 +26,9 @@ def linked(raven, tmp_path, monkeypatch):
     claude = connecting.ASSISTANTS["claude-desktop"]
     monkeypatch.setitem(connecting.ASSISTANTS, "claude-desktop",
                         connecting.Assistant(claude.key, claude.title, lambda: home / "Claude" / "claude_desktop_config.json", True, claude.after))
-    raven.home, raven.connecting = home, connecting
-    raven.client = TestClient(api.app, **HERE)
-    return raven
+    proofcrow.home, proofcrow.connecting = home, connecting
+    proofcrow.client = TestClient(api.app, **HERE)
+    return proofcrow
 
 
 def test_an_assistant_is_connected_and_taken_out_again(linked):
@@ -41,9 +41,9 @@ def test_an_assistant_is_connected_and_taken_out_again(linked):
     done = linked.client.post("/app/api/connections/assistants/lm-studio", json={"connected": True}).json()
     assert "LM Studio" in done["said"] and done["assistants"][1]["connected"]
     after = json.loads(file.read_text("utf-8"))
-    assert after["mcpServers"]["raven"] == {"url": "http://127.0.0.1:8765/mcp?as=lm-studio"}
+    assert after["mcpServers"]["proofcrow"] == {"url": "http://127.0.0.1:8765/mcp?as=lm-studio"}
     assert {**after, "mcpServers": {"weather": after["mcpServers"]["weather"]}} == before, "everything else stays"
-    assert json.loads(file.with_name("mcp.json.before-raven").read_text("utf-8-sig")) == before
+    assert json.loads(file.with_name("mcp.json.before-proofcrow").read_text("utf-8-sig")) == before
 
     linked.client.post("/app/api/connections/assistants/lm-studio", json={"connected": False})
     assert json.loads(file.read_text("utf-8")) == before
@@ -51,12 +51,12 @@ def test_an_assistant_is_connected_and_taken_out_again(linked):
 
 def test_one_that_starts_a_program_gets_the_command(linked):
     linked.connecting.connect("claude-desktop")
-    entry = json.loads((linked.home / "Claude" / "claude_desktop_config.json").read_text("utf-8"))["mcpServers"]["raven"]
+    entry = json.loads((linked.home / "Claude" / "claude_desktop_config.json").read_text("utf-8"))["mcpServers"]["proofcrow"]
     assert entry["args"][-3:] == ["assistant", "--as", "claude-desktop"]
     assert Path(entry["command"]).exists()
 
 
-@pytest.mark.parametrize("text", ["{ not json", "[1, 2]", '{"mcpServers": []}', '{"mcpServers": {"raven": {"command": "bird-song"}}}'])
+@pytest.mark.parametrize("text", ["{ not json", "[1, 2]", '{"mcpServers": []}', '{"mcpServers": {"proofcrow": {"command": "bird-song"}}}'])
 def test_a_file_that_cant_be_understood_is_left_alone(linked, text):
     file = linked.home / ".lmstudio" / "mcp.json"
     file.write_text(text, "utf-8")
@@ -135,10 +135,10 @@ def test_the_code_for_a_phone_holds_the_address_and_the_key(linked, monkeypatch)
 
 def test_a_key_of_your_own_isnt_replaced(linked, monkeypatch):
     from app import access
-    from app.errors import RavenError
+    from app.errors import ProofcrowError
 
     monkeypatch.setattr(access, "API_KEY", "my own words")
-    with pytest.raises(RavenError, match="chose this key yourself"):
+    with pytest.raises(ProofcrowError, match="chose this key yourself"):
         access.new_key()
 
 
@@ -173,7 +173,7 @@ def test_the_command(linked, capsys):
 
     assert cli.main(["connect"]) == 0
     said = capsys.readouterr().out
-    assert 'raven connect "LM Studio"' in said and "http://127.0.0.1:8765/mcp" in said and "claude mcp add" in said
+    assert 'proofcrow connect "LM Studio"' in said and "http://127.0.0.1:8765/mcp" in said and "claude mcp add" in said
     assert cli.main(["connect", "lm studio", "--only", "garden"]) == 0
     assert "LM Studio is connected" in capsys.readouterr().out
     assert linked.connecting.found()[1]["only"] == ["garden"]

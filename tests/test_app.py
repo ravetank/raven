@@ -262,13 +262,13 @@ def test_nothing_changes_what_is_being_added_to(here, tmp_path, monkeypatch):
 
 
 def test_what_an_address_is():
-    from app.errors import RavenError
+    from app.errors import ProofcrowError
     from app.pages import _kind_of
 
     assert _kind_of("github.com/ravetank/raven.git") == ("github", "https://github.com/ravetank/raven")
     assert _kind_of("https://www.youtube.com/@somebody")[0] == "videos" and _kind_of("https://example.com/a")[0] == "website"
     for wrong in ("ftp://example.com", "nothing", "http://", "file:///etc/passwd"):
-        with pytest.raises(RavenError):
+        with pytest.raises(ProofcrowError):
             _kind_of(wrong)
 
 
@@ -305,17 +305,17 @@ def test_the_name_stands_in_one_place():
     assert json.loads((root / "window/tauri.conf.json").read_text("utf-8"))["productName"] == product.NAME
 
 
-def test_the_first_name_is_only_in_places_that_keep_it():
-    """People read Proofcrow everywhere. The folder on Windows and the entry that starts it there keep the first name."""
-    import re
-
+def test_the_first_name_is_only_where_it_is_meant():
+    """It was called Raven. Only its repository still is, and what tells people about the old one or looks out for it."""
     root = Path(__file__).resolve().parent.parent
-    places = [*root.glob("app/**/*.py"), *root.glob("app/web/js/*.js"), root / "app/web/index.html", *root.glob("config/*.py"), *root.glob("docs/*.md"),
-              root / "README.md", *root.glob("installer/*"), root / "window/src/main.rs"]
-    kept = ('/ "Raven"', 'key, "Raven"', "Raven is called Proofcrow now")
+    meant = ("github.com/ravetank/raven", "Raven is called Proofcrow now", "a Raven on the same computer", "A Raven, which is what Proofcrow was called before",
+             'FIRST_NAME = "RAVEN_"', "the version of July 2026, Raven", "version of July 2026, called Raven", "fn knows_proofcrow_from_the_raven_of_july")
+    places = [*root.glob("*.py"), *root.glob("*.toml"), *root.glob("app/**/*.py"), *root.glob("app/web/**/*.js"), root / "app/web/index.html", *root.glob("config/*.py"),
+              *root.glob("docs/*.md"), root / "README.md", root / "CHANGELOG.md", *root.glob("installer/*"), *root.glob("tools/*.py"), *root.glob("window/*.*"), root / "window/src/main.rs"]
+    assert len(places) > 80
     for path in places:
         for line in path.read_text("utf-8").splitlines() if path.is_file() else ():
-            assert not re.search(r"(?<![\\\w])Raven(?!\w)", line) or any(each in line for each in kept), f"{path.name}: {line.strip()}"
+            assert "raven" not in line.lower() or any(each in line for each in meant), f"{path.relative_to(root)}: {line.strip()}"
 
 
 def test_every_file_of_the_pages_is_there():
@@ -369,13 +369,13 @@ def test_it_is_started_again_only_when_it_asks(monkeypatch):
     assert restarting.look_after() == 3
 
 
-def test_gaps_are_kept_until_the_next_look(raven, monkeypatch):
+def test_gaps_are_kept_until_the_next_look(proofcrow, monkeypatch):
     from fastapi.testclient import TestClient
 
     from app import api, unanswered
     from app.research import explore
 
-    raven.add("synths", {"manual.md": "# Manual\n\nThe Tern 3 has a comb filter."})
+    proofcrow.add("synths", {"manual.md": "# Manual\n\nThe Tern 3 has a comb filter."})
     client = TestClient(api.app, base_url="http://localhost", client=("127.0.0.1", 50000))
     unanswered.note("synths", "What does E07 mean?", False)
     first = client.get("/app/api/collections/synths/gaps").json()

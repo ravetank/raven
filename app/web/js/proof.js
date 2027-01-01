@@ -4,7 +4,7 @@ import { get, reach } from './api.js';
 import { button, count, h, say } from './dom.js';
 import { blocks, Shower } from './markdown.js';
 
-const SHADE = 'raven-pages-as-printed', LARGER = [1, 1.35, 1.8, 2.4];
+const SHADE = 'proofcrow-pages-as-printed', LARGER = [1, 1.35, 1.8, 2.4];
 
 export function whereIn(source) {
   const parts = [];

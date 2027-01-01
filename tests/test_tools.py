@@ -19,5 +19,5 @@ def test_licences_that_only_ask_for_a_notice_pass(licence):
     "GNU Affero General Public License v3", "GPL-3.0-or-later", "MIT AND GPL-2.0-only", "MIT, GPL-2.0-only",
     "GNU General Public License v3 (GPLv3)", "none given", "",
 ])
-def test_licences_that_reach_raven_itself_or_are_unknown_are_stopped(licence):
+def test_licences_that_reach_proofcrow_itself_or_are_unknown_are_stopped(licence):
     assert not is_accepted(licence)

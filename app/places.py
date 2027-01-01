@@ -312,13 +312,13 @@ def link(passage: Passage, start: int = 0, text: str = "") -> str:
         return _at_words(url, str(passage.details.get("anchor") or ""), _on_page(text, in_code))
     path = f"/documents/{passage.source}/{passage.file}"
     allowed = access.pass_for(path)
-    here = f"{_raven()}{quote(path)}" + (f"?pass={allowed}" if allowed else "")
+    here = f"{_proofcrow()}{quote(path)}" + (f"?pass={allowed}" if allowed else "")
     if passage.details.get("original"):
         return f"{here}#page={page}" if page else here
     return _at_words(here, "", [line.split() for line in text.splitlines() if line.strip()])  # it opens as it is
 
 
-def _raven() -> str:
+def _proofcrow() -> str:
     return (settings.PUBLIC_ADDRESS or f"http://localhost:{settings.API_PORT}").rstrip("/")
 
 

@@ -17,7 +17,7 @@ from fastapi import APIRouter
 from pydantic import Field
 
 from app import asking, offline, store
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.research import explore, review, sort
 from app.research.find import Research, estimate, every, folder_of
 from app.research.search import service
@@ -85,7 +85,7 @@ def _free(name: str) -> _Desk:
     """The same, when nothing is being done with it."""
     desk = _desk(name)
     if desk.busy:
-        raise RavenError(f"Proofcrow is busy with this research: {desk.doing}. Wait for it, or stop it.", 409, "research_busy")
+        raise ProofcrowError(f"Proofcrow is busy with this research: {desk.doing}. Wait for it, or stop it.", 409, "research_busy")
     return desk
 
 
@@ -97,7 +97,7 @@ def _in_background(name: str, doing: str, work: Callable[[_Desk], object]) -> di
         try:
             desk.run.allow()
             work(desk)
-        except RavenError as error:
+        except ProofcrowError as error:
             desk.error = error.message
         except Exception as error:  # nobody waits for a thread, so it has to be said here
             desk.error = f"Something went wrong inside Proofcrow: {error}"
@@ -105,7 +105,7 @@ def _in_background(name: str, doing: str, work: Callable[[_Desk], object]) -> di
 
     with _opening:
         if desk.busy:
-            raise RavenError("Proofcrow is busy with this research.", 409, "research_busy")
+            raise ProofcrowError("Proofcrow is busy with this research.", 409, "research_busy")
         desk.doing, desk.error = doing, ""
         desk.said.clear()
         desk.work = threading.Thread(target=do, daemon=True)
@@ -189,7 +189,7 @@ def answer(name: str, said: Said) -> dict:
     offline.refuse("Research")
     desk = _free(name)
     if desk.run.state != "question":
-        raise RavenError("There is no open question.", 409, "no_question")
+        raise ProofcrowError("There is no open question.", 409, "no_question")
     desk.run.answer(said.answer)
     return _told(name)
 
@@ -198,7 +198,7 @@ def answer(name: str, said: Said) -> dict:
 def start(name: str) -> dict:
     """Search, read and sort, or go on with that."""
     if _desk(name).run.state == "question":
-        raise RavenError(f"First answer this: {_desk(name).run.subject.question}", 409, "question_open")
+        raise ProofcrowError(f"First answer this: {_desk(name).run.subject.question}", 409, "question_open")
 
     def work(desk: _Desk) -> None:
         desk.run.run(desk.said.append)

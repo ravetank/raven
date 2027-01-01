@@ -31,7 +31,7 @@ from filelock import FileLock, Timeout
 
 from app import places, store
 from app.embedder import Embedder, get_embedder
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.guard import one_line, quoted
 from app.model_server import ANSWERS, Server, complete, objects_in
 from app.splitting import count_tokens
@@ -112,7 +112,7 @@ def _read(passage: Passage, server: Server) -> list[dict]:
             [{"role": "user", "content": _request(passage)}],
             {"temperature": 0, "max_tokens": 4000, "response_format": FORM}, server,
         ).text
-    except RavenError as error:
+    except ProofcrowError as error:
         if error.code == "answer_empty":  # the server is fine, and this passage has nothing to say
             return []
         raise
@@ -208,15 +208,15 @@ def build(folder: str, stop: threading.Event | None = None, say: Callable[[str],
         with lock.acquire(timeout=0):
             return _build(folder, stop or threading.Event(), say, tell)
     except Timeout as error:
-        raise RavenError("Facts are already being collected. Try again when that is done.", 409, "facts_running") from error
+        raise ProofcrowError("Facts are already being collected. Try again when that is done.", 409, "facts_running") from error
 
 
 def _build(folder: str, stop: threading.Event, say: Callable[[str], None], tell: Callable[[int, int], None]) -> Progress:
     server, embedder = reader(), get_embedder()
     passages = store.passages_of(folder, embedder.name)
     if not passages:
-        raise RavenError(
-            f"The folder '{folder}' has no passages yet. Ingest it first, with: raven ingest --corpus {folder}",
+        raise ProofcrowError(
+            f"The folder '{folder}' has no passages yet. Ingest it first, with: proofcrow ingest --corpus {folder}",
             404, "folder_not_found",
         )
     marks = {passage.id: _mark(passage, server) for passage in passages}
@@ -238,7 +238,7 @@ def _build(folder: str, stop: threading.Event, say: Callable[[str], None], tell:
 
 
 def _read_all(folder: str, left: list[Passage], marks: dict[str, str], server: Server, read: dict[str, list[dict]],
-              stop: threading.Event, say: Callable[[str], None], tell: Callable[[int, int], None]) -> RavenError | None:
+              stop: threading.Event, say: Callable[[str], None], tell: Callable[[int, int], None]) -> ProofcrowError | None:
     """Read passages side by side, and keep each result at once. Returns what made it end early, if anything."""
     before = len(marks) - len(left)
     ready = threading.Lock()  # held while `tell` takes its time, so that nothing new is begun
@@ -262,7 +262,7 @@ def _read_all(folder: str, left: list[Passage], marks: dict[str, str], server: S
                     tell(before + count, len(marks))
                 if count % 25 == 0 or count == len(left):
                     say(f"  {count} of {len(left)} read")
-    except RavenError as error:
+    except ProofcrowError as error:
         return error
     except KeyboardInterrupt:
         stop.set()
@@ -352,7 +352,7 @@ def _blend(*lists: list[Fact]) -> list[Fact]:
 # ── command ────────────────────────────────────────────────────────────────────
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Collect the facts in your documents")
+    parser = argparse.ArgumentParser(prog=os.environ.get("PROOFCROW_COMMAND"), description="Collect the facts in your documents")
     parser.add_argument("--corpus", help="only this folder under data/raw")
     parser.add_argument("--status", action="store_true", help="show how far it is, and change nothing")
     parser.add_argument("--remove", metavar="FOLDER", help="forget the facts of a folder. The documents stay")
@@ -364,11 +364,11 @@ def main() -> None:
         print(f"✓ The facts of '{args.remove}' are gone. The documents and their passages are still there")
         return
     if args.status:
-        print("\n".join(map(str, status())) or "Proofcrow has no documents yet. Give it a folder of yours: raven add FOLDER")
+        print("\n".join(map(str, status())) or "Proofcrow has no documents yet. Give it a folder of yours: proofcrow add FOLDER")
         return
     folders = [args.corpus] if args.corpus else store.folders(embedder.name)
     if not folders:
-        raise RavenError("Proofcrow has no documents yet. Give it a folder of yours: raven add FOLDER", 404, "folder_not_found")
+        raise ProofcrowError("Proofcrow has no documents yet. Give it a folder of yours: proofcrow add FOLDER", 404, "folder_not_found")
     stop = threading.Event()
     for folder in folders:
         build(folder, stop)
@@ -379,5 +379,5 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except RavenError as error:
+    except ProofcrowError as error:
         sys.exit(f"\n✗ {error.message}")

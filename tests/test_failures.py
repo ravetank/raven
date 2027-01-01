@@ -56,7 +56,7 @@ def test_an_answer_with_no_words_is_reported(filled, stream, reason, advice):
 
 def test_a_rejected_key_is_explained(filled):
     filled.model.mode = "key"
-    assert "RAVEN_ANSWER_KEY" in message(filled.ask("lorebook"))
+    assert "PROOFCROW_ANSWER_KEY" in message(filled.ask("lorebook"))
 
 
 def test_a_reply_that_makes_no_sense_is_not_an_answer(filled):
@@ -98,7 +98,7 @@ def test_an_unreadable_request_names_the_field(filled, body, wrong):
     assert wrong in message(response)
 
 
-def test_a_surprise_inside_raven_is_still_reported(filled, monkeypatch):
+def test_a_surprise_inside_proofcrow_is_still_reported(filled, monkeypatch):
     from fastapi.testclient import TestClient
 
     def broken(*args, **kwargs):
@@ -119,7 +119,7 @@ def test_a_changed_embedder_is_refused_with_the_way_out(filled, monkeypatch):
         response = filled.ask("lorebook", client=client)
         assert response.status_code == 409
         assert "embeddinggemma-2:270m" in message(response) and "bge-m3" in message(response)
-        assert "raven ingest" in message(response)
+        assert "proofcrow ingest" in message(response)
         assert "read with the embedder" in str(client.get("/health", params={"deep": True}).json()["problems"])
     for folder in ("risuai_docs", "audacity_manual"):
         filled.ingest.ingest_corpus(filled.raw / folder, folder)
@@ -127,20 +127,20 @@ def test_a_changed_embedder_is_refused_with_the_way_out(filled, monkeypatch):
     assert len(filled.store._tables()) == 1, "the vectors of the old embedder are still there"
 
 
-def test_collections_from_an_older_raven_are_named(raven, caplog):
+def test_collections_from_an_older_proofcrow_are_named(proofcrow, caplog):
     import sqlite3
 
-    (raven.data / "chroma").mkdir()
-    old = sqlite3.connect(raven.data / "chroma" / "chroma.sqlite3")
+    (proofcrow.data / "chroma").mkdir()
+    old = sqlite3.connect(proofcrow.data / "chroma" / "chroma.sqlite3")
     old.executescript("CREATE TABLE collections (name TEXT); INSERT INTO collections VALUES ('risuai_docs');")
     old.close()
-    with caplog.at_level(logging.WARNING, logger="raven"), raven.client():
+    with caplog.at_level(logging.WARNING, logger="proofcrow"), proofcrow.client():
         pass
     assert "risuai_docs" in caplog.text and "again" in caplog.text
 
 
-def test_an_empty_raven_offers_no_models(raven, caplog):
-    with caplog.at_level(logging.WARNING, logger="raven"), raven.client() as client:
+def test_an_empty_proofcrow_offers_no_models(proofcrow, caplog):
+    with caplog.at_level(logging.WARNING, logger="proofcrow"), proofcrow.client() as client:
         assert client.get("/v1/models").json()["data"] == []
     assert "no collections yet" in caplog.text
 
@@ -152,10 +152,10 @@ def test_a_deep_health_check_when_all_is_well(filled):
         assert client.get("/health", params={"deep": True}).json()["status"] == "ok"
 
 
-def test_a_deep_health_check_lists_every_problem(raven):
-    raven.ollama.stop()
-    raven.model.stop()
-    with raven.client() as client:
+def test_a_deep_health_check_lists_every_problem(proofcrow):
+    proofcrow.ollama.stop()
+    proofcrow.model.stop()
+    with proofcrow.client() as client:
         report = client.get("/health", params={"deep": True}).json()
     assert report["status"] == "degraded"
     listed = " ".join(report["problems"])
@@ -164,7 +164,7 @@ def test_a_deep_health_check_lists_every_problem(raven):
 
 # ── several people at once ───────────────────────────────────────────────────
 
-def test_raven_answers_while_an_ingest_runs(filled, monkeypatch):
+def test_proofcrow_answers_while_an_ingest_runs(filled, monkeypatch):
     ingest = sys.modules["app.ingest"]
     started, finish = threading.Event(), threading.Event()
 
@@ -189,11 +189,11 @@ def test_raven_answers_while_an_ingest_runs(filled, monkeypatch):
             job.join()
 
 
-def test_many_ask_while_documents_come_change_and_go(raven):
+def test_many_ask_while_documents_come_change_and_go(proofcrow):
     """Whoever asks gets an answer, or hears that the collection isn't there. Tried for 40 seconds too."""
     for name in ("notes", "kitchen"):
-        raven.add(name, {f"{n}.md": f"# Pump {n}\n\nPump {n} opens at {n + 20} degrees." for n in range(6)})
-    raven.model.answer = "At 25 degrees [1]."
+        proofcrow.add(name, {f"{n}.md": f"# Pump {n}\n\nPump {n} opens at {n + 20} degrees." for n in range(6)})
+    proofcrow.model.answer = "At 25 degrees [1]."
     until, bad, answered = time.monotonic() + 3, [], []
 
     def keep(reply, missing=(200,)):
@@ -201,22 +201,22 @@ def test_many_ask_while_documents_come_change_and_go(raven):
         if reply.status_code not in missing or '"error"' in reply.text and reply.status_code == 200:
             bad.append((reply.request.url.path, reply.status_code, reply.text[:300]))
 
-    with raven.client() as client:
+    with proofcrow.client() as client:
         def ask(number):
             chance = random.Random(number)
             while time.monotonic() < until:
                 name = chance.choice(["notes", "kitchen", "all", "lamps"])
                 fine = (200, 404) if name == "lamps" else (200,)
-                keep(raven.ask(f"pump {chance.randrange(6)}?", model=name, client=client, stream=chance.random() < 0.5), fine)
+                keep(proofcrow.ask(f"pump {chance.randrange(6)}?", model=name, client=client, stream=chance.random() < 0.5), fine)
                 keep(client.post("/v1/search", json={"query": "degrees", "collection": name}), fine)
 
         def change():
             for n in range(1000):
                 if time.monotonic() > until:
                     return
-                raven.write("notes", f"{n % 8}.md", f"# Pump\n\nThe pump now opens at {n} degrees.")
+                proofcrow.write("notes", f"{n % 8}.md", f"# Pump\n\nThe pump now opens at {n} degrees.")
                 keep(client.post("/v1/ingest", json={"corpus": "notes"}))
-                raven.write("lamps", "lamp.md", f"# Lamp\n\nThe lamp is at {n} degrees.")
+                proofcrow.write("lamps", "lamp.md", f"# Lamp\n\nThe lamp is at {n} degrees.")
                 keep(client.post("/v1/ingest", json={"corpus": "lamps"}))
                 keep(client.delete("/v1/collections/lamps"))
                 keep(client.post("/v1/ingest", json={"corpus": "kitchen", "reset": True}))
@@ -261,7 +261,7 @@ def test_closing_the_chat_stops_the_model(filled):
     (0, "cpu", "cpu"),
     (2, "cpu", "cpu"),
 ])
-def test_a_missing_graphics_card_moves_the_reranker_to_the_next_best(raven, monkeypatch, cards, wanted, used):
+def test_a_missing_graphics_card_moves_the_reranker_to_the_next_best(proofcrow, monkeypatch, cards, wanted, used):
     """The card with the most free memory, and the processor when there is no card."""
     cuda = SimpleNamespace(
         is_available=lambda: cards > 0, device_count=lambda: cards, mem_get_info=lambda card: (card * 1000 + 1, 9999),

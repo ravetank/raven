@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from app import connecting
 from app.asking import whole
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.guard import one_line
 from config import settings
 
@@ -95,7 +95,7 @@ def search(query: str, collection: str = EVERYTHING, limit: int = 8) -> Results:
 
     query, collection = " ".join(whole(query).split())[:2000], whole(collection)
     if not query:
-        raise RavenError("Say what to search for.", 400, "empty_query")
+        raise ProofcrowError("Say what to search for.", 400, "empty_query")
     connecting.note(connecting.WHO.get())
     retriever = HybridRetriever(_known(collection))
     passages = retriever.retrieve(query, top_n_rerank=max(1, min(limit, MOST)))
@@ -112,7 +112,7 @@ def fetch(id: str, around: int = 3) -> Document:
     connecting.note(connecting.WHO.get())
     found, seen = everything.by_id([whole(id)]), connecting.may_see()
     if not found or (seen is not None and found[0].source not in {folder for name in seen for folder in store.folders_in(name)}):
-        raise RavenError("There is no passage with this id any more. Search again.", 404, "passage_not_found")
+        raise ProofcrowError("There is no passage with this id any more. Search again.", 404, "passage_not_found")
     around = max(0, min(around, FARTHEST))
     near = sorted(everything.around(found[:1], around + 1), key=lambda each: each.number)
     middle = found[0].number
@@ -133,9 +133,9 @@ def _known(collection: str) -> str:
     seen = connecting.may_see()
     names = [name for name in store.sizes() if seen is None or name in seen]
     if not names:
-        raise RavenError("Proofcrow has no collections yet.", 404, "no_collections")
+        raise ProofcrowError("Proofcrow has no collections yet.", 404, "no_collections")
     if collection not in names and collection != EVERYTHING:
-        raise RavenError(f"There is no collection named '{collection}'. Collections: {', '.join(names)}, or all.", 404, "collection_not_found")
+        raise ProofcrowError(f"There is no collection named '{collection}'. Collections: {', '.join(names)}, or all.", 404, "collection_not_found")
     return collection if collection != EVERYTHING or seen is None else ",".join(names)
 
 
@@ -159,12 +159,12 @@ def server(find: Callable = search, read: Callable = fetch, names: Callable = co
     from mcp.types import ToolAnnotations
 
     only_reads = {"read_only_hint": True, "destructive_hint": False, "idempotent_hint": True, "open_world_hint": False}
-    made = MCPServer("raven", title="Proofcrow", instructions=INSTRUCTIONS, version="1.0.0")
+    made = MCPServer("proofcrow", title="Proofcrow", instructions=INSTRUCTIONS, version="1.0.0")
 
     def told(work: Callable, *given) -> Any:
         try:
             return work(*given)
-        except RavenError as error:
+        except ProofcrowError as error:
             raise ToolError(error.message) from error
 
     @made.tool(name="search", title="Search your documents", annotations=ToolAnnotations(title="Search your documents", **only_reads))
@@ -227,7 +227,7 @@ class Doorway:
         if self._app is None:
             from fastapi.responses import JSONResponse
 
-            return await JSONResponse(RavenError("Proofcrow isn't ready yet.", 503, "not_ready").as_dict(), 503)(scope, receive, send)
+            return await JSONResponse(ProofcrowError("Proofcrow isn't ready yet.", 503, "not_ready").as_dict(), 503)(scope, receive, send)
         from urllib.parse import parse_qs
 
         connecting.WHO.set(parse_qs(scope.get("query_string", b"").decode("latin-1")).get("as", [""])[0][:60])
@@ -238,28 +238,28 @@ class Doorway:
 
 def _ask(path: str, body: dict | None = None, by: str = "") -> dict:
     """Ask the Proofcrow that is running."""
-    address = os.environ.get("RAVEN_ADDRESS") or f"http://127.0.0.1:{settings.API_PORT}"
-    key = os.environ.get("RAVEN_API_KEY") or settings.API_KEY
+    address = os.environ.get("PROOFCROW_ADDRESS") or f"http://127.0.0.1:{settings.API_PORT}"
+    key = os.environ.get("PROOFCROW_API_KEY") or settings.API_KEY
     try:
         reply = httpx.request("POST" if body is not None else "GET", f"{address.rstrip('/')}{path}", params={"by": by} if by else None, json=body, timeout=120,
                               headers={"Authorization": f"Bearer {key}"} if key else {})
     except (httpx.HTTPError, httpx.InvalidURL) as error:
-        raise RavenError(f"Proofcrow isn't running at {address}. Start it, and ask again.", 503, "not_running") from error
+        raise ProofcrowError(f"Proofcrow isn't running at {address}. Start it, and ask again.", 503, "not_running") from error
     try:
         said = reply.json()
     except ValueError:
         said = {}
     if reply.is_error:
         problem = said.get("error") if isinstance(said, dict) else None
-        raise RavenError(problem["message"] if isinstance(problem, dict) and problem.get("message") else f"Proofcrow said {reply.status_code}.",
+        raise ProofcrowError(problem["message"] if isinstance(problem, dict) and problem.get("message") else f"Proofcrow said {reply.status_code}.",
                          reply.status_code, "refused")
     return said
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description=(
+    parser = argparse.ArgumentParser(prog=os.environ.get("PROOFCROW_COMMAND"), description=(
         "Passes the questions of an AI assistant on to the Proofcrow that is running, over MCP. The assistant starts it, and it isn't for typing. "
-        "RAVEN_ADDRESS and RAVEN_API_KEY say where Proofcrow is, if that isn't this computer."))
+        "PROOFCROW_ADDRESS and PROOFCROW_API_KEY say where Proofcrow is, if that isn't this computer."))
     parser.add_argument("--as", dest="by", default="", metavar="ASSISTANT", help="who is asking, so that it sees only the collections you chose for it")
     by = parser.parse_args().by
     server(

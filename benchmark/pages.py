@@ -5,7 +5,7 @@ is known because this file makes them. Nothing in them can have been seen by a
 model before.
 
     uv run --with reportlab python -m benchmark.pages make FOLDER
-    uv run python -m benchmark.pages read FOLDER --reader raven
+    uv run python -m benchmark.pages read FOLDER --reader proofcrow
     uv run python -m benchmark.pages score FOLDER
 
 Readers that Proofcrow doesn't come with run in an environment of their own, for
@@ -165,7 +165,7 @@ def make(folder: Path, count: int) -> None:
 
 # ── readers ────────────────────────────────────────────────────────────────────
 
-def _raven(scan_reader: str, model: str = "", server: str = ""):
+def _proofcrow(scan_reader: str, model: str = "", server: str = ""):
     from app import reading
     from config import settings
 
@@ -237,8 +237,8 @@ def _granite(model: str, _server: str):
 
 
 READERS = {
-    "raven": lambda model, server: _raven("paddleocr-vl", model, server),
-    "raven-built-in": lambda model, server: _raven("built-in"),
+    "proofcrow": lambda model, server: _proofcrow("paddleocr-vl", model, server),
+    "proofcrow-built-in": lambda model, server: _proofcrow("built-in"),
     "pymupdf": _pymupdf, "pdfium": _pdfium, "surya": _surya, "granite": _granite,
 }
 

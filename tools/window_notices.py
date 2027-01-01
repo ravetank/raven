@@ -34,7 +34,7 @@ def parts() -> list[dict]:
             continue
         seen.add(now)
         left += [each["pkg"] for each in nodes[now]["deps"] if any(kind["kind"] is None for kind in each["dep_kinds"])]
-    return sorted((each for each in told["packages"] if each["id"] in seen and each["name"] != "raven-window"), key=lambda each: each["name"])
+    return sorted((each for each in told["packages"] if each["id"] in seen and each["name"] != "proofcrow-window"), key=lambda each: each["name"])
 
 
 def chosen(licence: str) -> str:

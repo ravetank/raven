@@ -16,12 +16,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.context import Excerpt
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.model_server import complete, objects_in
 from app.store import Passage
 from config.settings import GUIDED_ROUNDS, GUIDED_SEARCHES
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 FROM_EACH = 4   # passages that one search may add
 LONGEST = 200   # letters of a search
@@ -122,7 +122,7 @@ def _ask(messages: list[dict]) -> _Wish:
     """What the model wants to look for. Nothing, when its reply is of no use: then it answers from what there is."""
     try:
         said = complete(messages, {"temperature": 0, "max_tokens": 1500, "response_format": FORM}).text
-    except RavenError as error:
+    except ProofcrowError as error:
         if error.code in ("answer_empty", "model_server_error"):
             log.warning("The model couldn't say what is missing, so Proofcrow answers from the first search. %s", error.message)
             return _Wish()

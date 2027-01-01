@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.collecting import save_document
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.research import claims, sort
 from app.research.find import Research, Source, remember_removed
 from app.research.page import same_page
@@ -24,7 +24,7 @@ from app.research.search import LimitReached
 from app.research.sort import FITS, NOT, STOPS, UNSAID, Placing, Rule
 from config import settings
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 VIDEO_ID = re.compile(r"(?:v=|youtu\.be/|/shorts/|/live/|/embed/)([\w-]{11})(?![\w-])")
 
@@ -79,7 +79,7 @@ def piles(run: Research, stop: str | None = None) -> dict[str, list[tuple[Source
 def move(run: Research, stop: str) -> None:
     """How strict to be from now on."""
     if stop not in STOPS:
-        raise RavenError(f"The stops are {', '.join(STOPS)}.", 400, "stop_unknown")
+        raise ProofcrowError(f"The stops are {', '.join(STOPS)}.", 400, "stop_unknown")
     run.stop = stop
     run.save()
 
@@ -88,13 +88,13 @@ def add_rule(run: Research, value: str, name: str = "", never: bool = False) -> 
     """A rule that holds at every stop, such as "never Haswell". The pages that were read are held against it."""
     value, name = " ".join(value.split())[:120], " ".join(name.split())[:60]
     if not value:
-        raise RavenError("Say what the rule is.", 400, "rule_empty")
+        raise ProofcrowError("Say what the rule is.", 400, "rule_empty")
     rule = Rule(name or ("not wanted" if never else "has to fit"), value, never, pinned=True)
     known = {each.key: each for each in run.rules}
     if rule.key in known:
         known[rule.key].pinned = True
     elif len(run.rules) >= sort.MOST_RULES:
-        raise RavenError(f"There can be {sort.MOST_RULES} rules. Remove one first.", 400, "too_many_rules")
+        raise ProofcrowError(f"There can be {sort.MOST_RULES} rules. Remove one first.", 400, "too_many_rules")
     else:
         run.rules.append(rule)
     run.save()
@@ -112,7 +112,7 @@ def find_source(run: Research, url: str) -> Source:
     for source in run.sources:
         if same_page(source.url) == same_page(url):
             return source
-    raise RavenError("That page isn't in this research.", 404, "source_not_found")
+    raise ProofcrowError("That page isn't in this research.", 404, "source_not_found")
 
 
 def remove(run: Research, url: str) -> None:
@@ -174,12 +174,12 @@ def collect(run: Research, name: str, urls: Iterable[str], tell: Callable[[str],
     """
     slug = re.sub(r"[^\w-]+", "_", name.strip()).strip("_-")[:60]
     if not slug:
-        raise RavenError("Give the collection a name.", 400, "collection_unnamed")
+        raise ProofcrowError("Give the collection a name.", 400, "collection_unnamed")
     approved = [find_source(run, url) for url in dict.fromkeys(urls)]
     if not approved:
-        raise RavenError("Choose at least one page.", 400, "nothing_approved")
+        raise ProofcrowError("Choose at least one page.", 400, "nothing_approved")
     if off := [source.title for source in approved if source.removed]:
-        raise RavenError(f"You removed this page: {off[0]}. Bring it back first.", 409, "source_removed")
+        raise ProofcrowError(f"You removed this page: {off[0]}. Bring it back first.", 409, "source_removed")
     from app import adding, ingest
 
     folder, collection = settings.RAW_DIR / slug, ingest.collection_for(slug)
@@ -190,7 +190,7 @@ def collect(run: Research, name: str, urls: Iterable[str], tell: Callable[[str],
     for source in approved:
         try:
             _save(run, source, folder)
-        except (RavenError, RuntimeError, OSError) as error:
+        except (ProofcrowError, RuntimeError, OSError) as error:
             result.missed[source.url] = str(getattr(error, "message", error))
             tell(f"Not saved: {source.title} ({result.missed[source.url]})")
             continue
@@ -239,7 +239,7 @@ def _save_pdf(pdf: Path, path: Path, details: dict) -> None:
     import preprocess
 
     if not preprocess.process_file(pdf, path):
-        raise RavenError("There is no text in this PDF.", 422, "pdf_without_text")
+        raise ProofcrowError("There is no text in this PDF.", 422, "pdf_without_text")
     there = path.with_name(f"{path.stem}.meta.json")
     known = json.loads(there.read_text("utf-8"))
     save_document(path, path.read_text("utf-8"), **{**known, **{name: value for name, value in details.items() if value}})
@@ -249,10 +249,10 @@ def _save_video(source: Source, path: Path, details: dict) -> None:
     import yt_fetch_transcripts
 
     if not (found := VIDEO_ID.search(source.url)):
-        raise RavenError("Proofcrow can only get what is said in videos from YouTube.", 422, "video_elsewhere")
+        raise ProofcrowError("Proofcrow can only get what is said in videos from YouTube.", 422, "video_elsewhere")
     video = {"id": found[1], "title": source.title, "url": f"https://www.youtube.com/watch?v={found[1]}",
              "upload_date": (details["date"] or "").replace("-", "")}
     spoken = yt_fetch_transcripts._download_transcript(found[1])
     if len(" ".join(line for _, line in spoken).split()) < 50:
-        raise RavenError("The video has no captions that Proofcrow can read.", 422, "video_without_captions")
+        raise ProofcrowError("The video has no captions that Proofcrow can read.", 422, "video_without_captions")
     yt_fetch_transcripts.save_video(video, spoken, path)

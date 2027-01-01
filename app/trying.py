@@ -11,7 +11,7 @@ import sys
 import time
 
 from app import model_server
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
 READY = [{"role": "user", "content": "Reply with one short sentence that says you are ready."}]
@@ -104,7 +104,7 @@ def main() -> int:
     with contextlib.redirect_stdout(sys.stderr):  # what a library prints is not the answer
         try:
             told = {"works": True, "said": WORK[sys.argv[1]]()}
-        except RavenError as error:
+        except ProofcrowError as error:
             told = {"works": False, "said": error.message}
     print(json.dumps(told | {"working": round(time.monotonic() - began, 1)}, ensure_ascii=False))
     return 0

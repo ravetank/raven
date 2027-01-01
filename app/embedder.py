@@ -12,7 +12,7 @@ they can be set in settings.toml.
 import httpx
 
 from app import offline
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config.settings import (
     EMBED_API_KEY, EMBED_MODEL, EMBED_QUESTION_FORMAT, EMBED_SERVER_URL, EMBED_TEXT_FORMAT, OLLAMA_BASE_URL,
 )
@@ -76,10 +76,10 @@ class Embedder:
         except (httpx.HTTPError, httpx.InvalidURL) as error:
             raise offline.why(error) or _not_answering() from error
         except (ValueError, KeyError, TypeError) as error:
-            raise RavenError(f"{_server()} gave an answer that isn't a list of vectors.", 502, "embedder_error") \
+            raise ProofcrowError(f"{_server()} gave an answer that isn't a list of vectors.", 502, "embedder_error") \
                 from error
         if len(vectors) != len(texts):
-            raise RavenError(f"{_server()} gave {len(vectors)} vectors for {len(texts)} texts.", 502, "embedder_error")
+            raise ProofcrowError(f"{_server()} gave {len(vectors)} vectors for {len(texts)} texts.", 502, "embedder_error")
         return vectors
 
 
@@ -91,28 +91,28 @@ def _key() -> dict[str, str]:
     return {"Authorization": f"Bearer {EMBED_API_KEY}"} if EMBED_SERVER_URL and EMBED_API_KEY else {}
 
 
-def _not_answering() -> RavenError:
+def _not_answering() -> ProofcrowError:
     if EMBED_SERVER_URL:
         way_out = f"The embedding server isn't answering at {EMBED_SERVER_URL}, so Proofcrow can't search. Start it, or " \
                   "correct EMBED_SERVER_URL in settings.toml."
     else:
         way_out = f"Ollama isn't answering at {OLLAMA_BASE_URL}, so Proofcrow can't search. Start Ollama, or correct " \
                   "OLLAMA_BASE_URL in settings.toml."
-    return RavenError(way_out, status=503, code="embedder_down")
+    return ProofcrowError(way_out, status=503, code="embedder_down")
 
 
-def _missing(name: str) -> RavenError:
+def _missing(name: str) -> ProofcrowError:
     way_out = "Load it there, or correct EMBED_MODEL in settings.toml." if EMBED_SERVER_URL else \
         f"Get it with: ollama pull {name}"
-    return RavenError(f"{_server()} doesn't have the model '{name}'. {way_out}", status=503, code="embedder_missing")
+    return ProofcrowError(f"{_server()} doesn't have the model '{name}'. {way_out}", status=503, code="embedder_missing")
 
 
-def _explain(name: str, reply: httpx.Response) -> RavenError:
+def _explain(name: str, reply: httpx.Response) -> ProofcrowError:
     if reply.status_code == 404:
         return _missing(name)
     if reply.status_code in (401, 403):
-        return RavenError(
-            f"{_server()} refused Proofcrow's key. Put the right one in the environment as RAVEN_EMBED_KEY.",
+        return ProofcrowError(
+            f"{_server()} refused Proofcrow's key. Put the right one in the environment as PROOFCROW_EMBED_KEY.",
             status=502, code="embedder_key",
         )
     try:
@@ -120,7 +120,7 @@ def _explain(name: str, reply: httpx.Response) -> RavenError:
         reason = reason["message"] if isinstance(reason, dict) else reason
     except (ValueError, KeyError, TypeError):
         reason = reply.text[:200]
-    return RavenError(f"{_server()} reported an error ({reply.status_code}): {reason}", status=502,
+    return ProofcrowError(f"{_server()} reported an error ({reply.status_code}): {reason}", status=502,
                       code="embedder_error")
 
 
@@ -137,7 +137,7 @@ def check() -> str | None:
             return None
         reply = httpx.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5)
         names = {model["model"] for model in reply.raise_for_status().json()["models"]}
-    except RavenError as error:
+    except ProofcrowError as error:
         return error.message
     except (httpx.HTTPError, httpx.InvalidURL, ValueError, KeyError, TypeError):
         return _not_answering().message

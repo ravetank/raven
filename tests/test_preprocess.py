@@ -8,7 +8,7 @@ from docling_core.types.doc import DocItemLabel, DoclingDocument
 
 import preprocess
 from app import reading
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
 
@@ -20,7 +20,7 @@ def run(tmp_path, monkeypatch):
 
     def read_file(path):
         if path.read_bytes() == b"damaged":
-            raise RavenError(f"{path.name} can't be opened")
+            raise ProofcrowError(f"{path.name} can't be opened")
         document = DoclingDocument(name=path.stem)
         if state.words:
             document.add_text(DocItemLabel.TEXT, state.words)
@@ -111,7 +111,7 @@ def test_the_dpi_option_is_used(run):
 
 def test_missing_models_stop_the_command_with_a_reason(run, monkeypatch, capsys):
     def missing():
-        raise RavenError("The models can't be loaded.")
+        raise ProofcrowError("The models can't be loaded.")
 
     monkeypatch.setattr(preprocess.reading, "get_ready", missing)
     run.add("manual.pdf")

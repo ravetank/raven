@@ -21,10 +21,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app import adding, ingest, library, offline, store
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config import settings
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 WAITING, RUNNING, PAUSED, DONE, STOPPED, FAILED = "waiting", "running", "paused", "done", "stopped", "failed"
 FINISHED = (DONE, STOPPED, FAILED)
@@ -107,7 +107,7 @@ def everything() -> list[Job]:
 
 def one(key: str) -> Job:
     if not (job := next((each for each in _jobs if each.id == key), None)):
-        raise RavenError("This piece of work isn't there any more.", 404, "job_not_found")
+        raise ProofcrowError("This piece of work isn't there any more.", 404, "job_not_found")
     return job
 
 
@@ -203,7 +203,7 @@ def _work(beside: bool = False) -> None:
             job.state = DONE
         except Stopped:
             job.state = STOPPED
-        except RavenError as error:
+        except ProofcrowError as error:
             job.state, job.problem = FAILED, error.message
         except Exception as error:
             log.exception("A piece of work failed")
@@ -309,7 +309,7 @@ def _run(job: Job, module: str, *options: str, hear: Callable[[str], None]) -> N
             running.kill()
             raise
     if running.returncode:
-        raise RavenError(re.sub(r"^ERROR:\s*", "", said[-1]) if said else "The collector stopped without a word.", 502, "collector_failed")
+        raise ProofcrowError(re.sub(r"^ERROR:\s*", "", said[-1]) if said else "The collector stopped without a word.", 502, "collector_failed")
 
 
 def _folder(job: Job) -> Path:
@@ -342,7 +342,7 @@ def _website(job: Job) -> None:
     folder, most = _folder(job), int(job.options.get("most") or 200)
     _run(job, "scraper", "--url", job.what, "--out", folder.name, "--max-pages", str(most), hear=hear)
     if not job.done:
-        raise RavenError("Not one page could be read there." + (f" {next(iter(job.files.values()))['note']}." if job.files else ""), 422, "nothing_collected")
+        raise ProofcrowError("Not one page could be read there." + (f" {next(iter(job.files.values()))['note']}." if job.files else ""), 422, "nothing_collected")
     job.result = {"new": job.done}
     _then_searchable(job, folder)
 
@@ -355,7 +355,7 @@ def _github(job: Job) -> None:
     _run(job, "github_scraper", "--repo", "/".join(job.what.rstrip("/").split("/")[-2:]), "--out", folder.name, hear=hear)
     job.done = sum(1 for _ in folder.rglob("*.md"))
     if not job.done:
-        raise RavenError("This project has no issues, discussions or releases that Proofcrow could read.", 422, "nothing_collected")
+        raise ProofcrowError("This project has no issues, discussions or releases that Proofcrow could read.", 422, "nothing_collected")
     job.result = {"new": job.done}
     _then_searchable(job, folder)
 
@@ -387,6 +387,6 @@ def _videos(job: Job) -> None:
             job.keep_on()
         time.sleep(1)  # one after another, at a person's pace
     if not any(each["state"] == "read" for each in job.files.values()):
-        raise RavenError(next(iter(job.files.values()))["note"] if job.files else "No videos were chosen.", 422, "nothing_collected")
+        raise ProofcrowError(next(iter(job.files.values()))["note"] if job.files else "No videos were chosen.", 422, "nothing_collected")
     job.result = {"new": sum(each["state"] == "read" for each in job.files.values())}
     _then_searchable(job, folder)

@@ -1,6 +1,6 @@
 // Talks with the engine. On another computer or phone it sends the key, which is asked for once.
 
-const PLACE = 'raven-key';
+const PLACE = 'proofcrow-key';
 
 export class Problem extends Error {
   constructor(message, code = '', status = 0) { super(message); this.code = code; this.status = status; }

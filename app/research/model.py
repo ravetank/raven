@@ -6,13 +6,13 @@ answers. What a paid one costs counts towards the limit.
 
 import logging
 
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.model_server import ANSWERS, Server, complete, objects_in
 from app.research.search import Purse
 from app.splitting import count_tokens
 from config import settings
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 ROOM = 3000  # tokens for a reply
 
@@ -59,7 +59,7 @@ def ask(server: Server, request: str, wanted: dict, purse: Purse) -> dict:
                           {"temperature": 0, "max_tokens": ROOM, "response_format": wanted}, server)
         if answer.usage:
             paid = cost(answer.usage.get("prompt_tokens") or 0, answer.usage.get("completion_tokens") or 0)
-    except RavenError as error:
+    except ProofcrowError as error:
         if error.code not in ("answer_empty", "model_server_error"):
             raise
         log.warning("The model that plans the research gave no reply that Proofcrow can use. %s", error.message)

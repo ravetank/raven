@@ -22,17 +22,17 @@ Get the download for your computer and run it. It installs for your account and 
 
 Then open **Proofcrow** from your programs. It helps you choose a model, takes in your documents, and answers. [The app](docs/app.md) says what it can do.
 
-Everything also works in a terminal. The command there is `raven`, which was Proofcrow's first name:
+Everything also works in a terminal. The command there is `proofcrow`:
 
 ```
-raven setup                          find or fetch the models that Proofcrow needs
-raven add "C:\Manuals\Synths"        your documents
-raven ask "how do I save a scene?"   an answer with its sources
-raven open                           the app
-raven start                          run it for chat apps and assistants
+proofcrow setup                          find or fetch the models that Proofcrow needs
+proofcrow add "C:\Manuals\Synths"        your documents
+proofcrow ask "how do I save a scene?"   an answer with its sources
+proofcrow open                           the app
+proofcrow start                          run it for chat apps and assistants
 ```
 
-`raven setup` tells you how to get [Ollama](https://ollama.com/download), which is free, if you don't run models yet. Any computer will do, and a graphics card with 8 GB or more makes the answers better and much faster. [Installing](docs/install.md) has the details, and how to upgrade, go back and remove Proofcrow.
+`proofcrow setup` tells you how to get [Ollama](https://ollama.com/download), which is free, if you don't run models yet. Any computer will do, and a graphics card with 8 GB or more makes the answers better and much faster. [Installing](docs/install.md) has the details, and how to upgrade, go back and remove Proofcrow.
 
 ## The handbook
 

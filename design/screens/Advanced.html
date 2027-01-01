@@ -53,7 +53,7 @@
     }[one.place] || 'Nothing leaves this PC for this job.');
     const now = jobs[job];
     const set = (part) => (event) => this.setState({ tested: {}, jobs: jobs.map((one, i) => (i === job ? { ...one, [part]: event.target.value } : one)) });
-    const uses = (one) => (one.place === 'Same as writing answers' ? one.place : `${one.model || 'No model yet'}, ${one.place.toLowerCase().replace('inside raven', 'inside Proofcrow').replace('pc', 'PC')}`);
+    const uses = (one) => (one.place === 'Same as writing answers' ? one.place : `${one.model || 'No model yet'}, ${one.place.toLowerCase().replace('inside proofcrow', 'inside Proofcrow').replace('pc', 'PC')}`);
     const look = 'font: inherit; color: var(--ink); text-align: left; display: flex; flex-direction: column; width: 100%; min-height: 60px; padding: 8px 14px; border: 0; border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; background: ';
     const row = (id, name, unit, normal, min, max, more, up, down) => {
       const value = typed[id] ?? normal;

@@ -41,14 +41,14 @@ def test_the_sentence_behind_a_claim_is_found(said, quote):
 
 # ── pages ──────────────────────────────────────────────────────────────────────
 
-def test_a_citation_opens_the_page_it_is_on(raven):
+def test_a_citation_opens_the_page_it_is_on(proofcrow):
     filler = "Nothing to see on this line of the manual."
     text = f"--- Page 11 ---\n\n{filler}\n\n--- Page 12 ---\n\nThe main fuse is 6.3 A.\n\n--- Page 13 ---\n\n{filler}"
-    raven.write("notes", "amp.txt", text, {"title": "Amp", "pages": 20})
-    (raven.raw / "notes" / "amp.original.pdf").write_bytes(b"%PDF-1.7 the original")
-    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    raven.model.answer = "It has a fuse of 6.3 A [1]."
-    reply = raven.ask("which fuse", model="notes").json()
+    proofcrow.write("notes", "amp.txt", text, {"title": "Amp", "pages": 20})
+    (proofcrow.raw / "notes" / "amp.original.pdf").write_bytes(b"%PDF-1.7 the original")
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
+    proofcrow.model.answer = "It has a fuse of 6.3 A [1]."
+    reply = proofcrow.ask("which fuse", model="notes").json()
     assert reply["citations"] == [{
         "number": 1, "sentence": "It has a fuse of 6.3 A", "quote": "The main fuse is 6.3 A.", "place": "page 12", "added": False,
         "url": "http://localhost:8765/documents/notes/amp.txt#page=12",
@@ -56,7 +56,7 @@ def test_a_citation_opens_the_page_it_is_on(raven):
     said = reply["choices"][0]["message"]["content"]
     assert "6.3 A [\\[1\\]](http://localhost:8765/documents/notes/amp.txt#page=12)." in said
     assert said.endswith("**Sources**\n\n1. [Amp](http://localhost:8765/documents/notes/amp.txt#page=12), page 12")
-    with raven.client() as client:
+    with proofcrow.client() as client:
         shown = client.get("/documents/notes/amp.txt")
     assert shown.content == b"%PDF-1.7 the original" and shown.headers["content-type"] == "application/pdf"
     assert shown.headers["content-disposition"].startswith("inline")
@@ -64,16 +64,16 @@ def test_a_citation_opens_the_page_it_is_on(raven):
 
 # ── videos ─────────────────────────────────────────────────────────────────────
 
-def test_a_citation_opens_the_moment_it_was_said(raven):
+def test_a_citation_opens_the_moment_it_was_said(proofcrow):
     lines = [(n * 4.0, f"now we turn part {n} of the {'red ' if n == 30 else ''}machine") for n in range(60)]
     lines[31] = (124.4, "and torque it to 85 newton metres")
     body = " ".join(line for _, line in lines)
     url = "https://www.youtube.com/watch?v=abc123&t=5s"
-    raven.write("notes", "video.md", f"# Engine\n\n<!-- source: {url} -->\n\n{body}", {"title": "Engine", "url": url})
-    (raven.raw / "notes" / "video.captions.json").write_text(json.dumps({"url": url, "lines": lines}))
-    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    raven.model.answer = "Torque it to 85 newton metres [1]."
-    found = raven.ask("how much torque", model="notes").json()["citations"][0]
+    proofcrow.write("notes", "video.md", f"# Engine\n\n<!-- source: {url} -->\n\n{body}", {"title": "Engine", "url": url})
+    (proofcrow.raw / "notes" / "video.captions.json").write_text(json.dumps({"url": url, "lines": lines}))
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
+    proofcrow.model.answer = "Torque it to 85 newton metres [1]."
+    found = proofcrow.ask("how much torque", model="notes").json()["citations"][0]
     assert found["url"] == "https://www.youtube.com/watch?v=abc123&t=124s" and found["place"] == "2:04"
 
 
@@ -85,12 +85,12 @@ def test_other_video_links_open_the_moment_too(url, link):
     assert places.link(passage("x", url=url, times_at=[[0, 75.9]])) == link
 
 
-def test_captions_that_do_not_fit_are_no_problem(raven, capsys):
-    raven.write("notes", "video.md", "# A\n\nsomething else entirely was said here", {"title": "A"})
-    (raven.raw / "notes" / "video.captions.json").write_text(json.dumps({"lines": [[1, "not this one at all"]]}))
-    raven.write("notes", "broken.md", "# B\n\nthe lamp is red", {"title": "B"})
-    (raven.raw / "notes" / "broken.captions.json").write_text("[1, 2")
-    assert raven.ingest.ingest_corpus(raven.raw / "notes", "notes") == 2
+def test_captions_that_do_not_fit_are_no_problem(proofcrow, capsys):
+    proofcrow.write("notes", "video.md", "# A\n\nsomething else entirely was said here", {"title": "A"})
+    (proofcrow.raw / "notes" / "video.captions.json").write_text(json.dumps({"lines": [[1, "not this one at all"]]}))
+    proofcrow.write("notes", "broken.md", "# B\n\nthe lamp is red", {"title": "B"})
+    (proofcrow.raw / "notes" / "broken.captions.json").write_text("[1, 2")
+    assert proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes") == 2
     assert "broken.captions.json can't be read" in capsys.readouterr().out
 
 
@@ -124,14 +124,14 @@ def test_headings_keep_their_anchors():
     assert page_anchors(BeautifulSoup(page, "html.parser")) == {"Fuses & `lamps`": "fuses", "Care": "x1", "Box": "box"}
 
 
-def test_the_anchor_reaches_the_link(raven):
-    raven.write("notes", "a.md", "# Amp\n\n## Fuses\n\nThe main fuse is 6.3 A.",
+def test_the_anchor_reaches_the_link(proofcrow):
+    proofcrow.write("notes", "a.md", "# Amp\n\n## Fuses\n\nThe main fuse is 6.3 A.",
                 {"title": "Amp", "url": "https://site.test/a", "anchors": {"Fuses": "fuses"}})
-    raven.ingest.ingest_corpus(raven.raw / "notes", "notes")
-    raven.model.answer = "It is 6.3 A [1]"
-    reply = raven.ask("which fuse", model="notes").json()
+    proofcrow.ingest.ingest_corpus(proofcrow.raw / "notes", "notes")
+    proofcrow.model.answer = "It is 6.3 A [1]"
+    reply = proofcrow.ask("which fuse", model="notes").json()
     assert reply["citations"][0]["url"].startswith("https://site.test/a#fuses:~:text=The%20main%20fuse")
-    assert reply["citations"][0]["place"] == "Fuses" and "anchors" not in raven.model.last_text
+    assert reply["citations"][0]["place"] == "Fuses" and "anchors" not in proofcrow.model.last_text
 
 
 # ── numbers in the answer ──────────────────────────────────────────────────────
@@ -214,12 +214,12 @@ def test_an_answer_without_citations_has_no_annotations(filled):
 # ── opening documents ──────────────────────────────────────────────────────────
 
 @pytest.fixture
-def library(raven):
-    raven.add("notes", {"a b.md": "# A\n\n<script>alert(1)</script> the fuse"})
-    raven.write("notes", ".hidden.md", "secret")
-    raven.write("notes", "data.json", "{}")
-    (raven.raw.parent / "outside.md").write_text("secret")
-    return raven
+def library(proofcrow):
+    proofcrow.add("notes", {"a b.md": "# A\n\n<script>alert(1)</script> the fuse"})
+    proofcrow.write("notes", ".hidden.md", "secret")
+    proofcrow.write("notes", "data.json", "{}")
+    (proofcrow.raw.parent / "outside.md").write_text("secret")
+    return proofcrow
 
 
 def test_a_text_opens_as_plain_text(library):
@@ -327,13 +327,13 @@ def test_a_page_is_searched_as_a_browser_does():
     assert page.blocks[page.anchors["f"]] == "fuses"
 
 
-def test_citations_open_the_right_place_in_the_benchmarks_own_documents(raven, tmp_path, monkeypatch):
+def test_citations_open_the_right_place_in_the_benchmarks_own_documents(proofcrow, tmp_path, monkeypatch):
     from benchmark import links, materials
     from benchmark.question_set import read_all
 
     monkeypatch.setattr(materials, "READ", tmp_path)
-    monkeypatch.setattr(raven.settings, "RAW_DIR", tmp_path)
-    raven.load()
+    monkeypatch.setattr(proofcrow.settings, "RAW_DIR", tmp_path)
+    proofcrow.load()
     own = [folder.name for folder in materials.WRITTEN.iterdir()]
     for name in own:
         materials.read_folder(materials.WRITTEN / name, name)

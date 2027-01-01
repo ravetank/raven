@@ -79,7 +79,7 @@ function trouble(error) {
   if (state.starting && error.code === 'away') return h('main', { class: 'main starting', id: 'main', tabIndex: -1 }, h('h1', { tabIndex: -1 }, `${state.name} starts again …`), h('p', { class: 'soft', role: 'status' }, 'That takes a few seconds. This page then goes on by itself.'));
   const again = button('Try again', () => begin(), 'btn go');
   return h('main', { class: 'main', id: 'main', tabIndex: -1 }, h('h1', { tabIndex: -1 }, error.code === 'away' ? `${state.name} isn’t running` : 'This page can’t be shown'), h('div', { class: 'card stack trouble', role: 'alert' }, h('p', {}, error.message),
-    error.code === 'away' && h('p', {}, `Close this window and open ${state.name} again, or run `, h('code', {}, 'raven start'), '. This page goes on by itself as soon as it answers.'), h('div', { class: 'row' }, again, h('a', { class: 'btn', href: '#/' }, 'First page'))));
+    error.code === 'away' && h('p', {}, `Close this window and open ${state.name} again, or run `, h('code', {}, 'proofcrow start'), '. This page goes on by itself as soon as it answers.'), h('div', { class: 'row' }, again, h('a', { class: 'btn', href: '#/' }, 'First page'))));
 }
 
 // ── keys. Every one needs Ctrl or Alt, or is Escape, so that typing or speaking never sets one off ──

@@ -4,7 +4,7 @@ Talks to the model server that writes the answers: TabbyAPI, llama.cpp, vLLM,
 Ollama, LM Studio or any other that speaks the OpenAI language, on this
 computer or on the internet. Claude at Anthropic goes through app/claude.py.
 
-Every way the server can fail ends in a RavenError that names the problem.
+Every way the server can fail ends in a ProofcrowError that names the problem.
 An answer that was cut short is never passed off as a finished one.
 """
 
@@ -19,7 +19,7 @@ import httpx
 
 from app import offline, thinking
 from app.asking import whole
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from config.settings import (
     ANSWER_API_KEY,
     ANSWER_MODEL,
@@ -30,7 +30,7 @@ from config.settings import (
     TEMPERATURE,
 )
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 CONNECT_TIMEOUT = 5  # seconds
 ALWAYS_SENT = {"model", "messages", "stream"}
@@ -70,37 +70,37 @@ TOO_LONG = re.compile(r"context (?:length|size|window)|prompt is (?:too long|lon
 
 # ── what can go wrong ──────────────────────────────────────────────────────────
 
-def not_answering(server: Server) -> RavenError:
-    return RavenError(
+def not_answering(server: Server) -> ProofcrowError:
+    return ProofcrowError(
         f"The model server at {server.url} isn't answering. Start it, or correct "
         f"{server.name}_SERVER_URL in settings.toml.",
         status=503, code="model_server_down",
     )
 
 
-def too_slow() -> RavenError:
-    return RavenError(
+def too_slow() -> ProofcrowError:
+    return ProofcrowError(
         f"The model server took longer than {MODEL_TIMEOUT:g} seconds to answer. It may still be "
         "loading a model. Try again, or raise MODEL_TIMEOUT in settings.toml.",
         status=504, code="model_server_slow",
     )
 
 
-def cut_short(reason: str = "") -> RavenError:
-    return RavenError(
+def cut_short(reason: str = "") -> ProofcrowError:
+    return ProofcrowError(
         "The model server stopped before the answer was finished" + (f": {reason}" if reason else "."),
         status=502, code="answer_cut_short",
     )
 
 
-def _no_words(finish_reason: str | None) -> RavenError:
+def _no_words(finish_reason: str | None) -> ProofcrowError:
     if finish_reason == "length":
-        return RavenError(
+        return ProofcrowError(
             "The model reached its length limit before it wrote an answer. Raise the length limit in the "
             "chat app, or MAX_NEW_TOKENS in settings.toml.",
             status=502, code="answer_empty",
         )
-    return RavenError(
+    return ProofcrowError(
         "The model server replied without any words. Try again, or check the model on its server.",
         status=502, code="answer_empty",
     )
@@ -123,32 +123,32 @@ def _what_it_said(body: str) -> str:
     return body.strip()[:300]
 
 
-def refused(server: Server, status: int, body: str) -> RavenError:
+def refused(server: Server, status: int, body: str) -> ProofcrowError:
     said = _what_it_said(body)
     if status in (401, 403):
-        return RavenError(
-            f"The model server rejected Proofcrow's key. Put the right one in the environment as RAVEN_{server.name}_KEY, "
+        return ProofcrowError(
+            f"The model server rejected Proofcrow's key. Put the right one in the environment as PROOFCROW_{server.name}_KEY, "
             f"or in settings.toml as {server.name}_API_KEY. It said: {said}",
             status=502, code="model_server_key",
         )
     if status == 404:
-        return RavenError(
+        return ProofcrowError(
             f"The model server doesn't know the model '{server.model}', or its address is wrong. Correct "
             f"{server.name}_MODEL or {server.name}_SERVER_URL in settings.toml. It said: {said}",
             status=502, code="model_missing",
         )
     if status in (402, 429):
-        return RavenError(
+        return ProofcrowError(
             f"The model server takes no more requests for now, because of a limit or an empty balance. It said: {said}",
             status=503, code="model_server_limit",
         )
     if status in (400, 413) and TOO_LONG.search(said):
-        return RavenError(
+        return ProofcrowError(
             "The passages, the conversation and the question are more than this model may read at once. Give it more room on its "
-            "server, which 'raven setup' does for Ollama, or lower CONTEXT_MAX_TOKENS and HISTORY_MAX_TOKENS in settings.toml. "
+            "server, which 'proofcrow setup' does for Ollama, or lower CONTEXT_MAX_TOKENS and HISTORY_MAX_TOKENS in settings.toml. "
             f"It said: {said}", status=502, code="context_too_small",
         )
-    return RavenError(
+    return ProofcrowError(
         f"The model server reported an error ({status}): {said}", status=502, code="model_server_error",
     )
 
@@ -209,7 +209,7 @@ def first_model(server: Server, client: httpx.Client) -> str:
         return ""  # asking it a question will show what is wrong
     able = [name for name in listed if not NOT_A_WRITER.search(name)]
     if not able:
-        raise RavenError(
+        raise ProofcrowError(
             f"The model server at {server.url} has no model that writes answers yet. Load one there, such as with "
             "'ollama pull qwen3.5:4b' for Ollama.", status=503, code="model_missing",
         )
@@ -268,7 +268,7 @@ def complete(messages: list[dict], options: dict | None = None, server: Server =
             thinking.without(whole(choice["message"]["content"] or "")), choice.get("finish_reason") or "stop", data.get("usage"),
         )
     except (ValueError, LookupError, TypeError) as error:
-        raise RavenError(
+        raise ProofcrowError(
             f"The model server sent a reply Proofcrow can't read: {_what_it_said(reply.text)}",
             status=502, code="model_server_error",
         ) from error
@@ -293,7 +293,7 @@ class AnswerStream:
     """
     An answer that arrives piece by piece. Loop over it to get the text.
 
-    `finish_reason` is filled in at the end. A failure raises a RavenError,
+    `finish_reason` is filled in at the end. A failure raises a ProofcrowError,
     even halfway through. Call close() to stop the model early.
     """
 

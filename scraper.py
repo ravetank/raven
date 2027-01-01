@@ -196,7 +196,7 @@ def crawl(root: str, out_dir: Path, dry_run: bool = False, max_pages: int = 0, w
 
 if __name__ == "__main__":
     offline.needs_the_internet("The website collector")
-    parser = argparse.ArgumentParser(prog=os.environ.get("RAVEN_COMMAND"), description="Collect a website, or the part of it below an address")
+    parser = argparse.ArgumentParser(prog=os.environ.get("PROOFCROW_COMMAND"), description="Collect a website, or the part of it below an address")
     parser.add_argument(
         "--url",
         required=True,

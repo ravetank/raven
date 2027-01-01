@@ -44,17 +44,17 @@ class Planner:
 
 
 @pytest.fixture
-def world(raven, monkeypatch):
+def world(proofcrow, monkeypatch):
     """A search service, a few sites, and a model that plans."""
     web = websites.Web()
-    web.raven, web.settings, web.model = raven, raven.settings, Planner()
-    raven.model.answer = web.model
+    web.proofcrow, web.settings, web.model = proofcrow, proofcrow.settings, Planner()
+    proofcrow.model.answer = web.model
     for name in ("find", "search", "request", "web"):
         setattr(web, name, importlib.import_module(f"app.research.{name}"))
     websites.connect(web, monkeypatch, web.web)
     for name, value in {"RESEARCH_DELAY": 0, "SEARCH_SERVICE": "searxng", "SEARCH_SERVER_URL": f"http://127.0.0.1:{web.port}",
                         "RERANKER_MODEL": ""}.items():
-        monkeypatch.setattr(raven.settings, name, value)
+        monkeypatch.setattr(proofcrow.settings, name, value)
     web.results = {
         "Roland Fantom F8": ["http://maker.example.com/fantom-8"],
         "Fantom 8 owner's manual": ["http://maker.example.com/manual", "http://shop.example.com/buy?utm_source=x"],
@@ -109,7 +109,7 @@ def test_a_reply_that_makes_no_sense_never_leads_to_a_question(world, second):
 
 
 def test_a_model_that_is_of_no_use_still_leads_to_searches(world):
-    world.raven.model.answer = "I'm sorry, I can't do that."
+    world.proofcrow.model.answer = "I'm sorry, I can't do that."
     world.results["fantom stage"] = ["http://maker.example.com/fantom-8"]
     world.results["fantom stage manual pdf"] = ["http://maker.example.com/manual"]
     run = world.find.Research.begin("fantom stage")
@@ -166,7 +166,7 @@ def test_one_large_site_does_not_fill_the_list(world, monkeypatch):
 
 def test_without_a_search_service_it_follows_links_from_your_pages(world, monkeypatch):
     monkeypatch.setattr(world.settings, "SEARCH_SERVICE", "")
-    with pytest.raises(world.find.RavenError, match="no way to search"):
+    with pytest.raises(world.find.ProofcrowError, match="no way to search"):
         world.find.Research.begin("Fantom")
     run = world.find.Research.begin("Fantom", starts=["maker.example.com/fantom-8"])
     run.starts = ["http://maker.example.com/fantom-8"]
@@ -191,7 +191,7 @@ def test_a_run_that_was_stopped_goes_on(world):
 
 
 def test_a_folder_is_looked_up_and_never_a_path(world):
-    with pytest.raises(world.find.RavenError):
+    with pytest.raises(world.find.ProofcrowError):
         world.find.folder_of("../raw")
 
 
@@ -245,7 +245,7 @@ def test_each_service_finds_and_says_what_it_cost(service):
 def test_a_service_that_refuses_is_named_and_costs_nothing(service, status, code):
     service.status = status
     purse = service.search.Purse(1.0)
-    with pytest.raises(service.find.RavenError) as error:
+    with pytest.raises(service.find.ProofcrowError) as error:
         service.search.search("fantom", purse)
     assert error.value.code == ("search_no_json" if (service.name, status) == ("searxng", 401) else code)
     assert purse.spent == 0
@@ -260,7 +260,7 @@ def test_the_limit_is_never_passed(service, monkeypatch):
     assert 0.0301 - 0.008 < run.purse.spent <= 0.0301
     assert len(service.seen) * PAID[service.name] == pytest.approx(run.purse.spent)
     assert "limit of $0.03" in run.note and run.sources, "what was found before the limit is still read"
-    with pytest.raises(service.find.RavenError, match="too small"):
+    with pytest.raises(service.find.ProofcrowError, match="too small"):
         service.find.Research.begin("Fantom", limit=0.001)
 
 
@@ -301,10 +301,10 @@ def test_a_paid_model_counts_towards_the_limit(world, monkeypatch):
 
 def test_a_wrong_or_missing_service_is_explained(world, monkeypatch):
     monkeypatch.setattr(world.settings, "SEARCH_SERVICE", "bing")
-    with pytest.raises(world.find.RavenError, match="tavily, exa, brave, searxng"):
+    with pytest.raises(world.find.ProofcrowError, match="tavily, exa, brave, searxng"):
         world.search.service()
     monkeypatch.setattr(world.settings, "SEARCH_SERVICE", "brave")
-    with pytest.raises(world.find.RavenError, match="RAVEN_SEARCH_KEY"):
+    with pytest.raises(world.find.ProofcrowError, match="PROOFCROW_SEARCH_KEY"):
         world.search.service()
 
 
@@ -331,7 +331,7 @@ def test_the_command_asks_first_and_shows_what_it_found(world, monkeypatch, caps
     monkeypatch.setattr(sys, "argv", ["research", "--collect", name, "--into", "stage", "--pages", "1-2", "4"])
     assert command.main() == 0 and len(list(world.settings.RAW_DIR.rglob("*.md"))) == 3
     monkeypatch.setattr(sys, "argv", ["research", "--collect", name, "--into", "stage", "--pages", "99"])
-    with pytest.raises(world.find.RavenError, match="There is no page '99'"):
+    with pytest.raises(world.find.ProofcrowError, match="There is no page '99'"):
         command.main()
 
 

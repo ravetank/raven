@@ -110,7 +110,7 @@ def folder_for(given: str | None, otherwise: str) -> Path:
 def next_step(folder: Path) -> str:
     """What to do with a folder that was collected, if anything is in it."""
     there = folder.parent == settings.RAW_DIR and any(folder.rglob("*.md"))
-    return f"\nNext, make it searchable: raven ingest --corpus {folder.name}" if there else ""
+    return f"\nNext, make it searchable: proofcrow ingest --corpus {folder.name}" if there else ""
 
 
 def write_whole(path: Path, text: str) -> None:

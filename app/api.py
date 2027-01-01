@@ -40,11 +40,11 @@ from config.settings import (
 )
 from app import access, asking, assistants, connecting, conversations, embedder, jobs, library, model_server, outside, pages, sources, store, unanswered
 from app.checker import Check
-from app.errors import RavenError
+from app.errors import ProofcrowError
 from app.query import QueryEngine
 from app.research import api as research
 
-log = logging.getLogger("raven")
+log = logging.getLogger("proofcrow")
 
 
 # Anything else, web pages above all, is shown as plain text, so that nothing in it can run
@@ -54,7 +54,7 @@ SHOWN_AS = {
 }
 
 HOW_TO_START = (
-    "Proofcrow has no collections yet. Give it a folder with your documents: raven add FOLDER"
+    "Proofcrow has no collections yet. Give it a folder with your documents: proofcrow add FOLDER"
 )
 
 
@@ -64,7 +64,7 @@ def _how_to_start() -> str:
         return HOW_TO_START
     return (
         f"These collections are from an older Proofcrow, in a database that this one doesn't read: {', '.join(old)}. "
-        "Ingest their folders again with: raven ingest. Proofcrow leaves the old "
+        "Ingest their folders again with: proofcrow ingest. Proofcrow leaves the old "
         "database in data/chroma alone, so you can delete it once everything is there."
     )
 
@@ -109,7 +109,7 @@ def _problems() -> list[str]:
     if _collection_names():
         try:
             store.Collection(store.EVERYTHING, embedder.get_embedder().name)
-        except RavenError as error:
+        except ProofcrowError as error:
             problems.append(error.message)
     else:
         problems.append(_how_to_start())
@@ -148,8 +148,8 @@ app.add_middleware(
 # ── Failures ───────────────────────────────────────────────────────────────────
 # Every failure is answered in the shape OpenAI uses, which chat apps show.
 
-@app.exception_handler(RavenError)
-async def _on_raven_error(request: Request, error: RavenError) -> JSONResponse:
+@app.exception_handler(ProofcrowError)
+async def _on_proofcrow_error(request: Request, error: ProofcrowError) -> JSONResponse:
     log.warning("%s %s: %s", request.method, request.url.path, error.message)
     return JSONResponse(error.as_dict(), status_code=error.status)
 
@@ -159,7 +159,7 @@ async def _on_http_error(request: Request, error: HTTPException) -> JSONResponse
     said = str(error.detail)
     if said in ("Not Found", "Method Not Allowed"):
         said = f"Proofcrow has nothing at {request.method} {request.url.path}. The addresses that it has are listed at /docs."
-    known = RavenError(said, status=error.status_code, code="request_refused")
+    known = ProofcrowError(said, status=error.status_code, code="request_refused")
     return JSONResponse(known.as_dict(), status_code=error.status_code)
 
 
@@ -171,14 +171,14 @@ async def _on_bad_request(request: Request, error: RequestValidationError) -> JS
     )
     if "json" not in request.headers.get("content-type", ""):
         problems = "It has to be sent with the header Content-Type: application/json"
-    known = RavenError(f"Proofcrow can't read this request. {problems}", status=400, code="bad_request")
+    known = ProofcrowError(f"Proofcrow can't read this request. {problems}", status=400, code="bad_request")
     return JSONResponse(known.as_dict(), status_code=400)
 
 
 @app.exception_handler(Exception)
 async def _on_surprise(request: Request, error: Exception) -> JSONResponse:
     log.exception("Unexpected failure in %s %s", request.method, request.url.path, exc_info=error)
-    known = RavenError(f"Something went wrong inside Proofcrow ({type(error).__name__}). The log has the details.")
+    known = ProofcrowError(f"Something went wrong inside Proofcrow ({type(error).__name__}). The log has the details.")
     return JSONResponse(known.as_dict(), status_code=500)
 
 
@@ -187,7 +187,7 @@ async def _on_surprise(request: Request, error: Exception) -> JSONResponse:
 def _known(name: str) -> str:
     """The name of a collection that is there."""
     if name not in store.sizes():
-        raise RavenError(f"There is no collection named '{name}'.", status=404, code="collection_not_found")
+        raise ProofcrowError(f"There is no collection named '{name}'.", status=404, code="collection_not_found")
     return name
 
 
@@ -216,9 +216,9 @@ def _pick_collection(request: "ChatCompletionRequest") -> str:
 
     names = _collection_names()
     if not names:
-        raise RavenError(_how_to_start(), status=404, code="no_collections")
+        raise ProofcrowError(_how_to_start(), status=404, code="no_collections")
     if wanted not in names:
-        raise RavenError(
+        raise ProofcrowError(
             f"There is no collection named '{wanted}'. Collections: {', '.join(names)}.",
             status=404, code="collection_not_found",
         )
@@ -290,7 +290,7 @@ def _read_conversation(messages: list[ChatMessage]) -> tuple[str, list[dict], st
     # Judge the last message as it was sent. Skipping a picture without words
     # would answer the question before it a second time.
     if not asked or not messages[asked[-1]].text().strip():
-        raise RavenError(
+        raise ProofcrowError(
             "There is no question in this message. Proofcrow reads text only.", status=400, code="no_question",
         )
     history = [
@@ -342,7 +342,7 @@ def _sse_done() -> str:
     return "data: [DONE]\n\n"
 
 
-def _sse_error(error: RavenError) -> str:
+def _sse_error(error: ProofcrowError) -> str:
     return f"data: {json.dumps(error.as_dict())}\n\n"
 
 
@@ -377,12 +377,12 @@ async def _stream_response(answer, pieces, first: str, model: str, list_sources:
         )
         if count:
             yield events.usage(answer.usage)
-    except RavenError as error:
+    except ProofcrowError as error:
         log.warning("An answer was cut short: %s", error.message)
         yield _sse_error(error)
     except Exception as error:
         log.exception("Unexpected failure while answering")
-        yield _sse_error(RavenError(f"Something went wrong inside Proofcrow ({type(error).__name__})."))
+        yield _sse_error(ProofcrowError(f"Something went wrong inside Proofcrow ({type(error).__name__})."))
     finally:
         answer.close()
     yield _sse_done()
@@ -408,7 +408,7 @@ def list_models():
 def show_model(name: str):
     """One of them."""
     if name not in (names := _collection_names()):
-        raise RavenError(f"There is no collection named '{name}'. Collections: {', '.join(names) or 'none yet'}.", status=404, code="collection_not_found")
+        raise ProofcrowError(f"There is no collection named '{name}'. Collections: {', '.join(names) or 'none yet'}.", status=404, code="collection_not_found")
     return {"id": name, "object": "model", "created": int(time.time()), "owned_by": "local-rag"}
 
 
@@ -582,11 +582,11 @@ def health(request: Request = None, deep: bool = False):
     needs, list what is wrong, and say what goes to servers on the internet.
     """
     if not deep:
-        up = {"status": "ok", "service": "local-rag"}
-        # So that "raven stop" on this computer knows which one to stop
+        up = {"status": "ok", "service": "local-rag", "product": "proofcrow"}
+        # So that "proofcrow stop" on this computer knows which one to stop
         return up | {"process": os.getpid()} if access.is_this_computer(request.client.host if request and request.client else None) else up
     problems = _problems()
     return {
-        "status": "degraded" if problems else "ok", "service": "local-rag", "problems": problems,
+        "status": "degraded" if problems else "ok", "service": "local-rag", "product": "proofcrow", "problems": problems,
         "leaves_this_network": outside.what_leaves(), "offline": OFFLINE,
     }

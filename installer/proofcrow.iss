@@ -1,5 +1,5 @@
 ; The installer for Windows, made with Inno Setup from the folder that package.py fills:
-;   iscc /DVersion=1.0.0 installer\raven.iss
+;   iscc /DVersion=1.0.0 installer\proofcrow.iss
 ; It installs for one account and needs no administrator.
 
 #ifndef Version
@@ -7,11 +7,11 @@
 #endif
 
 [Setup]
-AppId={{6E0C0B7C-3F0B-4C55-9B1E-2B7F6A9D51C4}
+AppId={{F0DF515C-A2C4-451C-AA74-CE887328C7D8}
 AppName=Proofcrow
 AppVersion={#Version}
 AppVerName=Proofcrow {#Version}
-DefaultDirName={localappdata}\Raven
+DefaultDirName={localappdata}\Proofcrow
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 DefaultGroupName=Proofcrow
@@ -25,32 +25,32 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern dark
 SetupIconFile=..\window\icons\icon.ico
-UninstallDisplayIcon={app}\bin\raven-window.exe
+UninstallDisplayIcon={app}\bin\proofcrow-window.exe
 ChangesEnvironment=yes
 UninstallDisplayName=Proofcrow
 SetupLogging=yes
 
 [Files]
-Source: "..\dist\windows\*"; DestDir: "{tmp}\raven"; Flags: recursesubdirs createallsubdirs dontcopy
+Source: "..\dist\windows\*"; DestDir: "{tmp}\proofcrow"; Flags: recursesubdirs createallsubdirs dontcopy
 
 [Tasks]
 Name: desktop; Description: "Put Proofcrow on the desktop"; Flags: unchecked
 
 [Icons]
-Name: "{group}\Proofcrow"; Filename: "{app}\bin\raven-window.exe"; Comment: "Ask your own documents"; Check: HasWindow
-Name: "{userdesktop}\Proofcrow"; Filename: "{app}\bin\raven-window.exe"; Comment: "Ask your own documents"; Tasks: desktop; Check: HasWindow
-Name: "{group}\Start Proofcrow"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" start"""; Comment: "Runs Proofcrow for chat apps and assistants"
-Name: "{group}\Set up Proofcrow"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" setup"""; Comment: "Finds or fetches the models that Proofcrow needs"
-Name: "{group}\Proofcrow command line"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" --help"""; WorkingDir: "{userdocs}"
+Name: "{group}\Proofcrow"; Filename: "{app}\bin\proofcrow-window.exe"; Comment: "Ask your own documents"; Check: HasWindow
+Name: "{userdesktop}\Proofcrow"; Filename: "{app}\bin\proofcrow-window.exe"; Comment: "Ask your own documents"; Tasks: desktop; Check: HasWindow
+Name: "{group}\Start Proofcrow"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\proofcrow.cmd"" start"""; Comment: "Runs Proofcrow for chat apps and assistants"
+Name: "{group}\Set up Proofcrow"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\proofcrow.cmd"" setup"""; Comment: "Finds or fetches the models that Proofcrow needs"
+Name: "{group}\Proofcrow command line"; Filename: "{cmd}"; Parameters: "/k """"{app}\bin\proofcrow.cmd"" --help"""; WorkingDir: "{userdocs}"
 
 [Run]
-Filename: "{app}\bin\raven-window.exe"; Description: "Open Proofcrow"; Flags: postinstall nowait skipifsilent; Check: HasWindow
-Filename: "{cmd}"; Parameters: "/k """"{app}\bin\raven.cmd"" setup"""; Description: "Set up Proofcrow now: find or fetch the models that it needs"; Flags: postinstall nowait skipifsilent; Check: not HasWindow
+Filename: "{app}\bin\proofcrow-window.exe"; Description: "Open Proofcrow"; Flags: postinstall nowait skipifsilent; Check: HasWindow
+Filename: "{cmd}"; Parameters: "/k """"{app}\bin\proofcrow.cmd"" setup"""; Description: "Set up Proofcrow now: find or fetch the models that it needs"; Flags: postinstall nowait skipifsilent; Check: not HasWindow
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/im raven-window.exe"; Flags: runhidden; RunOnceId: "window"
-Filename: "{app}\bin\raven.cmd"; Parameters: "stop"; Flags: runhidden; RunOnceId: "stop"
-Filename: "{app}\bin\raven.cmd"; Parameters: "autostart off"; Flags: runhidden; RunOnceId: "autostart"
+Filename: "{sys}\taskkill.exe"; Parameters: "/im proofcrow-window.exe"; Flags: runhidden; RunOnceId: "window"
+Filename: "{app}\bin\proofcrow.cmd"; Parameters: "stop"; Flags: runhidden; RunOnceId: "stop"
+Filename: "{app}\bin\proofcrow.cmd"; Parameters: "autostart off"; Flags: runhidden; RunOnceId: "autostart"
 
 [UninstallDelete]
 ; Never the data folder: your documents, collections and settings stay
@@ -70,8 +70,8 @@ function KnownDataFolder: String;
 var
   Line: AnsiString;
 begin
-  Result := ExpandConstant('{localappdata}\Raven\data');
-  if LoadStringFromFile(ExpandConstant('{localappdata}\Raven\data_folder'), Line) then
+  Result := ExpandConstant('{localappdata}\Proofcrow\data');
+  if LoadStringFromFile(ExpandConstant('{localappdata}\Proofcrow\data_folder'), Line) then
     Result := Trim(UTF8Decode(Line));
 end;
 
@@ -86,7 +86,7 @@ end;
 
 function HasWindow: Boolean;
 begin
-  Result := FileExists(ExpandConstant('{app}\bin\raven-window.exe'));
+  Result := FileExists(ExpandConstant('{app}\bin\proofcrow-window.exe'));
 end;
 
 { The part of Windows that shows the app's pages. Windows 11 has it, and Windows 10 LTSC may not. }
@@ -133,8 +133,8 @@ begin
     Options := Options + ' --build ' + ExpandConstant('{param:build|}');
   FetchWebView;
   WizardForm.PreparingLabel.Caption := 'Fetching Python and Proofcrow''s packages. The black window shows how far it is ...';
-  ExtractTemporaryFiles('{tmp}\raven\*');
-  if not Exec(ExpandConstant('{cmd}'), '/s /c ""' + ExpandConstant('{tmp}\raven\install.cmd') + '" ' + Options + '"', '',
+  ExtractTemporaryFiles('{tmp}\proofcrow\*');
+  if not Exec(ExpandConstant('{cmd}'), '/s /c ""' + ExpandConstant('{tmp}\proofcrow\install.cmd') + '" ' + Options + '"', '',
               SW_SHOWNORMAL, ewWaitUntilTerminated, Code) or (Code <> 0) then
     Result := 'Proofcrow couldn''t be installed. The black window said why. If you had a Proofcrow before, it still works.';
 end;
